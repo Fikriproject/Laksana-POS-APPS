@@ -55,12 +55,23 @@ export interface PrinterConfig {
     ipAddress?: string;
     port?: number;
     paperWidth?: '80mm' | '58mm';
+    receiptCopies?: 1 | 2;
     autoCut?: boolean;
     openCashDrawer?: boolean;
     storeName?: string;
     storeAddress?: string;
     storePhone?: string;
     receiptFooter?: string;
+}
+
+export interface PrintBuildOptions {
+    skipCashDrawer?: boolean;
+    copyLabel?: string;
+    forceCut?: boolean;
+}
+
+function delayMs(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 // Active cached connection in memory
@@ -371,14 +382,14 @@ function formatRupiahSimple(num: number): string {
 /**
  * Generate ESC/POS bytes for POS Sales Receipt (80mm default)
  */
-export function buildReceiptBytes(order: any, config?: PrinterConfig): Uint8Array {
+export function buildReceiptBytes(order: any, config?: PrinterConfig, options?: PrintBuildOptions): Uint8Array {
     const paperWidth = config?.paperWidth || '80mm';
     const builder = new EscPosBuilder(paperWidth);
 
     builder.init();
 
-    // Open cash drawer at the start if configured
-    if (config?.openCashDrawer) {
+    // Open cash drawer at the start if configured (only on first copy)
+    if (config?.openCashDrawer && !options?.skipCashDrawer) {
         builder.cashDrawer();
     }
 
@@ -395,6 +406,11 @@ export function buildReceiptBytes(order: any, config?: PrinterConfig): Uint8Arra
     }
     if (config?.storePhone) {
         builder.line(`Telp: ${config.storePhone}`);
+    }
+    if (options?.copyLabel) {
+        builder.bold(true);
+        builder.line(`[ ${options.copyLabel} ]`);
+        builder.bold(false);
     }
 
     builder.divider('-');
@@ -482,8 +498,8 @@ export function buildReceiptBytes(order: any, config?: PrinterConfig): Uint8Arra
     builder.bold(false);
     builder.line(config?.receiptFooter || 'Barang yang sudah dibeli tidak dapat ditukar/dikembalikan');
 
-    // Potong Kertas
-    if (config?.autoCut !== false) {
+    // Potong Kertas (Auto-cut per lembar)
+    if (config?.autoCut !== false || options?.forceCut) {
         builder.cut(false);
     } else {
         builder.feed(4);
@@ -495,13 +511,13 @@ export function buildReceiptBytes(order: any, config?: PrinterConfig): Uint8Arra
 /**
  * Generate ESC/POS bytes for Test Print Receipt (80mm default)
  */
-export function buildTestReceiptBytes(config?: PrinterConfig): Uint8Array {
+export function buildTestReceiptBytes(config?: PrinterConfig, options?: PrintBuildOptions): Uint8Array {
     const paperWidth = config?.paperWidth || '80mm';
     const builder = new EscPosBuilder(paperWidth);
 
     builder.init();
 
-    if (config?.openCashDrawer) {
+    if (config?.openCashDrawer && !options?.skipCashDrawer) {
         builder.cashDrawer();
     }
 
@@ -515,6 +531,11 @@ export function buildTestReceiptBytes(config?: PrinterConfig): Uint8Array {
     builder.bold(false);
     builder.line(config?.storeAddress || 'Alamat Toko');
     builder.line(`Telp: ${config?.storePhone || '-'}`);
+    if (options?.copyLabel) {
+        builder.bold(true);
+        builder.line(`[ ${options.copyLabel} ]`);
+        builder.bold(false);
+    }
 
     builder.divider('=');
 
@@ -531,8 +552,10 @@ export function buildTestReceiptBytes(config?: PrinterConfig): Uint8Array {
     builder.divider('-');
 
     // Info Konfigurasi
+    const copies = config?.receiptCopies === 2 ? 2 : 1;
     builder.line2Col('Waktu Test', new Date().toLocaleString('id-ID'));
     builder.line2Col('Ukuran Kertas', paperWidth === '80mm' ? '80mm (48 Karakter)' : '58mm (32 Karakter)');
+    builder.line2Col('Jumlah Cetak', copies === 2 ? '2 Lembar (Toko & Plg)' : '1 Lembar (Pelanggan)');
     builder.line2Col('Auto Cut', config?.autoCut !== false ? 'AKTIF (ON)' : 'MATI');
     builder.line2Col('Cash Drawer', config?.openCashDrawer ? 'AKTIF (ON)' : 'MATI');
 
@@ -563,7 +586,7 @@ export function buildTestReceiptBytes(config?: PrinterConfig): Uint8Array {
     builder.line(config?.receiptFooter || 'Printer USB OTG Siap Digunakan!');
     builder.line('Laksana POS Application v1.0 (WebUSB)');
 
-    if (config?.autoCut !== false) {
+    if (config?.autoCut !== false || options?.forceCut) {
         builder.cut(false);
     } else {
         builder.feed(4);
@@ -655,8 +678,29 @@ export function buildZReportBytes(report: any, config?: PrinterConfig): Uint8Arr
 
 /**
  * Print sales receipt directly to USB printer
+ * Supports 1 copy (Pelanggan) or 2 copies (Toko & Pelanggan) with auto-cut after each sheet
  */
 export async function printReceiptUsb(order: any, config?: PrinterConfig): Promise<boolean> {
+    const copies = config?.receiptCopies === 2 ? 2 : 1;
+
+    if (copies === 2) {
+        const sheet1 = buildReceiptBytes(order, config, {
+            skipCashDrawer: false,
+            copyLabel: 'ARSIP TOKO',
+            forceCut: true
+        });
+        await sendRawUsb(sheet1);
+        await delayMs(350);
+
+        const sheet2 = buildReceiptBytes(order, config, {
+            skipCashDrawer: true,
+            copyLabel: 'UNTUK PELANGGAN',
+            forceCut: true
+        });
+        await sendRawUsb(sheet2);
+        return true;
+    }
+
     const bytes = buildReceiptBytes(order, config);
     await sendRawUsb(bytes);
     return true;
@@ -664,8 +708,29 @@ export async function printReceiptUsb(order: any, config?: PrinterConfig): Promi
 
 /**
  * Print test receipt directly to USB printer
+ * Respects receiptCopies setting (auto-cuts after every 1 sheet)
  */
 export async function printTestReceiptUsb(config?: PrinterConfig): Promise<boolean> {
+    const copies = config?.receiptCopies === 2 ? 2 : 1;
+
+    if (copies === 2) {
+        const sheet1 = buildTestReceiptBytes(config, {
+            skipCashDrawer: false,
+            copyLabel: 'ARSIP TOKO',
+            forceCut: true
+        });
+        await sendRawUsb(sheet1);
+        await delayMs(350);
+
+        const sheet2 = buildTestReceiptBytes(config, {
+            skipCashDrawer: true,
+            copyLabel: 'UNTUK PELANGGAN',
+            forceCut: true
+        });
+        await sendRawUsb(sheet2);
+        return true;
+    }
+
     const bytes = buildTestReceiptBytes(config);
     await sendRawUsb(bytes);
     return true;

@@ -157,6 +157,7 @@ export const DailySettlementPage = () => {
 
         let printerConfig: any = {
             paperWidth: '80mm',
+            receiptCopies: 1,
             autoCut: true,
             openCashDrawer: true,
             storeName: 'Kasir Laksana',

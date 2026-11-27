@@ -22,6 +22,7 @@ const DEFAULT_CONFIG: PrinterConfig = {
     ipAddress: '192.168.1.200',
     port: 9100,
     paperWidth: '80mm',
+    receiptCopies: 1,
     autoCut: true,
     openCashDrawer: true,
     storeName: 'Kasir Laksana',
@@ -443,6 +444,72 @@ const PrinterSettingsPage: React.FC = () => {
                                 </div>
                             </div>
 
+                            {/* Jumlah Lembar Cetak Struk */}
+                            <div className="space-y-2">
+                                <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                    Jumlah Lembar Cetak Struk (Copies)
+                                </label>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const updated = { ...config, receiptCopies: 1 as const };
+                                            setConfig(updated);
+                                            localStorage.setItem('pos_printer_settings', JSON.stringify(updated));
+                                        }}
+                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
+                                            (config.receiptCopies ?? 1) === 1
+                                                ? 'border-primary bg-primary/10 text-primary dark:text-indigo-400 font-bold shadow-sm'
+                                                : 'border-slate-200 dark:border-[#282839] hover:bg-gray-50 dark:hover:bg-[#1c1c27] text-gray-700 dark:text-gray-300'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2.5">
+                                            <span className="material-symbols-outlined text-[20px]">receipt</span>
+                                            <div>
+                                                <div className="text-sm font-bold">1 Lembar (Pelanggan)</div>
+                                                <div className="text-[11px] opacity-75">Hanya mencetak 1 lembar untuk pelanggan</div>
+                                            </div>
+                                        </div>
+                                        {(config.receiptCopies ?? 1) === 1 && (
+                                            <span className="material-symbols-outlined text-primary text-[20px]">check_circle</span>
+                                        )}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const updated = { ...config, receiptCopies: 2 as const };
+                                            setConfig(updated);
+                                            localStorage.setItem('pos_printer_settings', JSON.stringify(updated));
+                                        }}
+                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
+                                            config.receiptCopies === 2
+                                                ? 'border-primary bg-primary/10 text-primary dark:text-indigo-400 font-bold shadow-sm'
+                                                : 'border-slate-200 dark:border-[#282839] hover:bg-gray-50 dark:hover:bg-[#1c1c27] text-gray-700 dark:text-gray-300'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2.5">
+                                            <span className="material-symbols-outlined text-[20px]">content_copy</span>
+                                            <div>
+                                                <div className="text-sm font-bold">2 Lembar (Toko & Pelanggan)</div>
+                                                <div className="text-[11px] opacity-75">Cetak 2 lembar & auto-cut setiap 1 lembar</div>
+                                            </div>
+                                        </div>
+                                        {config.receiptCopies === 2 && (
+                                            <span className="material-symbols-outlined text-primary text-[20px]">check_circle</span>
+                                        )}
+                                    </button>
+                                </div>
+                                {config.receiptCopies === 2 && (
+                                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/50 text-[11px] text-indigo-700 dark:text-indigo-300">
+                                        <span className="material-symbols-outlined text-[16px] shrink-0">content_cut</span>
+                                        <span>
+                                            Printer akan mencetak <strong>2 lembar terpisah</strong> (Arsip Toko &amp; Untuk Pelanggan) dan otomatis melakukan <strong>auto-cut setiap 1 lembar</strong>.
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
                             {/* Fitur Hardware: Auto Cut & Cash Drawer */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                                 <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-[#282839] cursor-pointer hover:bg-gray-50 dark:hover:bg-[#151520] transition-colors">
@@ -624,14 +691,19 @@ const PrinterSettingsPage: React.FC = () => {
 
                         {/* Struk Thermal Mockup / Live Preview */}
                         <div className="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-[#282839] p-5 shadow-sm space-y-3">
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between gap-2">
                                 <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-1.5">
                                     <span className="material-symbols-outlined text-[18px] text-gray-400">preview</span>
                                     Preview Tampilan Nota ({config.paperWidth})
                                 </h3>
-                                <span className="text-[10px] font-mono bg-gray-100 dark:bg-background-dark text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded font-semibold">
-                                    {config.paperWidth === '80mm' ? 'Lebar 80mm / 48 char' : 'Lebar 58mm / 32 char'}
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-[10px] font-mono bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded font-semibold">
+                                        {config.receiptCopies === 2 ? '2 Lembar (Auto-Cut/Lembar)' : '1 Lembar'}
+                                    </span>
+                                    <span className="text-[10px] font-mono bg-gray-100 dark:bg-background-dark text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded font-semibold">
+                                        {config.paperWidth === '80mm' ? 'Lebar 80mm / 48 char' : 'Lebar 58mm / 32 char'}
+                                    </span>
+                                </div>
                             </div>
 
                             {/* Kertas Struk Simulasi */}
@@ -640,6 +712,11 @@ const PrinterSettingsPage: React.FC = () => {
                                     <div className="font-extrabold text-sm uppercase">{config.storeName || 'KASIR LAKSANA'}</div>
                                     <div className="text-[10px] text-gray-500">{config.storeAddress || 'Alamat Toko'}</div>
                                     <div className="text-[10px] text-gray-500">Telp: {config.storePhone || '-'}</div>
+                                    {config.receiptCopies === 2 && (
+                                        <div className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">
+                                            [ ARSIP TOKO / UNTUK PELANGGAN ]
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="border-b border-dashed border-gray-400 my-1"></div>
                                 <div className="text-[10px] flex justify-between">

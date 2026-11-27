@@ -603,6 +603,7 @@ const POSTerminal = () => {
             name: 'Printer Kasir Thermal (POS-80)',
             connectionType: 'usb',
             paperWidth: '80mm',
+            receiptCopies: 1,
             autoCut: true,
             openCashDrawer: true,
             storeName: 'Kasir Laksana',
