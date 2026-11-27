@@ -71,6 +71,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         // Jika user memiliki permissions object, periksa key tersebut
         if (user.permissions && typeof user.permissions === 'object') {
+            // Master toggle: jika punya products.edit, otomatis mewarisi sub-izin master produk
+            if (user.permissions['products.edit']) {
+                if (['products.edit_name', 'products.edit_barcode', 'products.edit_category', 'products.view'].includes(permissionKey)) {
+                    return true;
+                }
+            }
+
+            // Jika user punya salah satu izin terkait produk, otomatis izinkan melihat produk (products.view)
+            if (permissionKey === 'products.view') {
+                if (
+                    user.permissions['products.view'] ||
+                    user.permissions['products.edit'] ||
+                    user.permissions['products.edit_name'] ||
+                    user.permissions['products.edit_barcode'] ||
+                    user.permissions['products.edit_category'] ||
+                    user.permissions['products.edit_price'] ||
+                    user.permissions['products.update_stock'] ||
+                    user.permissions['products.create']
+                ) {
+                    return true;
+                }
+            }
+
             if (permissionKey in user.permissions) {
                 return !!user.permissions[permissionKey];
             }

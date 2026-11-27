@@ -81,7 +81,7 @@ function App() {
                   } />
 
                   <Route path="/products" element={
-                    <ProtectedRoute allowedRoles={['admin', 'manager']} requiredPermission="products.view">
+                    <ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']} requiredPermission="products.view">
                       <ProductsPage />
                     </ProtectedRoute>
                   } />

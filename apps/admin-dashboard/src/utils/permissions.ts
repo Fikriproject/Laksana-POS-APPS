@@ -59,9 +59,27 @@ export const PERMISSION_CATEGORIES: PermissionCategory[] = [
             },
             {
                 key: 'products.edit',
-                label: 'Edit Data Master Produk',
-                description: 'Dapat mengedit nama barang, SKU, barcode, dan kategori.',
+                label: 'Edit Semua Data Master Produk',
+                description: 'Akses penuh mengedit nama barang, SKU, barcode, dan kategori.',
                 icon: 'edit_note',
+            },
+            {
+                key: 'products.edit_name',
+                label: 'Ubah Nama Barang Saja',
+                description: 'Hanya dapat mengganti atau memperbaiki nama produk (typo/penamaan toko).',
+                icon: 'edit',
+            },
+            {
+                key: 'products.edit_barcode',
+                label: 'Ubah / Daftarkan Barcode & SKU',
+                description: 'Dapat mengubah atau mendaftarkan kode barcode fisik dan SKU barang.',
+                icon: 'barcode_scanner',
+            },
+            {
+                key: 'products.edit_category',
+                label: 'Ubah Kategori Barang',
+                description: 'Dapat mengganti atau memindahkan kelompok kategori produk.',
+                icon: 'category',
             },
             {
                 key: 'products.delete',

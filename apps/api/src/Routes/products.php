@@ -339,22 +339,52 @@ return function ($method, $path, $productService, $user) {
     
     // PUT /api/products/:id - Update product
     if ($method === 'PUT' && preg_match('/^\/([a-zA-Z0-9-]+)$/', $path, $matches)) {
-        $canEdit = RoleMiddleware::hasPermission($user, 'products.edit');
+        $canEditMaster = RoleMiddleware::hasPermission($user, 'products.edit');
+        $canEditName = $canEditMaster || RoleMiddleware::hasPermission($user, 'products.edit_name');
+        $canEditBarcode = $canEditMaster || RoleMiddleware::hasPermission($user, 'products.edit_barcode');
+        $canEditCategory = $canEditMaster || RoleMiddleware::hasPermission($user, 'products.edit_category');
         $canStock = RoleMiddleware::hasPermission($user, 'products.update_stock') || RoleMiddleware::hasPermission($user, 'inventory.adjust');
         $canPrice = RoleMiddleware::hasPermission($user, 'products.edit_price');
 
-        if (!$canEdit && !$canStock && !$canPrice) {
+        if (!$canEditMaster && !$canEditName && !$canEditBarcode && !$canEditCategory && !$canStock && !$canPrice) {
             Response::error('Akses ditolak. Anda tidak memiliki izin mengedit produk, stok, atau harga.', 403);
         }
         
         $data = json_decode(file_get_contents('php://input'), true) ?? [];
 
-        if (!$canEdit) {
-            // Kasir / Staff hanya memiliki akses terbatas (update stok dan/atau harga jual)
+        if (!$canEditMaster) {
+            // Kasir / Staff memiliki akses spesifik terpecah (nama, barcode, kategori, stok, atau harga)
             $allowedData = [];
+            
+            // 1. Ubah Nama Barang
+            if ($canEditName && isset($data['name']) && trim((string)$data['name']) !== '') {
+                $allowedData['name'] = trim((string)$data['name']);
+                if (empty($data['slug'])) {
+                    $allowedData['slug'] = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $allowedData['name'])));
+                }
+            }
+
+            // 2. Ubah Barcode & SKU
+            if ($canEditBarcode) {
+                if (array_key_exists('sku', $data) && trim((string)$data['sku']) !== '') {
+                    $allowedData['sku'] = trim((string)$data['sku']);
+                }
+                if (array_key_exists('barcode', $data)) {
+                    $allowedData['barcode'] = ($data['barcode'] !== null && trim((string)$data['barcode']) !== '') ? trim((string)$data['barcode']) : null;
+                }
+            }
+
+            // 3. Ubah Kategori
+            if ($canEditCategory && array_key_exists('category_id', $data)) {
+                $allowedData['category_id'] = ($data['category_id'] !== null && $data['category_id'] !== '') ? (int)$data['category_id'] : null;
+            }
+
+            // 4. Update Stok
             if ($canStock && isset($data['stock_quantity'])) {
                 $allowedData['stock_quantity'] = (int)$data['stock_quantity'];
             }
+
+            // 5. Ubah Harga Jual
             if ($canPrice) {
                 if (isset($data['price']) && $data['price'] !== '') {
                     $allowedData['price'] = (float)$data['price'];
@@ -369,6 +399,7 @@ return function ($method, $path, $productService, $user) {
                     $allowedData['reseller_price'] = ($data['reseller_price'] !== null && $data['reseller_price'] !== '') ? (float)$data['reseller_price'] : null;
                 }
             }
+
             if (empty($allowedData)) {
                 Response::error('Tidak ada data yang diizinkan untuk diperbarui.', 403);
             }

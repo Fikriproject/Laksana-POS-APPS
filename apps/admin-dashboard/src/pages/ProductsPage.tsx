@@ -104,6 +104,10 @@ const ProductsPage = () => {
     const canEditPrice = hasPermission('products.edit_price');
     const canCreate = hasPermission('products.create');
     const canEdit = hasPermission('products.edit');
+    const canEditName = canEdit || hasPermission('products.edit_name');
+    const canEditBarcode = canEdit || hasPermission('products.edit_barcode');
+    const canEditCategory = canEdit || hasPermission('products.edit_category');
+    const canEditAnyMaster = canEdit || canEditName || canEditBarcode || canEditCategory;
     const canDelete = hasPermission('products.delete');
     const canImportExport = hasPermission('products.import_export');
     const canPrintBarcode = hasPermission('barcode.print');
@@ -1227,7 +1231,7 @@ const ProductsPage = () => {
                                                                             <span className="material-symbols-outlined text-[18px]">barcode_scanner</span>
                                                                         </button>
                                                                     )}
-                                                                    {canEdit ? (
+                                                                    {canEditAnyMaster ? (
                                                                         <button
                                                                             onClick={() => openEditModal(product)}
                                                                             className="p-2 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-500 hover:bg-blue-500/20 transition-colors"
@@ -1394,28 +1398,52 @@ const ProductsPage = () => {
                                 {/* SECTION 1: Informasi Produk Dasar */}
                                 <div className="space-y-4">
                                     <div>
-                                        <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                            Nama Produk <span className="text-red-500">*</span>
-                                        </label>
+                                        <div className="flex items-center justify-between mb-1">
+                                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                                Nama Produk <span className="text-red-500">*</span>
+                                            </label>
+                                            {currentProduct && !canEditName && (
+                                                <span className="text-[11px] text-amber-500 flex items-center gap-0.5" title="Terkunci: Tidak ada izin ubah nama">
+                                                    <span className="material-symbols-outlined text-[13px]">lock</span> Terkunci
+                                                </span>
+                                            )}
+                                        </div>
                                         <input
                                             type="text"
                                             required
+                                            disabled={currentProduct ? !canEditName : false}
                                             value={formData.name}
                                             onChange={e => setFormData({ ...formData, name: e.target.value })}
                                             placeholder="Nama lengkap barang (misal: Buku Tulis Sinar Dunia 38 Lembar)"
-                                            className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white font-medium focus:outline-none focus:border-primary transition-colors"
+                                            className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                                                currentProduct && !canEditName
+                                                    ? 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                                    : 'bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:outline-none focus:border-primary'
+                                            }`}
                                         />
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                         <div>
-                                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                                Kategori
-                                            </label>
+                                            <div className="flex items-center justify-between mb-1">
+                                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                                    Kategori
+                                                </label>
+                                                {currentProduct && !canEditCategory && (
+                                                    <span className="text-[11px] text-amber-500 flex items-center gap-0.5">
+                                                        <span className="material-symbols-outlined text-[13px]">lock</span>
+                                                    </span>
+                                                )}
+                                            </div>
                                             <select
+                                                disabled={currentProduct ? !canEditCategory : false}
                                                 value={formData.category_id}
                                                 onChange={e => setFormData({ ...formData, category_id: e.target.value })}
-                                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
+                                                className={`w-full border rounded-xl px-3 py-2 text-sm transition-colors ${
+                                                    currentProduct && !canEditCategory
+                                                        ? 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                                        : 'bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:outline-none focus:border-primary'
+                                                }`}
                                             >
                                                 <option value="">Pilih Kategori</option>
                                                 {categories.map(cat => (
@@ -1425,16 +1453,28 @@ const ProductsPage = () => {
                                         </div>
 
                                         <div>
-                                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                                Stok Satuan Dasar <span className="text-red-500">*</span>
-                                            </label>
+                                            <div className="flex items-center justify-between mb-1">
+                                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                                    Stok Satuan Dasar <span className="text-red-500">*</span>
+                                                </label>
+                                                {currentProduct && !canUpdateStock && (
+                                                    <span className="text-[11px] text-amber-500 flex items-center gap-0.5">
+                                                        <span className="material-symbols-outlined text-[13px]">lock</span>
+                                                    </span>
+                                                )}
+                                            </div>
                                             <input
                                                 type="number"
                                                 required
                                                 min="0"
+                                                disabled={currentProduct ? !canUpdateStock : false}
                                                 value={formData.stock_quantity}
                                                 onChange={e => setFormData({ ...formData, stock_quantity: e.target.value })}
-                                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-white font-bold focus:outline-none focus:border-primary transition-colors"
+                                                className={`w-full border rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
+                                                    currentProduct && !canUpdateStock
+                                                        ? 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                                        : 'bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:outline-none focus:border-primary'
+                                                }`}
                                                 placeholder="0"
                                             />
                                         </div>
@@ -1456,15 +1496,27 @@ const ProductsPage = () => {
                                     {/* SKU & Barcode Preview */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                         <div>
-                                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                                SKU / Kode Barcode Satuan Dasar
-                                            </label>
+                                            <div className="flex items-center justify-between mb-1">
+                                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                                    SKU / Kode Barcode Satuan Dasar
+                                                </label>
+                                                {currentProduct && !canEditBarcode && (
+                                                    <span className="text-[11px] text-amber-500 flex items-center gap-0.5">
+                                                        <span className="material-symbols-outlined text-[13px]">lock</span>
+                                                    </span>
+                                                )}
+                                            </div>
                                             <input
                                                 type="text"
+                                                disabled={currentProduct ? !canEditBarcode : false}
                                                 value={formData.sku}
                                                 onChange={e => setFormData({ ...formData, sku: e.target.value })}
                                                 placeholder="Contoh: 8991234567 atau LM6374"
-                                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl px-3.5 py-2 text-sm font-mono text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
+                                                className={`w-full border rounded-xl px-3.5 py-2 text-sm font-mono transition-colors ${
+                                                    currentProduct && !canEditBarcode
+                                                        ? 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                                        : 'bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:outline-none focus:border-primary'
+                                                }`}
                                             />
                                             <p className="text-[11px] text-gray-400 mt-1">Kode ini yang dibaca scanner barcode saat barang satuan di-scan.</p>
                                         </div>
@@ -1588,10 +1640,15 @@ const ProductsPage = () => {
                                                     required={!(!currentProduct && requiresApprovalOnCreate)}
                                                     min="0"
                                                     step="any"
+                                                    disabled={currentProduct ? !canEditPrice : false}
                                                     value={formData.price}
                                                     onChange={e => setFormData({ ...formData, price: e.target.value })}
                                                     placeholder={(!currentProduct && requiresApprovalOnCreate) ? 'Kosongkan jika tdk tahu' : '0'}
-                                                    className="w-full pl-8 pr-3 py-1.5 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-primary"
+                                                    className={`w-full pl-8 pr-3 py-1.5 border rounded-lg text-sm font-bold transition-colors ${
+                                                        currentProduct && !canEditPrice
+                                                            ? 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 cursor-not-allowed'
+                                                            : 'bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:outline-none focus:border-primary'
+                                                    }`}
                                                 />
                                             </div>
                                             {canViewCost ? (() => {
@@ -1631,10 +1688,15 @@ const ProductsPage = () => {
                                                     type="number"
                                                     min="0"
                                                     step="any"
+                                                    disabled={currentProduct ? !canEditPrice : false}
                                                     value={formData.wholesale_price}
                                                     onChange={e => setFormData({ ...formData, wholesale_price: e.target.value })}
                                                     placeholder="Kosongkan jika tdk tahu"
-                                                    className="w-full pl-8 pr-3 py-1.5 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-primary"
+                                                    className={`w-full pl-8 pr-3 py-1.5 border rounded-lg text-sm font-bold transition-colors ${
+                                                        currentProduct && !canEditPrice
+                                                            ? 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 cursor-not-allowed'
+                                                            : 'bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:outline-none focus:border-primary'
+                                                    }`}
                                                 />
                                             </div>
                                             {canViewCost ? (() => {
@@ -1685,10 +1747,15 @@ const ProductsPage = () => {
                                                     type="number"
                                                     min="0"
                                                     step="any"
+                                                    disabled={currentProduct ? !canEditPrice : false}
                                                     value={formData.reseller_price}
                                                     onChange={e => setFormData({ ...formData, reseller_price: e.target.value })}
                                                     placeholder="Kosongkan jika tdk tahu"
-                                                    className="w-full pl-8 pr-3 py-1.5 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-primary"
+                                                    className={`w-full pl-8 pr-3 py-1.5 border rounded-lg text-sm font-bold transition-colors ${
+                                                        currentProduct && !canEditPrice
+                                                            ? 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 cursor-not-allowed'
+                                                            : 'bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:outline-none focus:border-primary'
+                                                    }`}
                                                 />
                                             </div>
                                             {canViewCost ? (() => {

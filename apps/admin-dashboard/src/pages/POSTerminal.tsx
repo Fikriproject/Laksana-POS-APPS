@@ -48,6 +48,7 @@ interface Product {
     stock_quantity: number;
     category_id?: number | string;
     sku?: string;
+    barcode?: string | null;
     is_active?: boolean | number;
     units?: ProductUnitData[];
 }
@@ -94,6 +95,32 @@ const POSTerminal = () => {
     const canCustomItem = hasPermission('pos.custom_item');
     const canReprint = hasPermission('pos.reprint');
     const canChangePrice = hasPermission('pos.change_price');
+
+    // Hak Akses Granular Edit Produk dari Kasir
+    const canEditMaster = hasPermission('products.edit');
+    const canEditName = canEditMaster || hasPermission('products.edit_name');
+    const canEditBarcode = canEditMaster || hasPermission('products.edit_barcode');
+    const canEditCategory = canEditMaster || hasPermission('products.edit_category');
+    const canEditPrice = hasPermission('products.edit_price');
+    const canUpdateStock = hasPermission('products.update_stock') || hasPermission('inventory.adjust');
+    const canViewCost = hasPermission('products.view_cost');
+    const canEditAnyProduct = canEditMaster || canEditName || canEditBarcode || canEditCategory || canEditPrice || canUpdateStock;
+
+    // State Modal Ubah Data Produk dari Layar Kasir
+    const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+    const [isQuickEditOpen, setIsQuickEditOpen] = useState(false);
+    const [editForm, setEditForm] = useState({
+        name: '',
+        sku: '',
+        barcode: '',
+        category_id: '',
+        price: '',
+        wholesale_price: '',
+        wholesale_min_qty: '12',
+        reseller_price: '',
+        stock_quantity: '',
+    });
+    const [isSavingProduct, setIsSavingProduct] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [showMobileCart, setShowMobileCart] = useState(false);
     const [activeCategory, setActiveCategory] = useState<number | string>('all');
@@ -797,6 +824,66 @@ const POSTerminal = () => {
                 setReprintDatePreset('custom');
             }
             fetchRecentOrders(val);
+        }
+    };
+
+    const handleOpenQuickEdit = (product: Product) => {
+        setEditingProduct(product);
+        setEditForm({
+            name: product.name || '',
+            sku: product.sku || '',
+            barcode: (product as any).barcode || product.sku || '',
+            category_id: product.category_id ? String(product.category_id) : '',
+            price: product.price !== undefined ? String(product.price) : '',
+            wholesale_price: product.wholesale_price ? String(product.wholesale_price) : '',
+            wholesale_min_qty: product.wholesale_min_qty ? String(product.wholesale_min_qty) : '12',
+            reseller_price: product.reseller_price ? String(product.reseller_price) : '',
+            stock_quantity: product.stock_quantity !== undefined ? String(product.stock_quantity) : '0',
+        });
+        setIsQuickEditOpen(true);
+    };
+
+    const handleSaveQuickEdit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editingProduct) return;
+
+        setIsSavingProduct(true);
+        try {
+            const payload: any = {};
+            if (canEditName) {
+                payload.name = editForm.name.trim();
+            }
+            if (canEditBarcode) {
+                payload.sku = editForm.sku.trim();
+                payload.barcode = editForm.barcode.trim();
+            }
+            if (canEditCategory) {
+                payload.category_id = editForm.category_id ? Number(editForm.category_id) : null;
+            }
+            if (canEditPrice) {
+                if (editForm.price !== '') payload.price = parseFloat(editForm.price);
+                payload.wholesale_price = editForm.wholesale_price ? parseFloat(editForm.wholesale_price) : null;
+                payload.wholesale_min_qty = editForm.wholesale_min_qty ? parseInt(editForm.wholesale_min_qty) : 12;
+                payload.reseller_price = editForm.reseller_price ? parseFloat(editForm.reseller_price) : null;
+            }
+            if (canUpdateStock) {
+                payload.stock_quantity = parseInt(editForm.stock_quantity) || 0;
+            }
+
+            const response = await api.put(`/products/${editingProduct.id}`, payload);
+            const updatedProduct = response.data.data;
+
+            // Update in products state
+            setProducts(prev => prev.map(p => p.id === editingProduct.id ? { ...p, ...updatedProduct } : p));
+            toast.success(`Data produk "${payload.name || editingProduct.name}" berhasil diperbarui!`);
+            setIsQuickEditOpen(false);
+            setEditingProduct(null);
+        } catch (error: any) {
+            console.error('Failed to update product:', error);
+            const msg = error.response?.data?.message || 'Gagal memperbarui data produk.';
+            toast.error(msg);
+        } finally {
+            setIsSavingProduct(false);
         }
     };
 
@@ -1572,14 +1659,34 @@ const POSTerminal = () => {
                                         {filteredProducts.map((product) => (
                                             <div
                                                 key={product.id}
-                                                onClick={() => addToCart(product)}
-                                                className={`group relative flex flex-col bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl overflow-hidden hover:border-primary/50 transition-all hover:shadow-lg hover:-translate-y-0.5 cursor-pointer select-none ${product.stock_quantity <= 0 ? 'opacity-55 pointer-events-none' : ''}`}
+                                                onClick={() => {
+                                                    if (product.stock_quantity > 0) {
+                                                        addToCart(product);
+                                                    } else {
+                                                        toast.error(`Stok "${product.name}" habis.`);
+                                                    }
+                                                }}
+                                                className={`group relative flex flex-col bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl overflow-hidden hover:border-primary/50 transition-all hover:shadow-lg hover:-translate-y-0.5 cursor-pointer select-none ${product.stock_quantity <= 0 ? 'opacity-60' : ''}`}
                                             >
                                                 <div className="aspect-[4/3] w-full overflow-hidden bg-gray-200 dark:bg-[#111118] relative">
                                                     <div
                                                         className="absolute inset-0 bg-center bg-cover transition-transform duration-500 group-hover:scale-105"
                                                         style={{ backgroundImage: `url("${product.image_url || 'https://via.placeholder.com/300'}")` }}
                                                     />
+                                                    {/* Quick Edit Button on Card */}
+                                                    {canEditAnyProduct && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleOpenQuickEdit(product);
+                                                            }}
+                                                            className="absolute top-2 left-2 z-20 size-7 rounded-lg bg-white/95 dark:bg-black/80 hover:bg-primary hover:text-white text-gray-700 dark:text-gray-200 shadow-md flex items-center justify-center transition-all hover:scale-110"
+                                                            title="Ubah Data Produk Ini"
+                                                        >
+                                                            <span className="material-symbols-outlined text-[16px]">edit</span>
+                                                        </button>
+                                                    )}
                                                     {/* Price Badge */}
                                                     <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-md text-white text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-md border border-white/10 shadow-sm max-w-[85%] truncate">
                                                         {formatRupiah(product.price)}
@@ -1619,30 +1726,51 @@ const POSTerminal = () => {
                                             return (
                                                 <div
                                                     key={product.id}
-                                                    onClick={() => addToCart(product)}
+                                                    onClick={() => {
+                                                        if (product.stock_quantity > 0) {
+                                                            addToCart(product);
+                                                        } else {
+                                                            toast.error(`Stok "${product.name}" habis.`);
+                                                        }
+                                                    }}
                                                     className={`group relative flex flex-col justify-between bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl p-2.5 sm:p-3 hover:border-primary/60 hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer min-h-[125px] sm:min-h-[135px] select-none overflow-hidden ${
-                                                        isOutOfStock ? 'opacity-55 pointer-events-none' : ''
+                                                        isOutOfStock ? 'opacity-60' : ''
                                                     }`}
                                                 >
                                                     {/* Baris Atas: Kategori & Status Stok */}
                                                     <div className="flex items-center justify-between gap-1 mb-1.5 min-w-0">
                                                         <span
-                                                            className="text-[10px] sm:text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary dark:bg-primary/20 dark:text-indigo-300 truncate max-w-[55%]"
+                                                            className="text-[10px] sm:text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary dark:bg-primary/20 dark:text-indigo-300 truncate max-w-[50%]"
                                                             title={product.category_name || 'Umum'}
                                                         >
                                                             {product.category_name || 'Umum'}
                                                         </span>
-                                                        <span
-                                                            className={`text-[10px] sm:text-[11px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${
-                                                                isOutOfStock
-                                                                    ? 'bg-rose-500/10 text-rose-500 dark:text-rose-400'
-                                                                    : isLowStock
-                                                                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                                                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                                                            }`}
-                                                        >
-                                                            {isOutOfStock ? 'Habis' : `Stok: ${product.stock_quantity}`}
-                                                        </span>
+                                                        <div className="flex items-center gap-1 shrink-0">
+                                                            <span
+                                                                className={`text-[10px] sm:text-[11px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${
+                                                                    isOutOfStock
+                                                                        ? 'bg-rose-500/10 text-rose-500 dark:text-rose-400'
+                                                                        : isLowStock
+                                                                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                                                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                                                }`}
+                                                            >
+                                                                {isOutOfStock ? 'Habis' : `Stok: ${product.stock_quantity}`}
+                                                            </span>
+                                                            {canEditAnyProduct && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleOpenQuickEdit(product);
+                                                                    }}
+                                                                    className="size-6 rounded-md hover:bg-primary hover:text-white text-gray-400 dark:text-gray-400 hover:text-white transition-colors flex items-center justify-center shrink-0"
+                                                                    title="Ubah Data Produk Ini"
+                                                                >
+                                                                    <span className="material-symbols-outlined text-[15px]">edit</span>
+                                                                </button>
+                                                            )}
+                                                        </div>
                                                     </div>
 
                                                     {/* Bagian Tengah: Nama Produk & SKU */}
@@ -2383,6 +2511,235 @@ const POSTerminal = () => {
                                 Cetak Nota Sekarang
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Ubah Data Produk dari Halaman Kasir */}
+            {isQuickEditOpen && editingProduct && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in print:hidden">
+                    <div className="bg-white dark:bg-[#1a1a24] border border-slate-200 dark:border-[#282839] rounded-2xl w-full max-w-lg p-5 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+                        {/* Header Modal */}
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/5 shrink-0">
+                            <div className="flex items-center gap-2.5">
+                                <div className="size-9 rounded-xl bg-primary/10 text-primary dark:bg-primary/20 flex items-center justify-center shrink-0">
+                                    <span className="material-symbols-outlined text-[20px]">edit_note</span>
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-gray-900 dark:text-white text-base">
+                                        Ubah Data Produk
+                                    </h3>
+                                    <p className="text-xs text-gray-500">
+                                        Kode / SKU: <span className="font-mono font-semibold">{editingProduct.sku || '-'}</span>
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    setIsQuickEditOpen(false);
+                                    setEditingProduct(null);
+                                }}
+                                className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-lg"
+                                title="Tutup"
+                            >
+                                <span className="material-symbols-outlined text-[20px]">close</span>
+                            </button>
+                        </div>
+
+                        {/* Form Fields dengan Kontrol Hak Akses Granular */}
+                        <form onSubmit={handleSaveQuickEdit} className="py-4 space-y-3.5 flex-1 overflow-y-auto">
+                            {/* 1. Nama Barang */}
+                            <div>
+                                <div className="flex items-center justify-between mb-1">
+                                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                                        Nama Barang
+                                    </label>
+                                    {!canEditName && (
+                                        <span className="text-[11px] text-amber-500 flex items-center gap-0.5" title="Memerlukan izin 'Ubah Nama Barang' atau 'Edit Data Master'">
+                                            <span className="material-symbols-outlined text-[13px]">lock</span> Terkunci
+                                        </span>
+                                    )}
+                                </div>
+                                <input
+                                    type="text"
+                                    required
+                                    disabled={!canEditName}
+                                    value={editForm.name}
+                                    onChange={(e) => setEditForm(prev => ({ ...prev, name: e.target.value }))}
+                                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                                        canEditName
+                                            ? 'bg-white dark:bg-surface-dark border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:border-primary focus:ring-1 focus:ring-primary'
+                                            : 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                    }`}
+                                    placeholder="Nama barang..."
+                                />
+                            </div>
+
+                            {/* 2. Barcode/SKU & Kategori */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <div className="flex items-center justify-between mb-1">
+                                        <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                                            Barcode / Kode SKU
+                                        </label>
+                                        {!canEditBarcode && (
+                                            <span className="text-[11px] text-amber-500 flex items-center gap-0.5">
+                                                <span className="material-symbols-outlined text-[13px]">lock</span> Terkunci
+                                            </span>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="text"
+                                        disabled={!canEditBarcode}
+                                        value={editForm.sku}
+                                        onChange={(e) => setEditForm(prev => ({ ...prev, sku: e.target.value }))}
+                                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono transition-all ${
+                                            canEditBarcode
+                                                ? 'bg-white dark:bg-surface-dark border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:border-primary'
+                                                : 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                        }`}
+                                        placeholder="Barcode fisik / SKU"
+                                    />
+                                </div>
+
+                                <div>
+                                    <div className="flex items-center justify-between mb-1">
+                                        <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                                            Kategori
+                                        </label>
+                                        {!canEditCategory && (
+                                            <span className="text-[11px] text-amber-500 flex items-center gap-0.5">
+                                                <span className="material-symbols-outlined text-[13px]">lock</span> Terkunci
+                                            </span>
+                                        )}
+                                    </div>
+                                    <select
+                                        disabled={!canEditCategory}
+                                        value={editForm.category_id}
+                                        onChange={(e) => setEditForm(prev => ({ ...prev, category_id: e.target.value }))}
+                                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                                            canEditCategory
+                                                ? 'bg-white dark:bg-surface-dark border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:border-primary'
+                                                : 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                        }`}
+                                    >
+                                        <option value="">Pilih Kategori...</option>
+                                        {categories.filter(c => c.id !== 'all' && c.id !== 'uncategorized').map(c => (
+                                            <option key={c.id} value={c.id}>{c.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+
+                            {/* 3. Harga Jual Eceran & Stok */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <div className="flex items-center justify-between mb-1">
+                                        <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                                            Harga Jual Eceran (Rp)
+                                        </label>
+                                        {!canEditPrice && (
+                                            <span className="text-[11px] text-amber-500 flex items-center gap-0.5">
+                                                <span className="material-symbols-outlined text-[13px]">lock</span> Terkunci
+                                            </span>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        disabled={!canEditPrice}
+                                        value={editForm.price}
+                                        onChange={(e) => setEditForm(prev => ({ ...prev, price: e.target.value }))}
+                                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-bold transition-all ${
+                                            canEditPrice
+                                                ? 'bg-white dark:bg-surface-dark border-slate-200 dark:border-[#282839] text-primary focus:border-primary'
+                                                : 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                        }`}
+                                        placeholder="0"
+                                    />
+                                </div>
+
+                                <div>
+                                    <div className="flex items-center justify-between mb-1">
+                                        <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                                            Stok ({editingProduct.base_unit || 'pcs'})
+                                        </label>
+                                        {!canUpdateStock && (
+                                            <span className="text-[11px] text-amber-500 flex items-center gap-0.5">
+                                                <span className="material-symbols-outlined text-[13px]">lock</span> Terkunci
+                                            </span>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="number"
+                                        disabled={!canUpdateStock}
+                                        value={editForm.stock_quantity}
+                                        onChange={(e) => setEditForm(prev => ({ ...prev, stock_quantity: e.target.value }))}
+                                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-bold transition-all ${
+                                            canUpdateStock
+                                                ? 'bg-white dark:bg-surface-dark border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white focus:border-primary'
+                                                : 'bg-gray-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                        }`}
+                                        placeholder="0"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* 4. Harga Grosir & Reseller (jika ada izin ubah harga) */}
+                            {canEditPrice && (
+                                <div className="p-3 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/5 space-y-2.5">
+                                    <span className="text-[11px] font-bold text-gray-600 dark:text-gray-300 block">
+                                        Tingkatan Harga Lainnya (Opsional)
+                                    </span>
+                                    <div className="grid grid-cols-2 gap-2.5">
+                                        <div>
+                                            <label className="text-[10px] text-gray-500 block mb-0.5">Harga Grosir (Rp)</label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                value={editForm.wholesale_price}
+                                                onChange={(e) => setEditForm(prev => ({ ...prev, wholesale_price: e.target.value }))}
+                                                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#282839] text-xs bg-white dark:bg-surface-dark text-gray-900 dark:text-white"
+                                                placeholder="Opsional"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-gray-500 block mb-0.5">Harga Reseller (Rp)</label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                value={editForm.reseller_price}
+                                                onChange={(e) => setEditForm(prev => ({ ...prev, reseller_price: e.target.value }))}
+                                                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#282839] text-xs bg-white dark:bg-surface-dark text-gray-900 dark:text-white"
+                                                placeholder="Opsional"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Footer Modal */}
+                            <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex items-center justify-end gap-2.5">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsQuickEditOpen(false);
+                                        setEditingProduct(null);
+                                    }}
+                                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-[#282839] text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isSavingProduct}
+                                    className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-sm shadow-primary/25 flex items-center gap-1.5 disabled:opacity-50"
+                                >
+                                    {isSavingProduct && <span className="material-symbols-outlined text-[16px] animate-spin">refresh</span>}
+                                    <span>Simpan Perubahan</span>
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

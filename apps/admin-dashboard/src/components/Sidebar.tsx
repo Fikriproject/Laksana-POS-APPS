@@ -110,7 +110,7 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
         { icon: "dashboard", label: "Dashboard", to: "/", roles: ['admin', 'manager', 'cashier'] },
         { icon: "point_of_sale", label: "Kasir", to: "/pos", permission: 'pos.access', roles: ['admin', 'manager', 'cashier'] },
         { icon: "receipt_long", label: "Rekap Harian", to: "/daily-settlement", permission: 'settlement.view', roles: ['admin', 'manager', 'cashier'] },
-        { icon: "shopping_bag", label: "Produk", to: "/products", permission: 'products.view', roles: ['admin', 'manager'] },
+        { icon: "shopping_bag", label: "Produk", to: "/products", permission: 'products.view', roles: ['admin', 'manager', 'cashier'] },
         { icon: "barcode_scanner", label: "Cetak Barcode", to: "/barcodes", permission: 'barcode.print', roles: ['admin', 'manager'] },
         { icon: "inventory_2", label: "Inventaris", to: "/inventory", permission: 'inventory.view', roles: ['admin', 'manager'] },
         { icon: "bar_chart", label: "Laporan", to: "/reports", permission: 'reports.view', roles: ['admin', 'manager'] },
