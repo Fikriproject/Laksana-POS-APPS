@@ -109,7 +109,9 @@ const PrintableTestReceipt: React.FC<PrintableTestReceiptProps> = ({ config }) =
                     {/* Footer Struk */}
                     <div className="text-center text-[11px] space-y-0.5">
                         <p className="font-semibold">{config.receiptFooter || 'Printer siap digunakan untuk transaksi!'}</p>
-                        <p className="text-[10px] text-gray-700">Laksana POS Application v1.0</p>
+                        <p className="text-[10px] text-gray-700">
+                            Laksana POS Application v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.14.0'}
+                        </p>
                     </div>
 
                     {/* Feed Spacing untuk Thermal Cutter */}

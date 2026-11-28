@@ -25,7 +25,7 @@ interface UpdateContextType {
 }
 
 const CURRENT_INFO: AppVersionInfo = {
-    version: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.dev',
+    version: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.14.0',
     buildId: typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : 'dev',
     builtAt: typeof __APP_BUILT_AT__ !== 'undefined' ? __APP_BUILT_AT__ : new Date().toISOString(),
     notes: typeof __APP_NOTES__ !== 'undefined' ? __APP_NOTES__ : 'Mode Pengembangan',

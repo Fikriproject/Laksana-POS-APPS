@@ -6,6 +6,24 @@ import { formatDateTime } from '../utils/format';
 import ThemeToggle from '../components/ThemeToggle';
 import UserMenu from '../components/UserMenu';
 
+const RELEASE_HISTORY = [
+    { version: '1.14.0', date: '28 Nov 2026', title: 'Sistem Update Terkontrol Per Perangkat', desc: 'Halaman khusus Update Sistem & penguncian versi PWA agar transaksi tidak terganggu saat server diupdate.' },
+    { version: '1.13.0', date: '28 Nov 2026', title: 'Penyeragaman Pencarian Halaman Produk', desc: 'Live search instan 1+ karakter di Halaman Produk dengan logika pencarian yang sama dengan Halaman Kasir.' },
+    { version: '1.12.0', date: '27 Nov 2026', title: 'Pengaturan Cetak 1 / 2 Lembar Struk', desc: 'Pilihan cetak 1 lembar (Pelanggan) atau 2 lembar (Arsip Toko & Pelanggan) dengan auto-cut per lembar.' },
+    { version: '1.11.0', date: '27 Nov 2026', title: 'Edit Cepat Produk & Izin Master Terpecah', desc: 'Pemisahan hak akses ubah nama, barcode/SKU, dan kategori, serta tombol edit cepat produk di layar kasir.' },
+    { version: '1.10.0', date: '21 Nov 2026', title: 'Cetak Ulang Struk Lama & Sinkronisasi WIB', desc: 'Menu Cetak Ulang Struk di sidebar dengan filter harian/tanggal serta sinkronisasi waktu WIB (GMT+7).' },
+    { version: '1.9.0', date: '20 Nov 2026', title: 'Pencarian Cerdas Multi-Kata & Tanpa Strip', desc: 'Cari tanpa tanda strip (p88 cocok P-88), multi-kata acak, kapasitas sinkronisasi 5.000 produk, & perbaikan tombol Enter tablet.' },
+    { version: '1.8.0', date: '20 Nov 2026', title: 'Driver Cetak Langsung USB OTG (WebUSB)', desc: 'Cetak struk 80mm/58mm langsung lewat kabel USB OTG dari Chrome tanpa aplikasi pihak ke-3 (RawBT).' },
+    { version: '1.7.0', date: '18 Nov 2026', title: 'Antrean Konfirmasi Produk & Stiker Koala 109', desc: 'Pengajuan produk baru oleh kasir dengan konfirmasi modal Admin, edit harga cepat, serta preset label Koala 109 & GL-A46.' },
+    { version: '1.6.0', date: '17 Nov 2026', title: 'Hak Akses Granular 30 Toggle & Standar UI', desc: 'Kontrol 30 toggle izin fitur per akun, proteksi harga modal, serta filter barang habis/menipis/rugi.' },
+    { version: '1.5.0', date: '16 Nov 2026', title: 'Import Excel Massal & Generator Margin', desc: 'Import produk dari file Excel/CSV serta hitung harga jual/grosir/reseller otomatis.' },
+    { version: '1.4.0', date: '16 Nov 2026', title: 'Harga Bertingkat & Satuan Kemasan', desc: 'Dukungan mode harga Ecer/Reseller dan satuan bertingkat (pcs, lusin, dus, dll).' },
+    { version: '1.3.0', date: '15 Nov 2026', title: 'Manajemen Shift Kasir & Rekap Harian', desc: 'Pembukaan/tutup shift laci kas, pencatatan pengeluaran kas, dan laporan Z-Report harian.' },
+    { version: '1.2.0', date: '15 Nov 2026', title: 'Generator Barcode Code 128 & Scanner Global', desc: 'Halaman cetak stiker barcode 1D PDF serta listener barcode scanner hardware dengan bunyi beep.' },
+    { version: '1.1.0', date: '13 Nov 2026', title: 'PWA Installable, Pengaturan Printer & Backup', desc: 'Aplikasi dapat di-install ke tablet (PWA), pengaturan printer 80mm, dan backup database otomatis.' },
+    { version: '1.0.0', date: 'Des 2025 – Okt 2026', title: 'Rilis Inti Laksana POS', desc: 'Modul Kasir POS, Produk, Inventaris, Laporan Penjualan, dan infrastruktur produksi Nginx/MySQL.' },
+];
+
 const SystemUpdatePage: React.FC = () => {
     const { toggleSidebar } = useOutletContext<DashboardContextType>();
     const {
@@ -287,6 +305,61 @@ const SystemUpdatePage: React.FC = () => {
                                     </span>
                                 </li>
                             </ul>
+                        </div>
+                    </div>
+
+                    {/* Riwayat Versi / Changelog Fitur Penting */}
+                    <div className="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-[#282839] p-5 sm:p-6 shadow-sm space-y-4">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-[#282839]">
+                            <div className="flex items-center gap-2.5">
+                                <div className="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                                    <span className="material-symbols-outlined text-[18px]">history</span>
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-sm sm:text-base text-gray-900 dark:text-white">
+                                        Riwayat Rilis &amp; Pembaruan Penting
+                                    </h3>
+                                    <p className="text-[11px] text-gray-500 dark:text-text-secondary">
+                                        Catatan rilis utama dari v1.0.0 hingga v{currentInfo.version}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                            {RELEASE_HISTORY.map((rel) => {
+                                const isActiveVer = rel.version === currentInfo.version;
+                                return (
+                                    <div
+                                        key={rel.version}
+                                        className={`p-3.5 rounded-xl border transition-colors ${
+                                            isActiveVer
+                                                ? 'border-primary/40 bg-primary/5 dark:bg-primary/10'
+                                                : 'border-slate-100 dark:border-[#282839] bg-slate-50/60 dark:bg-[#111118]/60'
+                                        }`}
+                                    >
+                                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                            <div className="flex items-center gap-2">
+                                                <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary dark:text-indigo-300 font-mono text-xs font-extrabold">
+                                                    v{rel.version}
+                                                </span>
+                                                <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white">
+                                                    {rel.title}
+                                                </span>
+                                                {isActiveVer && (
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                                        Terpasang
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <span className="text-[11px] text-gray-400 font-medium">{rel.date}</span>
+                                        </div>
+                                        <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                                            {rel.desc}
+                                        </p>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
 

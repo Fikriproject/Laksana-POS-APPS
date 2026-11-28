@@ -584,7 +584,8 @@ export function buildTestReceiptBytes(config?: PrinterConfig, options?: PrintBui
     // Footer
     builder.align('center');
     builder.line(config?.receiptFooter || 'Printer USB OTG Siap Digunakan!');
-    builder.line('Laksana POS Application v1.0 (WebUSB)');
+    const appVer = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.14.0';
+    builder.line(`Laksana POS Application v${appVer} (WebUSB)`);
 
     if (config?.autoCut !== false || options?.forceCut) {
         builder.cut(false);

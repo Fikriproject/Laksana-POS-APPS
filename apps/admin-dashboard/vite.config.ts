@@ -12,6 +12,17 @@ interface BuildMeta {
 }
 
 function getBuildMetadata(): BuildMeta {
+  let pkgVersion = '1.14.0';
+  try {
+    const pkgRaw = fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8');
+    const pkg = JSON.parse(pkgRaw);
+    if (pkg?.version && pkg.version !== '0.0.0') {
+      pkgVersion = pkg.version;
+    }
+  } catch {
+    // Fallback version
+  }
+
   let gitHash = 'local';
   let notes = '';
 
@@ -36,7 +47,7 @@ function getBuildMetadata(): BuildMeta {
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 
   return {
-    version: `1.0.${gitHash}`,
+    version: pkgVersion,
     buildId: `${stamp}-${gitHash}`,
     builtAt: now.toISOString(),
     notes: notes || 'Pembaruan sistem Laksana POS',

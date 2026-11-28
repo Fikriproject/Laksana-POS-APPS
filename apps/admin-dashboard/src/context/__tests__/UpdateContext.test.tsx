@@ -16,7 +16,7 @@ describe('UpdateContext controlled per-device update', () => {
         const fetchMock = vi.fn().mockResolvedValue({
             ok: true,
             json: async () => ({
-                version: '1.0.abc123',
+                version: '1.15.0',
                 buildId: '20261128-abc123',
                 builtAt: '2026-11-28T12:45:00.000Z',
                 notes: 'Update fitur baru'
