@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
+import { matchesProductSearch } from '../utils/productSearch';
 import { DashboardContextType } from '../layouts/DashboardLayout';
 import { BarcodePreview } from '../components/BarcodePreview';
 import { generateBarcodePdf, downloadBlob, openPdfBlob } from '../utils/barcode128';
@@ -57,6 +58,9 @@ const ProductsPage = () => {
     const [productList, setProductList] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const searchPoolCacheRef = useRef<{ key: string; items: Product[] } | null>(null);
     const [categoryFilter, setCategoryFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [conditionFilter, setConditionFilter] = useState<'all' | 'out_of_stock' | 'low_stock' | 'loss' | 'pending'>('all');
@@ -143,6 +147,7 @@ const ProductsPage = () => {
             });
             toast.success(`Stok "${stockModalProduct.name}" berhasil diperbarui ke ${quickStockValue}!`);
             setProductList(prev => prev.map(p => p.id === stockModalProduct.id ? { ...p, stock_quantity: Number(quickStockValue) } : p));
+            searchPoolCacheRef.current = null;
             setStockModalProduct(null);
             fetchFilterCounts();
         } catch (err: any) {
@@ -152,8 +157,28 @@ const ProductsPage = () => {
         }
     };
 
+    const handleSearchInputChange = (val: string) => {
+        setSearchQuery(val);
+        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = setTimeout(() => {
+            setDebouncedSearch(val);
+        }, 250);
+    };
+
+    const clearSearch = () => {
+        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        setSearchQuery('');
+        setDebouncedSearch('');
+    };
+
     useEffect(() => {
         fetchCategories();
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        };
     }, []);
 
     useEffect(() => {
@@ -161,10 +186,13 @@ const ProductsPage = () => {
     }, [categoryFilter, statusFilter, conditionFilter]);
 
     useEffect(() => {
-        if (!searchQuery.trim()) {
+        const cleanQ = debouncedSearch.trim();
+        if (!cleanQ) {
             fetchProducts();
+        } else {
+            runClientSearch(cleanQ);
         }
-    }, [currentPage, perPage, categoryFilter, statusFilter, conditionFilter, searchQuery]);
+    }, [currentPage, perPage, categoryFilter, statusFilter, conditionFilter, debouncedSearch]);
 
     const fetchCategories = async () => {
         try {
@@ -243,51 +271,73 @@ const ProductsPage = () => {
         }
     };
 
-    const handleSearch = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!searchQuery.trim()) {
+    const runClientSearch = async (queryText: string, forceRefresh = false) => {
+        const cleanQ = queryText.trim();
+        if (!cleanQ) {
             fetchProducts();
             return;
         }
-        setLoading(true);
+
+        const filterKey = `${categoryFilter || 'all'}|${statusFilter || 'all'}|${conditionFilter || 'all'}`;
         try {
-            let searchUrl = `/products/search?q=${encodeURIComponent(searchQuery)}`;
-            if (conditionFilter && conditionFilter !== 'all') {
-                searchUrl += `&condition=${encodeURIComponent(conditionFilter)}`;
-            }
-            const response = await api.get(searchUrl);
-            const data = response.data.data;
-            if (Array.isArray(data)) {
-                setProductList(data);
-                setPaginationInfo({
-                    current_page: 1,
-                    per_page: data.length,
-                    total: data.length,
-                    total_pages: 1
-                });
-            } else if (data && data.products) {
-                setProductList(data.products);
-                setPaginationInfo({
-                    current_page: 1,
-                    per_page: data.products.length,
-                    total: data.products.length,
-                    total_pages: 1
-                });
+            let pool: Product[];
+            if (!forceRefresh && searchPoolCacheRef.current && searchPoolCacheRef.current.key === filterKey) {
+                pool = searchPoolCacheRef.current.items;
             } else {
-                setProductList([]);
-                setPaginationInfo({
-                    current_page: 1,
-                    per_page: perPage,
-                    total: 0,
-                    total_pages: 1
-                });
+                setLoading(true);
+                const params = new URLSearchParams();
+                params.append('page', '1');
+                params.append('per_page', '5000');
+                if (categoryFilter && categoryFilter !== 'all') params.append('category_id', categoryFilter);
+                if (statusFilter && statusFilter !== 'all') params.append('active', statusFilter === 'active' ? 'true' : 'false');
+                if (conditionFilter && conditionFilter !== 'all') params.append('condition', conditionFilter);
+
+                const response = await api.get(`/products?${params.toString()}`);
+                pool = response.data?.data?.products || (Array.isArray(response.data?.data) ? response.data.data : []);
+                searchPoolCacheRef.current = { key: filterKey, items: pool };
+
+                if (response.data?.data?.counts) {
+                    setFilterCounts({
+                        total: 0,
+                        out_of_stock: 0,
+                        low_stock: 0,
+                        loss: 0,
+                        pending: 0,
+                        ...response.data.data.counts
+                    });
+                }
             }
+
+            const matched = pool.filter((p) => matchesProductSearch(p, cleanQ));
+            setProductList(matched);
+            setPaginationInfo({
+                current_page: 1,
+                per_page: matched.length || perPage,
+                total: matched.length,
+                total_pages: 1
+            });
         } catch (error) {
             console.error('Error searching products:', error);
             setProductList([]);
         } finally {
             setLoading(false);
         }
+    };
+
+    const refreshCatalog = () => {
+        searchPoolCacheRef.current = null;
+        if (debouncedSearch.trim()) {
+            runClientSearch(debouncedSearch, true);
+        } else {
+            fetchProducts();
+        }
+    };
+
+    const handleSearch = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        setDebouncedSearch(searchQuery);
+        await runClientSearch(searchQuery);
     };
 
     const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -359,6 +409,7 @@ const ProductsPage = () => {
             setProductList(productList.map(p =>
                 p.id === id ? { ...p, is_active: !p.is_active } : p
             ));
+            searchPoolCacheRef.current = null;
         } catch (error) {
             console.error('Error toggling status:', error);
             toast.error('Gagal mengubah status produk.');
@@ -379,6 +430,7 @@ const ProductsPage = () => {
         try {
             await api.delete(`/products/${id}`);
             setProductList(productList.filter(p => p.id !== id));
+            searchPoolCacheRef.current = null;
             toast.success('Produk berhasil dihapus');
         } catch (error) {
             console.error('Error deleting product:', error);
@@ -537,7 +589,7 @@ const ProductsPage = () => {
             }
 
             setIsModalOpen(false);
-            fetchProducts(); // Refresh list & counts
+            refreshCatalog(); // Refresh list & counts (including active search results)
         } catch (error: any) {
             console.error('Error saving product:', error);
             const msg = error.response?.data?.message || 'Gagal menyimpan produk. Pastikan semua field valid.';
@@ -640,17 +692,30 @@ const ProductsPage = () => {
                         <h2 className="text-gray-900 dark:text-white text-lg font-bold tracking-tight">Manajemen Produk</h2>
                     </div>
                     <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                        <form onSubmit={handleSearch} className="flex relative flex-1 sm:flex-none">
+                        <form onSubmit={handleSearch} className="flex items-center relative flex-1 sm:flex-none">
                             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400 dark:text-[#9d9db9]">
                                 <span className="material-symbols-outlined text-[20px]">search</span>
                             </div>
                             <input
                                 type="text"
                                 value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Cari produk..."
-                                className="block w-full sm:w-64 rounded-lg bg-gray-100 dark:bg-[#282839] border-none py-2 pl-10 pr-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-[#9d9db9] focus:ring-2 focus:ring-primary focus:bg-white dark:focus:bg-[#1c1c27] transition-all"
+                                onChange={(e) => handleSearchInputChange(e.target.value)}
+                                autoComplete="off"
+                                autoCorrect="off"
+                                autoCapitalize="off"
+                                placeholder="Cari nama barang, SKU, barcode..."
+                                className="block w-full sm:w-72 rounded-lg bg-gray-100 dark:bg-[#282839] border-none py-2 pl-10 pr-8 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-[#9d9db9] focus:ring-2 focus:ring-primary focus:bg-white dark:focus:bg-[#1c1c27] transition-all"
                             />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={clearSearch}
+                                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors"
+                                    title="Hapus pencarian"
+                                >
+                                    <span className="material-symbols-outlined text-[18px]">close</span>
+                                </button>
+                            )}
                         </form>
                         <div className="flex items-center gap-2">
                             <ThemeToggle />
@@ -1987,14 +2052,14 @@ const ProductsPage = () => {
                 <ImportExcelModal
                     isOpen={isImportModalOpen}
                     onClose={() => setIsImportModalOpen(false)}
-                    onSuccess={() => fetchProducts()}
+                    onSuccess={() => refreshCatalog()}
                 />
 
                 {/* Modal Terapkan Margin Massal */}
                 <BulkMarginModal
                     isOpen={isBulkMarginModalOpen}
                     onClose={() => setIsBulkMarginModalOpen(false)}
-                    onSuccess={() => fetchProducts()}
+                    onSuccess={() => refreshCatalog()}
                     categories={categories}
                 />
 
@@ -2165,6 +2230,7 @@ const ProductsPage = () => {
                     onClose={() => setPriceModalProduct(null)}
                     onSuccess={(updated) => {
                         setProductList(prev => prev.map(p => p.id === priceModalProduct?.id ? { ...p, ...updated } : p));
+                        searchPoolCacheRef.current = null;
                         fetchFilterCounts();
                     }}
                     onSwitchToStock={(prod) => {
@@ -2182,12 +2248,12 @@ const ProductsPage = () => {
                     categories={categories}
                     onClose={() => setApproveModalProduct(null)}
                     onApproved={() => {
-                        fetchProducts();
+                        refreshCatalog();
                         fetchFilterCounts();
                         window.dispatchEvent(new Event('products-pending-updated'));
                     }}
                     onRejected={() => {
-                        fetchProducts();
+                        refreshCatalog();
                         fetchFilterCounts();
                         window.dispatchEvent(new Event('products-pending-updated'));
                     }}

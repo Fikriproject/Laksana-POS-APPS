@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import api from '../services/api';
 import Sidebar from '../components/Sidebar';
 import { formatRupiah, formatDate, formatTime, formatDateTime } from '../utils/format';
+import { matchesProductSearch } from '../utils/productSearch';
 import ThemeToggle from '../components/ThemeToggle';
 import UserMenu from '../components/UserMenu';
 import PrintableReceipt from '../components/PrintableReceipt';
@@ -1104,44 +1105,7 @@ const POSTerminal = () => {
         return Boolean(matchesId || matchesName);
     };
 
-    const matchesSearchFilter = (product: Product, query: string) => {
-        if (!query) return true;
-        const q = query.trim().toLowerCase();
-        const name = (product.name || '').toLowerCase();
-        const sku = (product.sku || '').toLowerCase();
-        const cat = (product.category_name || '').toLowerCase();
-        const barcode = ((product as any).barcode || '').toLowerCase();
-
-        // 1. Pencocokan langsung teks asli utuh (prioritas utama/paling cepat)
-        if (name.includes(q) || sku.includes(q) || cat.includes(q) || barcode.includes(q)) {
-            return true;
-        }
-
-        // 2. Normalisasi Tanda Strip (-) dan Simbol:
-        // Memungkinkan mencari "p88" untuk menemukan "Pensil Joyko P-88",
-        // "sm0680" untuk menemukan "Gunting M2000 SM-0680", "pl05" untuk "PL-05", dll.
-        const productRaw = `${name} ${sku} ${cat} ${barcode}`;
-        const productNoSymbols = productRaw.replace(/[-_./'"\\,()[\]]/g, '');
-        const productSpaceSymbols = productRaw.replace(/[-_./'"\\,()[\]]/g, ' ');
-        const allProductText = `${productRaw} ${productNoSymbols} ${productSpaceSymbols}`;
-
-        const qNoSymbols = q.replace(/[-_./'"\\,()[\]]/g, '');
-        if (allProductText.includes(q) || (qNoSymbols && allProductText.includes(qNoSymbols))) {
-            return true;
-        }
-
-        // 3. Pencocokan multi-kata cerdas (Tokenized Search dengan toleransi simbol '-')
-        // Memecah "pensil joyko p88", "spidol merah", "gunting sm0680" menjadi token kata independen
-        const tokens = q.split(/\s+/).filter(Boolean);
-        if (tokens.length <= 1) {
-            return qNoSymbols ? allProductText.includes(qNoSymbols) : false;
-        }
-
-        return tokens.every(token => {
-            const cleanTok = token.replace(/[-_./'"\\,()[\]]/g, '');
-            return allProductText.includes(token) || (cleanTok && allProductText.includes(cleanTok));
-        });
-    };
+    const matchesSearchFilter = (product: Product, query: string) => matchesProductSearch(product, query);
 
     // Memoize filtered products agar tidak re-compute dan memicu re-render 285 kartu produk saat scanner berjalan
     const filteredProducts = useMemo(() => {

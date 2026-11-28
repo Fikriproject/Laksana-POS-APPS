@@ -198,43 +198,69 @@ class Product extends Model
         }
     }
 
+    private function normalizeSqlCol(string $column): string
+    {
+        return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE({$column}, ''), '-', ''), '_', ''), '.', ''), '/', ''), ' ', '')";
+    }
+
     public function search(string $query, int $limit = 100, ?string $condition = null): array
     {
         $driver = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
         $operator = $driver === 'pgsql' ? 'ILIKE' : 'LIKE';
         $isPendingFilter = ($condition === 'pending' || $condition === 'menunggu');
 
+        $query = trim($query);
+        $cleanQuery = preg_replace('/[-_.\'"\/\\\\,()\[\]\s]/', '', $query);
         $searchTerm = "%{$query}%";
-        $cleanQuery = preg_replace('/[-_.\/\s]/', '', $query);
         $cleanSearchTerm = "%{$cleanQuery}%";
 
-        // Dukungan pencarian fleksibel: teks asli & teks tanpa tanda strip (-)
-        $searchClauses = [
-            "(p.name {$operator} :name_query OR p.sku {$operator} :sku_query OR REPLACE(REPLACE(p.name, '-', ''), ' ', '') {$operator} :clean_name_query OR REPLACE(REPLACE(p.sku, '-', ''), ' ', '') {$operator} :clean_sku_query)"
-        ];
+        $normName = $this->normalizeSqlCol('p.name');
+        $normSku = $this->normalizeSqlCol('p.sku');
+        $normCat = $this->normalizeSqlCol('c.name');
+        $normPuBarcode = $this->normalizeSqlCol('pu.barcode');
+
+        $buildTermClause = function (string $term, string $cleanTerm, array &$params) use ($operator, $normName, $normSku, $normCat, $normPuBarcode): string {
+            $parts = [
+                "p.name {$operator} ?",
+                "p.sku {$operator} ?",
+                "COALESCE(c.name, '') {$operator} ?",
+                "{$normName} {$operator} ?",
+                "{$normSku} {$operator} ?",
+                "{$normCat} {$operator} ?",
+                "EXISTS (SELECT 1 FROM product_units pu WHERE pu.product_id = p.id AND (COALESCE(pu.barcode, '') {$operator} ? OR {$normPuBarcode} {$operator} ?))"
+            ];
+            array_push(
+                $params,
+                $term,
+                $term,
+                $term,
+                $cleanTerm,
+                $cleanTerm,
+                $cleanTerm,
+                $term,
+                $cleanTerm
+            );
+            return '(' . implode(' OR ', $parts) . ')';
+        };
+
+        $executeParams = [];
+        $searchClauses = [];
+        $searchClauses[] = $buildTermClause($searchTerm, $cleanSearchTerm, $executeParams);
 
         // Jika multi-kata (misal: "joyko p88" atau "spidol merah")
-        $tokens = array_filter(preg_split('/\s+/', trim($query)));
-        $tokenParams = [];
+        $tokens = array_values(array_filter(preg_split('/\s+/', $query)));
         if (count($tokens) > 1) {
-            $tokenIdx = 0;
             $tokenConditions = [];
             foreach ($tokens as $token) {
-                $tParam = ":tok_{$tokenIdx}";
-                $tCleanParam = ":tok_clean_{$tokenIdx}";
-                $tokenClean = preg_replace('/[-_.\/\s]/', '', $token);
-
-                $tokenConditions[] = "(p.name {$operator} {$tParam} OR p.sku {$operator} {$tParam} OR REPLACE(REPLACE(p.name, '-', ''), ' ', '') {$operator} {$tCleanParam})";
-                $tokenParams[$tParam] = "%{$token}%";
-                $tokenParams[$tCleanParam] = "%{$tokenClean}%";
-                $tokenIdx++;
+                $tokenClean = preg_replace('/[-_.\'"\/\\\\,()\[\]\s]/', '', $token);
+                $tokenConditions[] = $buildTermClause("%{$token}%", "%{$tokenClean}%", $executeParams);
             }
             if (!empty($tokenConditions)) {
-                $searchClauses[] = "(" . implode(' AND ', $tokenConditions) . ")";
+                $searchClauses[] = '(' . implode(' AND ', $tokenConditions) . ')';
             }
         }
 
-        $searchWhere = "(" . implode(' OR ', $searchClauses) . ")";
+        $searchWhere = '(' . implode(' OR ', $searchClauses) . ')';
 
         $where = $searchWhere;
         if ($isPendingFilter) {
@@ -256,16 +282,13 @@ class Product extends Model
              LEFT JOIN categories c ON p.category_id = c.id 
              WHERE {$where}
              ORDER BY p.name 
-             LIMIT :limit"
+             LIMIT ?"
         );
-        $stmt->bindValue(':name_query', $searchTerm);
-        $stmt->bindValue(':sku_query', $searchTerm);
-        $stmt->bindValue(':clean_name_query', $cleanSearchTerm);
-        $stmt->bindValue(':clean_sku_query', $cleanSearchTerm);
-        foreach ($tokenParams as $param => $val) {
-            $stmt->bindValue($param, $val);
+        $executeParams[] = (int) $limit;
+        foreach ($executeParams as $idx => $val) {
+            $type = is_int($val) ? PDO::PARAM_INT : PDO::PARAM_STR;
+            $stmt->bindValue($idx + 1, $val, $type);
         }
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         
         return $stmt->fetchAll();

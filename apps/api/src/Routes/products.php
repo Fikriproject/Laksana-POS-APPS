@@ -53,13 +53,13 @@ return function ($method, $path, $productService, $user) {
             Response::error('Akses ditolak. Anda tidak memiliki izin mencari produk.', 403);
         }
 
-        $query = $_GET['q'] ?? '';
+        $query = trim((string)($_GET['q'] ?? ''));
         $condition = isset($_GET['condition']) && $_GET['condition'] !== 'all' ? (string) $_GET['condition'] : null;
         
         error_log("Search requested: " . $query);
 
-        if (strlen($query) < 2) {
-            Response::error('Kata kunci pencarian minimal 2 karakter', 400);
+        if (strlen($query) < 1) {
+            Response::error('Kata kunci pencarian tidak boleh kosong', 400);
         }
         
         try {
