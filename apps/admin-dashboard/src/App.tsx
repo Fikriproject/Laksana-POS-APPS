@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ConfirmProvider } from './context/ConfirmContext';
+import { UpdateProvider } from './context/UpdateContext';
 import { Toaster } from 'react-hot-toast';
 import ProtectedRoute from './components/ProtectedRoute';
 import Dashboard from './pages/Dashboard';
@@ -14,6 +15,7 @@ import BarcodePage from './pages/BarcodePage';
 import ProfilePage from './pages/ProfilePage';
 import PrinterSettingsPage from './pages/PrinterSettingsPage';
 import InventoryPage from './pages/InventoryPage';
+import SystemUpdatePage from './pages/SystemUpdatePage';
 import DashboardLayout from './layouts/DashboardLayout';
 
 function App() {
@@ -21,7 +23,8 @@ function App() {
     <AuthProvider>
       <ThemeProvider>
         <ConfirmProvider>
-          <Router>
+          <UpdateProvider>
+            <Router>
             <div className="min-h-screen bg-background-light dark:bg-background-dark text-gray-900 dark:text-white overflow-hidden font-sans transition-colors duration-200">
               <Toaster
                 position="top-right"
@@ -110,6 +113,12 @@ function App() {
                     </ProtectedRoute>
                   } />
 
+                  <Route path="/updates" element={
+                    <ProtectedRoute allowedRoles={['admin', 'manager', 'cashier']}>
+                      <SystemUpdatePage />
+                    </ProtectedRoute>
+                  } />
+
                   <Route path="/settings" element={<Navigate to="/settings/printer" replace />} />
                 </Route>
 
@@ -124,6 +133,7 @@ function App() {
               </Routes>
             </div>
           </Router>
+          </UpdateProvider>
         </ConfirmProvider>
       </ThemeProvider>
     </AuthProvider>

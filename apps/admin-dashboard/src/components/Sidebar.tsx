@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useAppUpdate } from '../context/UpdateContext';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { useEffect, useState } from 'react';
@@ -10,11 +11,12 @@ interface SidebarLinkProps {
     label: string;
     to: string;
     danger?: boolean;
-    badge?: number;
+    badge?: number | string;
+    badgeTitle?: string;
     onClick?: () => void;
 }
 
-const SidebarLink = ({ icon, label, to, danger, badge, onClick }: SidebarLinkProps) => {
+const SidebarLink = ({ icon, label, to, danger, badge, badgeTitle, onClick }: SidebarLinkProps) => {
     const location = useLocation();
     const isActive = location.pathname === to;
 
@@ -28,16 +30,20 @@ const SidebarLink = ({ icon, label, to, danger, badge, onClick }: SidebarLinkPro
         colorClasses = "text-slate-600 dark:text-text-secondary hover:bg-red-500/10 hover:text-red-500";
     }
 
+    const showBadge = badge !== undefined && (typeof badge === 'string' ? badge.length > 0 : badge > 0);
+
     return (
         <Link to={to} onClick={onClick} className={`${baseClasses} ${colorClasses}`}>
             <span className="material-symbols-outlined text-[22px]">{icon}</span>
             <span className="text-sm font-medium flex-1">{label}</span>
-            {badge !== undefined && badge > 0 && (
+            {showBadge && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                     isActive
                         ? 'bg-white/25 text-white'
+                        : typeof badge === 'string'
+                        ? 'bg-emerald-500 text-white animate-pulse'
                         : 'bg-orange-500 text-white animate-pulse'
-                }`} title={`${badge} produk baru menunggu konfirmasi & input harga modal`}>
+                }`} title={badgeTitle || `${badge} produk baru menunggu konfirmasi & input harga modal`}>
                     {badge}
                 </span>
             )}
@@ -53,6 +59,7 @@ interface SidebarProps {
 
 const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
     const { logout, user, hasPermission } = useAuth();
+    const { hasUpdate, currentInfo } = useAppUpdate();
     const location = useLocation();
     const { isInstallable, isInstalled, installApp } = usePWAInstall();
     const [pendingProductsCount, setPendingProductsCount] = useState(0);
@@ -116,6 +123,7 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
         { icon: "bar_chart", label: "Laporan", to: "/reports", permission: 'reports.view', roles: ['admin', 'manager'] },
         { icon: "print", label: "Pengaturan Printer", to: "/settings/printer", permission: 'settings.printer', roles: ['admin', 'manager', 'cashier'] },
         { icon: "receipt_long", label: "Cetak Ulang Struk", to: "/pos?action=reprint", action: "reprint_modal", permission: 'pos.reprint', roles: ['admin', 'manager', 'cashier'] },
+        { icon: "system_update", label: "Update Sistem", to: "/updates", roles: ['admin', 'manager', 'cashier'] },
         { icon: "person", label: "Profil & Akun", to: "/profile", roles: ['admin', 'manager', 'cashier'] },
     ];
 
@@ -155,7 +163,7 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
                         </div>
                         <div>
                             <h1 className="text-base font-bold leading-none text-gray-900 dark:text-white">Kasir Laksana</h1>
-                            <p className="text-gray-500 dark:text-text-secondary text-xs mt-1">Manajemen v1.0</p>
+                            <p className="text-gray-500 dark:text-text-secondary text-xs mt-1 font-mono">v{currentInfo.version}</p>
                         </div>
                     </div>
                     {/* Close Button on all devices */}
@@ -176,7 +184,18 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
                             icon={link.icon}
                             label={link.label}
                             to={link.to}
-                            badge={link.to === '/products' ? pendingProductsCount : undefined}
+                            badge={
+                                link.to === '/products'
+                                    ? pendingProductsCount
+                                    : link.to === '/updates' && hasUpdate
+                                    ? 'Baru'
+                                    : undefined
+                            }
+                            badgeTitle={
+                                link.to === '/updates' && hasUpdate
+                                    ? 'Pembaruan sistem tersedia untuk perangkat ini'
+                                    : undefined
+                            }
                             onClick={() => {
                                 if ((link as any).action === 'reprint_modal') {
                                     window.dispatchEvent(new Event('open-reprint-modal'));

@@ -1,12 +1,12 @@
 /**
- * Laksana POS - Service Worker (PWA)
- * Versi: v1.0.1
+ * Laksana POS - Service Worker (PWA Controlled Update)
+ * Mengunci versi aplikasi per perangkat sampai user mengklik Update di halaman Update Sistem.
  */
 
-const CACHE_NAME = 'laksana-pos-v1.0.1';
+const RAW_CACHE_NAME = '__CACHE_NAME__';
+const CACHE_NAME = RAW_CACHE_NAME.startsWith('__') ? 'laksana-pos-dev' : RAW_CACHE_NAME;
 
-// Core shell assets to pre-cache on install
-const PRECACHE_ASSETS = [
+const CORE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
@@ -19,26 +19,37 @@ const PRECACHE_ASSETS = [
   '/pwa-icons/icon-maskable-512.png'
 ];
 
-// Install Event: Pre-cache static assets
+const BUILD_ASSETS = /*__BUILD_ASSETS_START__*/[]/*__BUILD_ASSETS_END__*/;
+
+const PRECACHE_ASSETS = Array.from(new Set([...CORE_ASSETS, ...BUILD_ASSETS]));
+
+// Install Event: Pre-cache seluruh aset versi baru di latar belakang,
+// tetapi JANGAN mengambil alih aplikasi yang sedang aktif dipakai user!
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  const isFirstInstall = !self.registration.active;
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS).catch((err) => {
+      const requests = PRECACHE_ASSETS.map((assetUrl) => new Request(assetUrl, { cache: 'reload' }));
+      return cache.addAll(requests).catch((err) => {
         console.warn('[SW] Beberapa aset gagal di-precache:', err);
       });
+    }).then(() => {
+      // Hanya auto-skipWaiting jika ini instalasi pertama (belum ada SW aktif sama sekali)
+      if (isFirstInstall) {
+        return self.skipWaiting();
+      }
     })
   );
 });
 
-// Activate Event: Cleanup obsolete caches and claim clients
+// Activate Event: Hapus cache versi lama & klaim client setelah user menyetujui update
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((name) => {
-          if (name !== CACHE_NAME) {
-            console.log('[SW] Menghapus cache lama:', name);
+          if (name !== CACHE_NAME && name.startsWith('laksana-pos-')) {
+            console.log('[SW] Menghapus cache versi lama:', name);
             return caches.delete(name);
           }
         })
@@ -52,52 +63,57 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // 1. Skip non-GET requests (e.g. POST/PUT/DELETE transaction calls)
+  // 1. Skip non-GET requests (POST/PUT/DELETE transaksi tetap langsung ke server)
   if (request.method !== 'GET') {
     return;
   }
 
-  // 2. API calls: Always Network-Only with offline fallback JSON
-  if (url.pathname.startsWith('/api/')) {
+  // 2. API, version.json, & sw.js: Selalu Network-Only agar pengecekan update & data database akurat
+  if (url.pathname.startsWith('/api/') || url.pathname === '/version.json' || url.pathname === '/sw.js') {
     event.respondWith(
-      fetch(request).catch(() => {
-        return new Response(
-          JSON.stringify({
-            error: 'Perangkat sedang offline. Periksa koneksi internet atau WiFi toko Anda.',
-            offline: true
-          }),
-          {
-            status: 503,
-            statusText: 'Service Unavailable (Offline)',
-            headers: { 'Content-Type': 'application/json' }
-          }
-        );
+      fetch(request, { cache: 'no-store' }).catch(() => {
+        if (url.pathname.startsWith('/api/')) {
+          return new Response(
+            JSON.stringify({
+              error: 'Perangkat sedang offline. Periksa koneksi internet atau WiFi toko Anda.',
+              offline: true
+            }),
+            {
+              status: 503,
+              statusText: 'Service Unavailable (Offline)',
+              headers: { 'Content-Type': 'application/json' }
+            }
+          );
+        }
+        return new Response('', { status: 503 });
       })
     );
     return;
   }
 
-  // 3. Navigation / HTML Page Requests: Network-First with Cache Fallback (SPA)
+  // 3. Navigation / HTML Page Requests: Cache-First agar versi aplikasi di perangkat TERKUNCI
+  // sampai user mengklik Update secara manual di halaman Update Sistem.
   if (request.mode === 'navigate' || request.destination === 'document') {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cachedResponse = await caches.match(request);
-          if (cachedResponse) return cachedResponse;
-          return caches.match('/index.html');
-        })
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cachedIndex = (await cache.match('/index.html')) || (await cache.match('/'));
+        if (cachedIndex) {
+          return cachedIndex;
+        }
+        const networkResponse = await fetch(request);
+        if (networkResponse && networkResponse.status === 200) {
+          cache.put('/index.html', networkResponse.clone());
+        }
+        return networkResponse;
+      }).catch(async () => {
+        const cached = (await caches.match('/index.html')) || (await caches.match('/'));
+        return cached || new Response('Offline', { status: 503 });
+      })
     );
     return;
   }
 
-  // 4. Static Assets (JS, CSS, Images, Fonts, Manifest): Cache-First / Stale-While-Revalidate
+  // 4. Static Assets (JS, CSS, Images, Fonts, Manifest): Cache-First tanpa mengubah versi aktif di background
   const isStaticAsset =
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/pwa-icons/') ||
@@ -113,28 +129,16 @@ self.addEventListener('fetch', (event) => {
 
   if (isStaticAsset) {
     event.respondWith(
-      caches.match(request).then((cachedResponse) => {
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cachedResponse = await cache.match(request);
         if (cachedResponse) {
-          // Revalidate in background
-          fetch(request)
-            .then((networkResponse) => {
-              if (networkResponse && networkResponse.status === 200) {
-                caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
-              }
-            })
-            .catch(() => {
-              /* ignore background revalidation errors */
-            });
           return cachedResponse;
         }
-
-        return fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
-          }
-          return networkResponse;
-        });
+        const networkResponse = await fetch(request);
+        if (networkResponse && networkResponse.status === 200) {
+          cache.put(request, networkResponse.clone());
+        }
+        return networkResponse;
       })
     );
     return;
@@ -146,7 +150,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Listen for message from main app
+// Dengarkan pesan SKIP_WAITING saat user mengklik tombol "Update Perangkat"
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
