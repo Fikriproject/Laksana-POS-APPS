@@ -275,7 +275,11 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                 toast.success(`Berhasil membaca ${mappedRows.length} baris barang dari nota.`);
             }
         } catch (err: any) {
-            toast.error(err.response?.data?.message || err.message || 'Gagal memindai nota');
+            const msg = err.response?.data?.message || err.message || 'Gagal memindai nota';
+            if (typeof msg === 'string' && msg.includes('GEMINI_API_KEY')) {
+                setShowApiConfig(true);
+            }
+            toast.error(msg);
         } finally {
             setScanning(false);
         }
@@ -526,32 +530,40 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                     <li>Hindari lipatan tepat di atas angka harga/jumlah.</li>
                                     <li>Memerlukan `GEMINI_API_KEY` di `.env` backend (atau masukkan sementara di bawah).</li>
                                 </ul>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowApiConfig(!showApiConfig)}
-                                    className="mt-2 text-primary font-semibold hover:underline"
-                                >
-                                    {showApiConfig ? 'Sembunyikan API Key Opsional' : '+ Gunakan Gemini API Key Sementara'}
-                                </button>
-                                {showApiConfig && (
-                                    <input
-                                        type="password"
-                                        value={customGeminiKey}
-                                        onChange={(e) => setCustomGeminiKey(e.target.value)}
-                                        placeholder="Tempel Gemini API Key (opsional jika belum ada di .env)"
-                                        className="mt-2 w-full bg-white dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-1.5 text-xs text-gray-900 dark:text-white"
-                                    />
-                                )}
                             </div>
                         )}
                     </div>
 
-                    <div className="flex justify-end">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                        <div className="flex-1">
+                            <button
+                                type="button"
+                                onClick={() => setShowApiConfig(!showApiConfig)}
+                                className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
+                            >
+                                <span className="material-symbols-outlined text-[15px]">key</span>
+                                {showApiConfig ? 'Sembunyikan Gemini API Key' : '+ Masukkan Gemini API Key (jika belum di-set di server/.env)'}
+                            </button>
+                            {showApiConfig && (
+                                <div className="mt-2 flex flex-col gap-1">
+                                    <input
+                                        type="password"
+                                        value={customGeminiKey}
+                                        onChange={(e) => setCustomGeminiKey(e.target.value)}
+                                        placeholder="Tempel Gemini API Key (AIza...) dari aistudio.google.com"
+                                        className="w-full max-w-md bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-1.5 text-xs text-gray-900 dark:text-white font-mono"
+                                    />
+                                    <span className="text-[11px] text-gray-500 dark:text-[#9d9db9]">
+                                        Atau tambahkan permanen <code className="font-mono">GEMINI_API_KEY=AIza...</code> ke <code className="font-mono">apps/api/.env</code>.
+                                    </span>
+                                </div>
+                            )}
+                        </div>
                         <button
                             type="button"
                             disabled={!imageBase64 || scanning}
                             onClick={() => handleScan()}
-                            className="px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
+                            className="px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2 shrink-0 self-end sm:self-auto"
                         >
                             <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
                             {scanning ? 'Memindai & Mencocokkan...' : 'Scan Foto Nota Sekarang'}
