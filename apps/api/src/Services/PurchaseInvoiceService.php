@@ -861,8 +861,13 @@ class PurchaseInvoiceService
             . "- Cocokkan tiap item dengan daftar katalog POS berikut (format: id|sku|nama|satuan_dasar) bila yakin:\n"
             . $catalogText;
 
-        $model = $_ENV['GEMINI_VISION_MODEL'] ?? 'gemini-2.5-flash';
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+        $primaryModel = trim((string) ($_ENV['GEMINI_VISION_MODEL'] ?? getenv('GEMINI_VISION_MODEL') ?: 'gemini-3.5-flash-lite'));
+        if ($primaryModel === '' || $primaryModel === 'gemini-2.5-flash') {
+            // Prefer current model for new API keys while still keeping fallback list
+            $candidateModels = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+        } else {
+            $candidateModels = array_values(array_unique([$primaryModel, 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']));
+        }
 
         $body = json_encode([
             'contents' => [[
@@ -882,31 +887,50 @@ class PurchaseInvoiceService
             ],
         ]);
 
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => $body,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
-                'x-goog-api-key: ' . $apiKey,
-            ],
-            CURLOPT_TIMEOUT => 45,
-        ]);
+        $decoded = null;
+        $lastError = 'Gagal menghubungi Gemini Vision API';
 
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr = curl_error($ch);
-        curl_close($ch);
+        foreach ($candidateModels as $model) {
+            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $body,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER => [
+                    'Content-Type: application/json',
+                    'x-goog-api-key: ' . $apiKey,
+                ],
+                CURLOPT_TIMEOUT => 45,
+            ]);
 
-        if ($response === false || $curlErr !== '') {
-            throw new \Exception('Gagal menghubungi Gemini Vision API: ' . $curlErr);
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
+            curl_close($ch);
+
+            if ($response === false || $curlErr !== '') {
+                $lastError = 'Gagal menghubungi Gemini Vision API: ' . $curlErr;
+                continue;
+            }
+
+            $tryDecoded = json_decode($response, true);
+            if ($httpCode < 400 && !empty($tryDecoded['candidates'][0]['content']['parts'][0]['text'])) {
+                $decoded = $tryDecoded;
+                break;
+            }
+
+            $errMsg = $tryDecoded['error']['message'] ?? "HTTP {$httpCode}";
+            $lastError = 'Gemini Vision API gagal: ' . $errMsg;
+
+            // Retry with next fallback model only on model availability / not-found errors
+            if (!preg_match('/no longer available|not found|not supported|deprecated/i', $errMsg) && $httpCode !== 404) {
+                throw new \Exception($lastError);
+            }
         }
 
-        $decoded = json_decode($response, true);
-        if ($httpCode >= 400 || empty($decoded['candidates'][0]['content']['parts'][0]['text'])) {
-            $errMsg = $decoded['error']['message'] ?? "HTTP {$httpCode}";
-            throw new \Exception('Gemini Vision API gagal: ' . $errMsg);
+        if ($decoded === null) {
+            throw new \Exception($lastError);
         }
 
         $jsonText = trim($decoded['candidates'][0]['content']['parts'][0]['text']);
