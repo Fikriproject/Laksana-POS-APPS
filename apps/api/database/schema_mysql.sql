@@ -184,6 +184,70 @@ CREATE TABLE IF NOT EXISTS stock_reports (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 12. Supplier Product Mappings (Kamus Alias Nota Supplier -> Produk POS)
+CREATE TABLE IF NOT EXISTS supplier_product_mappings (
+    id CHAR(36) PRIMARY KEY,
+    supplier_id CHAR(36) NULL,
+    supplier_name_normalized VARCHAR(150) NOT NULL DEFAULT '',
+    raw_item_name VARCHAR(255) NOT NULL,
+    normalized_item_name VARCHAR(255) NOT NULL,
+    product_id CHAR(36) NOT NULL,
+    invoice_unit VARCHAR(50) NOT NULL DEFAULT 'pcs',
+    conversion_factor INT NOT NULL DEFAULT 1,
+    last_unit_price DECIMAL(15, 2) DEFAULT NULL,
+    usage_count INT NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_spm_lookup (supplier_name_normalized, normalized_item_name),
+    INDEX idx_spm_norm_item (normalized_item_name),
+    INDEX idx_spm_product (product_id),
+    FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Purchase Invoices (Arsip Nota Pembelian & Anti-Duplikat)
+CREATE TABLE IF NOT EXISTS purchase_invoices (
+    id CHAR(36) PRIMARY KEY,
+    user_id CHAR(36) NOT NULL,
+    supplier_id CHAR(36) NULL,
+    supplier_name VARCHAR(150) NOT NULL DEFAULT '',
+    doc_number VARCHAR(100) NULL,
+    doc_date DATE NULL,
+    is_paid BOOLEAN DEFAULT TRUE,
+    nett_total DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    calculated_total DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    update_cost_price BOOLEAN DEFAULT TRUE,
+    record_expense BOOLEAN DEFAULT FALSE,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_pi_doc (doc_number, supplier_name),
+    INDEX idx_pi_created (created_at),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 14. Purchase Invoice Items
+CREATE TABLE IF NOT EXISTS purchase_invoice_items (
+    id CHAR(36) PRIMARY KEY,
+    invoice_id CHAR(36) NOT NULL,
+    product_id CHAR(36) NOT NULL,
+    raw_item_name VARCHAR(255) NOT NULL,
+    qty INT NOT NULL DEFAULT 1,
+    invoice_unit VARCHAR(50) NOT NULL DEFAULT 'pcs',
+    conversion_factor INT NOT NULL DEFAULT 1,
+    stock_qty_added INT NOT NULL DEFAULT 1,
+    invoice_unit_price DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    cost_per_base_unit DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    subtotal DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    match_source VARCHAR(30) DEFAULT 'manual',
+    confidence DECIMAL(5, 4) DEFAULT 1.0000,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_pii_invoice (invoice_id),
+    INDEX idx_pii_product (product_id),
+    FOREIGN KEY (invoice_id) REFERENCES purchase_invoices(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Indexes for performance
 CREATE INDEX idx_products_category ON products(category_id);
 CREATE INDEX idx_products_sku ON products(sku);

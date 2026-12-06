@@ -60,6 +60,7 @@ $productService = new App\Services\ProductService($productModel, $categoryModel,
 $orderService = new App\Services\OrderService($orderModel, $orderItemModel, $productModel, $inventoryLogModel, $db);
 $reportService = new App\Services\ReportService($db);
 $inventoryService = new App\Services\InventoryService($productModel, $inventoryLogModel, $supplierModel);
+$purchaseInvoiceService = new App\Services\PurchaseInvoiceService($db, $productModel, $inventoryLogModel, $supplierModel);
 $shiftService = new App\Services\ShiftService($shiftModel, $orderModel);
 $stockReportService = new App\Services\StockReportService($stockReportModel);
 
@@ -122,7 +123,7 @@ if (strpos($path, '/auth') === 0) {
 } elseif (strpos($path, '/inventory') === 0) {
     $routePath = substr($path, strlen('/inventory'));
     $handler = require __DIR__ . '/../src/Routes/inventory.php';
-    $handler($method, $routePath, $inventoryService, $user);
+    $handler($method, $routePath, $inventoryService, $user, $purchaseInvoiceService);
 } elseif (strpos($path, '/reports') === 0) {
     $routePath = substr($path, strlen('/reports'));
     $handler = require __DIR__ . '/../src/Routes/reports.php';

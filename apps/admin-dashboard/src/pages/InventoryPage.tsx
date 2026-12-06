@@ -4,6 +4,7 @@ import api from '../services/api';
 import { DashboardContextType } from '../layouts/DashboardLayout';
 import ThemeToggle from '../components/ThemeToggle';
 import UserMenu from '../components/UserMenu';
+import PurchaseInvoiceScanner from '../components/PurchaseInvoiceScanner';
 
 interface InventoryItem {
     id: string;
@@ -48,7 +49,7 @@ const InventoryPage = () => {
     const location = useLocation();
 
     const { toggleSidebar } = useOutletContext<DashboardContextType>();
-    const [activeTab, setActiveTab] = useState<'in' | 'out' | 'opname' | 'categories' | 'reports'>('in');
+    const [activeTab, setActiveTab] = useState<'purchase' | 'in' | 'out' | 'opname' | 'categories' | 'reports'>('in');
 
     // Data States
     const [logs, setLogs] = useState<Log[]>([]);
@@ -296,6 +297,9 @@ const InventoryPage = () => {
                         <div className="flex flex-col bg-white dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-[#3b3c54] overflow-visible transition-colors">
                             <div className="border-b border-slate-200 dark:border-[#3b3c54] px-6 overflow-x-auto no-scrollbar">
                                 <nav className="flex gap-8 -mb-px whitespace-nowrap">
+                                    <button onClick={() => setActiveTab('purchase')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-bold text-sm transition-all ${activeTab === 'purchase' ? 'border-emerald-500 text-emerald-500' : 'border-transparent text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white'}`}>
+                                        <span className="material-symbols-outlined">document_scanner</span> Scan / Input Nota
+                                    </button>
                                     <button onClick={() => setActiveTab('in')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-bold text-sm transition-all ${activeTab === 'in' ? 'border-primary text-primary' : 'border-transparent text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white'}`}>
                                         <span className="material-symbols-outlined">download</span> Masuk Stok
                                     </button>
@@ -315,7 +319,9 @@ const InventoryPage = () => {
                             </div>
 
                             <div className="p-6 bg-gray-50 dark:bg-[#16161f] transition-colors">
-                                {activeTab === 'categories' ? (
+                                {activeTab === 'purchase' ? (
+                                    <PurchaseInvoiceScanner onCommitted={fetchLogs} />
+                                ) : activeTab === 'categories' ? (
                                     <div className="flex flex-col gap-4">
                                         <div className="flex justify-between items-center">
                                             <h3 className="text-gray-900 dark:text-white font-bold">Kategori Produk</h3>
