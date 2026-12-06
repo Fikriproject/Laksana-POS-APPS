@@ -550,11 +550,11 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                         type="password"
                                         value={customGeminiKey}
                                         onChange={(e) => setCustomGeminiKey(e.target.value)}
-                                        placeholder="Tempel Gemini API Key (AIza...) dari aistudio.google.com"
+                                        placeholder="Tempel Gemini API Key (AQ... atau AIza...) dari aistudio.google.com"
                                         className="w-full max-w-md bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-1.5 text-xs text-gray-900 dark:text-white font-mono"
                                     />
                                     <span className="text-[11px] text-gray-500 dark:text-[#9d9db9]">
-                                        Atau tambahkan permanen <code className="font-mono">GEMINI_API_KEY=AIza...</code> ke <code className="font-mono">apps/api/.env</code>.
+                                        Atau tambahkan permanen <code className="font-mono">GEMINI_API_KEY=...</code> ke <code className="font-mono">apps/api/.env</code>.
                                     </span>
                                 </div>
                             )}

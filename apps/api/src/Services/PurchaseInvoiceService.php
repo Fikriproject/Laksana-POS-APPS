@@ -862,7 +862,7 @@ class PurchaseInvoiceService
             . $catalogText;
 
         $model = $_ENV['GEMINI_VISION_MODEL'] ?? 'gemini-2.5-flash';
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
         $body = json_encode([
             'contents' => [[
@@ -887,7 +887,10 @@ class PurchaseInvoiceService
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => $body,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+                'x-goog-api-key: ' . $apiKey,
+            ],
             CURLOPT_TIMEOUT => 45,
         ]);
 
