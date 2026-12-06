@@ -21,7 +21,35 @@ vi.mock('react-hot-toast', () => ({
 describe('PurchaseInvoiceScanner', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        (api.get as any).mockResolvedValue({ data: { data: [] } });
+        (api.get as any).mockImplementation((url: string) => {
+            if (url.startsWith('/products?per_page=')) {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            products: [
+                                {
+                                    id: 'prod-1',
+                                    name: 'Plastik OPP Undangan 13,5x21 cm',
+                                    sku: 'PL-13521',
+                                    base_unit: 'pcs',
+                                    purchase_price: 80,
+                                    category_name: 'Packaging',
+                                },
+                                {
+                                    id: 'prod-2',
+                                    name: 'Plastik Undangan Premium',
+                                    sku: 'SN-LKS-138',
+                                    base_unit: 'pcs',
+                                    purchase_price: 8300,
+                                    category_name: 'Packaging',
+                                },
+                            ],
+                        },
+                    },
+                });
+            }
+            return Promise.resolve({ data: { data: [] } });
+        });
     });
 
     it('renders scanner modes and allows loading and reviewing sample invoice', async () => {
@@ -81,5 +109,14 @@ describe('PurchaseInvoiceScanner', () => {
         expect(await screen.findByText('Plastik OPP Undangan 13,5x21 cm')).toBeInTheDocument();
         expect(screen.getByText('+400 pcs')).toBeInTheDocument();
         expect(screen.getByText('Total Cocok Rp0')).toBeInTheDocument();
+
+        // Test Ganti Produk -> instant search using shared matchesProductSearch
+        fireEvent.click(screen.getByText('Ganti Produk'));
+        const searchInput = screen.getByPlaceholderText(/Ketik nama \/ SKU produk/i);
+        fireEvent.change(searchInput, { target: { value: 'plasti' } });
+
+        expect(await screen.findByText('Plastik Undangan Premium')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Plastik Undangan Premium'));
+        expect(screen.getByText('Plastik Undangan Premium')).toBeInTheDocument();
     });
 });

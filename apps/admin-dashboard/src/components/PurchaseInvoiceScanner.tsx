@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
+import { matchesProductSearch } from '../utils/productSearch';
 
 interface ProductCandidate {
     product_id: string;
     name: string;
     sku: string;
+    category_name?: string;
+    barcode?: string | null;
+    units?: { unit_name?: string; barcode?: string | null }[];
     base_unit: string;
     purchase_price: number;
     score?: number;
@@ -136,6 +140,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
     const [rowSearchQuery, setRowSearchQuery] = useState('');
     const [rowSearchResults, setRowSearchResults] = useState<ProductCandidate[]>([]);
     const [rowSearching, setRowSearching] = useState(false);
+    const [catalogProducts, setCatalogProducts] = useState<ProductCandidate[]>([]);
 
     // History & Alias Dictionary
     const [bottomTab, setBottomTab] = useState<'aliases' | 'history'>('aliases');
@@ -150,15 +155,31 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
     const fetchMeta = async () => {
         setLoadingMeta(true);
         try {
-            const [mapRes, histRes, settingsRes] = await Promise.all([
+            const [mapRes, histRes, settingsRes, catalogRes] = await Promise.all([
                 api.get('/inventory/purchase-mappings?limit=100'),
                 api.get('/inventory/purchase-invoices?limit=25'),
                 api.get('/inventory/purchase-settings').catch(() => null),
+                api.get('/products?per_page=5000').catch(() => null),
             ]);
             setAliases(mapRes.data?.data || []);
             setHistory(histRes.data?.data || []);
             if (settingsRes?.data?.data) {
                 setServerApiStatus(settingsRes.data.data);
+            }
+            const rawProds = catalogRes?.data?.data?.products || [];
+            if (Array.isArray(rawProds) && rawProds.length > 0) {
+                setCatalogProducts(
+                    rawProds.map((p: any) => ({
+                        product_id: p.id,
+                        name: p.name,
+                        sku: p.sku || '',
+                        category_name: p.category_name || '',
+                        barcode: p.barcode || null,
+                        units: p.units || [],
+                        base_unit: p.base_unit || 'pcs',
+                        purchase_price: Number(p.purchase_price || 0),
+                    }))
+                );
             }
         } catch (err) {
             // Optional silently handle if permissions differ
@@ -167,20 +188,38 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
         }
     };
 
-    // Debounced product search for manual row override
+    // Instant local catalog search (using shared Kasir & Produk matcher) + API fallback
     useEffect(() => {
-        if (searchingRowIdx === null || rowSearchQuery.trim().length < 2) {
+        if (searchingRowIdx === null) {
             setRowSearchResults([]);
             return;
         }
+        const trimmed = rowSearchQuery.trim();
+        if (trimmed.length === 0) {
+            setRowSearchResults([]);
+            return;
+        }
+
+        if (catalogProducts.length > 0) {
+            const localMatches = catalogProducts
+                .filter((p) => matchesProductSearch(p, trimmed))
+                .slice(0, 30);
+            setRowSearchResults(localMatches);
+            return;
+        }
+
         const timer = setTimeout(async () => {
             setRowSearching(true);
             try {
-                const res = await api.get(`/products/search?q=${encodeURIComponent(rowSearchQuery.trim())}`);
-                const list = (res.data?.data || []).map((p: any) => ({
+                const res = await api.get(`/products/search?q=${encodeURIComponent(trimmed)}`);
+                const rawList = Array.isArray(res.data?.data) ? res.data.data : [];
+                const list = rawList.map((p: any) => ({
                     product_id: p.id,
                     name: p.name,
                     sku: p.sku || '',
+                    category_name: p.category_name || '',
+                    barcode: p.barcode || null,
+                    units: p.units || [],
                     base_unit: p.base_unit || 'pcs',
                     purchase_price: Number(p.purchase_price || 0),
                 }));
@@ -190,9 +229,9 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
             } finally {
                 setRowSearching(false);
             }
-        }, 300);
+        }, 250);
         return () => clearTimeout(timer);
-    }, [rowSearchQuery, searchingRowIdx]);
+    }, [rowSearchQuery, searchingRowIdx, catalogProducts]);
 
     const calculatedTotal = useMemo(
         () => rows.reduce((sum, r) => sum + (Number(r.subtotal) || 0), 0),
@@ -888,8 +927,13 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                             className="w-full bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded px-2 py-1 text-xs text-gray-900 dark:text-white"
                                                         />
                                                         {rowSearching && <span className="text-[11px] text-gray-400">Mencari...</span>}
-                                                        <div className="max-h-36 overflow-y-auto divide-y divide-slate-200 dark:divide-[#282839]">
-                                                            {(rowSearchQuery.trim().length >= 2 ? rowSearchResults : row.candidates).map((cand) => (
+                                                        <div className="max-h-48 overflow-y-auto divide-y divide-slate-200 dark:divide-[#282839]">
+                                                            {(rowSearchQuery.trim().length >= 1
+                                                                ? rowSearchResults
+                                                                : row.candidates.length > 0
+                                                                ? row.candidates
+                                                                : catalogProducts.slice(0, 20)
+                                                            ).map((cand) => (
                                                                 <button
                                                                     key={cand.product_id}
                                                                     type="button"
@@ -905,7 +949,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                                 </button>
                                                             ))}
                                                             {!rowSearching &&
-                                                                rowSearchQuery.trim().length >= 2 &&
+                                                                rowSearchQuery.trim().length >= 1 &&
                                                                 rowSearchResults.length === 0 && (
                                                                     <span className="text-[11px] text-gray-400 px-1 py-1 block">
                                                                         Tidak ditemukan di katalog.

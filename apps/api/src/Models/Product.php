@@ -219,7 +219,7 @@ class Product extends Model
         $normCat = $this->normalizeSqlCol('c.name');
         $normPuBarcode = $this->normalizeSqlCol('pu.barcode');
 
-        $buildTermClause = function (string $term, string $cleanTerm, array &$params) use ($operator, $normName, $normSku, $normCat, $normPuBarcode): string {
+        $buildTermClause = function (string $term, string $cleanTerm, array &$params, bool $includeUnits = true) use ($operator, $normName, $normSku, $normCat, $normPuBarcode): string {
             $parts = [
                 "p.name {$operator} ?",
                 "p.sku {$operator} ?",
@@ -227,7 +227,6 @@ class Product extends Model
                 "{$normName} {$operator} ?",
                 "{$normSku} {$operator} ?",
                 "{$normCat} {$operator} ?",
-                "EXISTS (SELECT 1 FROM product_units pu WHERE pu.product_id = p.id AND (COALESCE(pu.barcode, '') {$operator} ? OR {$normPuBarcode} {$operator} ?))"
             ];
             array_push(
                 $params,
@@ -236,62 +235,76 @@ class Product extends Model
                 $term,
                 $cleanTerm,
                 $cleanTerm,
-                $cleanTerm,
-                $term,
                 $cleanTerm
             );
+            if ($includeUnits) {
+                $parts[] = "EXISTS (SELECT 1 FROM product_units pu WHERE pu.product_id = p.id AND (COALESCE(pu.barcode, '') {$operator} ? OR {$normPuBarcode} {$operator} ?))";
+                array_push($params, $term, $cleanTerm);
+            }
             return '(' . implode(' OR ', $parts) . ')';
         };
 
-        $executeParams = [];
-        $searchClauses = [];
-        $searchClauses[] = $buildTermClause($searchTerm, $cleanSearchTerm, $executeParams);
+        $runSearch = function (bool $includeUnits) use ($query, $limit, $condition, $isPendingFilter, $buildTermClause): array {
+            $cleanQuery = preg_replace('/[-_.\'"\/\\\\,()\[\]\s]/', '', $query);
+            $searchTerm = "%{$query}%";
+            $cleanSearchTerm = "%{$cleanQuery}%";
 
-        // Jika multi-kata (misal: "joyko p88" atau "spidol merah")
-        $tokens = array_values(array_filter(preg_split('/\s+/', $query)));
-        if (count($tokens) > 1) {
-            $tokenConditions = [];
-            foreach ($tokens as $token) {
-                $tokenClean = preg_replace('/[-_.\'"\/\\\\,()\[\]\s]/', '', $token);
-                $tokenConditions[] = $buildTermClause("%{$token}%", "%{$tokenClean}%", $executeParams);
+            $executeParams = [];
+            $searchClauses = [];
+            $searchClauses[] = $buildTermClause($searchTerm, $cleanSearchTerm, $executeParams, $includeUnits);
+
+            // Jika multi-kata (misal: "joyko p88" atau "spidol merah")
+            $tokens = array_values(array_filter(preg_split('/\s+/', $query)));
+            if (count($tokens) > 1) {
+                $tokenConditions = [];
+                foreach ($tokens as $token) {
+                    $tokenClean = preg_replace('/[-_.\'"\/\\\\,()\[\]\s]/', '', $token);
+                    $tokenConditions[] = $buildTermClause("%{$token}%", "%{$tokenClean}%", $executeParams, $includeUnits);
+                }
+                if (!empty($tokenConditions)) {
+                    $searchClauses[] = '(' . implode(' AND ', $tokenConditions) . ')';
+                }
             }
-            if (!empty($tokenConditions)) {
-                $searchClauses[] = '(' . implode(' AND ', $tokenConditions) . ')';
+
+            $searchWhere = '(' . implode(' OR ', $searchClauses) . ')';
+
+            $where = $searchWhere;
+            if ($isPendingFilter) {
+                $where .= " AND p.approval_status = 'pending'";
+            } else {
+                $where .= " AND COALESCE(p.approval_status, 'approved') != 'pending'";
+                if ($condition === 'out_of_stock' || $condition === 'habis') {
+                    $where .= ' AND p.stock_quantity <= 0';
+                } elseif ($condition === 'low_stock' || $condition === 'sedikit') {
+                    $where .= ' AND p.stock_quantity > 0 AND p.stock_quantity <= COALESCE(NULLIF(p.low_stock_threshold, 0), 5)';
+                } elseif ($condition === 'loss' || $condition === 'rugi') {
+                    $where .= ' AND p.purchase_price > 0 AND (p.price < p.purchase_price OR (p.wholesale_price > 0 AND p.wholesale_price < p.purchase_price) OR (p.reseller_price > 0 AND p.reseller_price < p.purchase_price))';
+                }
             }
-        }
 
-        $searchWhere = '(' . implode(' OR ', $searchClauses) . ')';
-
-        $where = $searchWhere;
-        if ($isPendingFilter) {
-            $where .= " AND p.approval_status = 'pending'";
-        } else {
-            $where .= " AND COALESCE(p.approval_status, 'approved') != 'pending'";
-            if ($condition === 'out_of_stock' || $condition === 'habis') {
-                $where .= ' AND p.stock_quantity <= 0';
-            } elseif ($condition === 'low_stock' || $condition === 'sedikit') {
-                $where .= ' AND p.stock_quantity > 0 AND p.stock_quantity <= COALESCE(NULLIF(p.low_stock_threshold, 0), 5)';
-            } elseif ($condition === 'loss' || $condition === 'rugi') {
-                $where .= ' AND p.purchase_price > 0 AND (p.price < p.purchase_price OR (p.wholesale_price > 0 AND p.wholesale_price < p.purchase_price) OR (p.reseller_price > 0 AND p.reseller_price < p.purchase_price))';
+            $stmt = $this->db->prepare(
+                "SELECT p.*, c.name as category_name 
+                 FROM {$this->table} p 
+                 LEFT JOIN categories c ON p.category_id = c.id 
+                 WHERE {$where}
+                 ORDER BY p.name 
+                 LIMIT ?"
+            );
+            $executeParams[] = (int) $limit;
+            foreach ($executeParams as $idx => $val) {
+                $type = is_int($val) ? PDO::PARAM_INT : PDO::PARAM_STR;
+                $stmt->bindValue($idx + 1, $val, $type);
             }
-        }
+            $stmt->execute();
 
-        $stmt = $this->db->prepare(
-            "SELECT p.*, c.name as category_name 
-             FROM {$this->table} p 
-             LEFT JOIN categories c ON p.category_id = c.id 
-             WHERE {$where}
-             ORDER BY p.name 
-             LIMIT ?"
-        );
-        $executeParams[] = (int) $limit;
-        foreach ($executeParams as $idx => $val) {
-            $type = is_int($val) ? PDO::PARAM_INT : PDO::PARAM_STR;
-            $stmt->bindValue($idx + 1, $val, $type);
+            return $stmt->fetchAll();
+        };
+
+        try {
+            return $runSearch(true);
+        } catch (\PDOException $e) {
+            return $runSearch(false);
         }
-        $stmt->execute();
-        
-        return $stmt->fetchAll();
     }
 
     public function getLowStock(int $limit = 20): array
