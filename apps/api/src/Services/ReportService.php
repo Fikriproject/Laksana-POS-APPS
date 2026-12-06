@@ -475,4 +475,135 @@ class ReportService
             'orders' => $orders
         ];
     }
+
+    /**
+     * Rekap Bulanan per tanggal (khusus Role Admin)
+     * Sinkron 100% dengan perhitungan Rekap Harian (getDailySettlement).
+     */
+    public function getMonthlySettlement(int $year, int $month): array
+    {
+        $month = max(1, min(12, $month));
+        $year = max(2000, min(2100, $year));
+
+        $startDateStr = sprintf('%04d-%02d-01', $year, $month);
+        $daysInMonth = (int) date('t', strtotime($startDateStr));
+        $endDateStr = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
+
+        $startTs = $startDateStr . ' 00:00:00';
+        $endTs = $endDateStr . ' 23:59:59';
+
+        // 1. Total Barang Laku (Net Sales = total_amount - tax_amount) per tanggal
+        $stmtSales = $this->db->prepare(
+            "SELECT DATE(created_at) as dt,
+                    COALESCE(SUM(total_amount - COALESCE(tax_amount, 0)), 0) as total_sales
+             FROM orders
+             WHERE created_at BETWEEN :start_ts AND :end_ts
+               AND status = 'completed'
+             GROUP BY DATE(created_at)"
+        );
+        $stmtSales->execute(['start_ts' => $startTs, 'end_ts' => $endTs]);
+        $salesByDate = [];
+        foreach ($stmtSales->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            if (!empty($row['dt'])) {
+                $salesByDate[$row['dt']] = (float) $row['total_sales'];
+            }
+        }
+
+        // 2. Total Modal Barang Laku (HPP / COGS) per tanggal
+        $stmtCogs = $this->db->prepare(
+            "SELECT DATE(o.created_at) as dt,
+                    COALESCE(SUM(oi.purchase_price * oi.quantity), 0) as total_cogs
+             FROM order_items oi
+             JOIN orders o ON oi.order_id = o.id
+             WHERE o.created_at BETWEEN :start_ts AND :end_ts
+               AND o.status = 'completed'
+             GROUP BY DATE(o.created_at)"
+        );
+        $stmtCogs->execute(['start_ts' => $startTs, 'end_ts' => $endTs]);
+        $cogsByDate = [];
+        foreach ($stmtCogs->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            if (!empty($row['dt'])) {
+                $cogsByDate[$row['dt']] = (float) $row['total_cogs'];
+            }
+        }
+
+        // 3. Pengeluaran per tanggal (mengikuti aturan Rekap Harian: DATE(created_at) = d OR date = d)
+        $expensesByDate = [];
+        for ($d = 1; $d <= $daysInMonth; $d++) {
+            $expensesByDate[sprintf('%04d-%02d-%02d', $year, $month, $d)] = 0.0;
+        }
+
+        $stmtExpenses = $this->db->prepare(
+            "SELECT DATE(created_at) as created_dt, date as explicit_dt, amount
+             FROM expenses
+             WHERE (created_at BETWEEN :start_ts AND :end_ts)
+                OR (date BETWEEN :start_date AND :end_date)"
+        );
+        $stmtExpenses->execute([
+            'start_ts' => $startTs,
+            'end_ts' => $endTs,
+            'start_date' => $startDateStr,
+            'end_date' => $endDateStr
+        ]);
+
+        foreach ($stmtExpenses->fetchAll(PDO::FETCH_ASSOC) ?: [] as $exp) {
+            $datesForExpense = [];
+            if (!empty($exp['created_dt'])) {
+                $datesForExpense[$exp['created_dt']] = true;
+            }
+            if (!empty($exp['explicit_dt'])) {
+                $datesForExpense[$exp['explicit_dt']] = true;
+            }
+            foreach (array_keys($datesForExpense) as $dt) {
+                if (array_key_exists($dt, $expensesByDate)) {
+                    $expensesByDate[$dt] += (float) $exp['amount'];
+                }
+            }
+        }
+
+        // 4. Susun seluruh tanggal dari Tanggal 1 s.d. tanggal terakhir bulan tersebut
+        $days = [];
+        $sumCogs = 0.0;
+        $sumSales = 0.0;
+        $sumExpenses = 0.0;
+
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $day);
+            $cogs = round((float) ($cogsByDate[$dateStr] ?? 0), 2);
+            $sales = round((float) ($salesByDate[$dateStr] ?? 0), 2);
+            $expenses = round((float) ($expensesByDate[$dateStr] ?? 0), 2);
+            $netProfit = round($sales - $cogs - $expenses, 2);
+
+            $sumCogs += $cogs;
+            $sumSales += $sales;
+            $sumExpenses += $expenses;
+
+            $days[] = [
+                'day' => $day,
+                'date' => $dateStr,
+                'total_cogs' => $cogs,
+                'total_sales' => $sales,
+                'total_expenses' => $expenses,
+                'net_profit' => $netProfit,
+            ];
+        }
+
+        $sumCogs = round($sumCogs, 2);
+        $sumSales = round($sumSales, 2);
+        $sumExpenses = round($sumExpenses, 2);
+        $sumNetProfit = round($sumSales - $sumCogs - $sumExpenses, 2);
+
+        return [
+            'year' => $year,
+            'month' => $month,
+            'days_in_month' => $daysInMonth,
+            'days' => $days,
+            'totals' => [
+                'total_cogs' => $sumCogs,
+                'total_sales' => $sumSales,
+                'total_expenses' => $sumExpenses,
+                'net_profit' => $sumNetProfit,
+            ],
+        ];
+    }
 }

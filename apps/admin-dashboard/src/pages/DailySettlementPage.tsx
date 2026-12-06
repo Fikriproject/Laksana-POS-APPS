@@ -1,9 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { formatRupiah, formatDateTime, formatTime } from '../utils/format';
+import {
+    INDONESIAN_MONTHS,
+    MonthlySettlementData,
+    formatMonthlyRupiah,
+    exportMonthlyExcel,
+    exportMonthlyPdf,
+    getMonthlyMonthName,
+} from '../utils/monthlyReportExport';
 import PrintableZReport, { ZReportData } from '../components/PrintableZReport';
 import PrintableReceipt from '../components/PrintableReceipt';
 import ThemeToggle from '../components/ThemeToggle';
@@ -23,9 +31,13 @@ export const DailySettlementPage = () => {
     const { toggleSidebar } = useOutletContext<DashboardContextType>();
     const { user, hasPermission } = useAuth();
 
+    const isAdmin = user?.role === 'admin';
     const canViewProfit = hasPermission('settlement.view_profit');
     const canViewCash = hasPermission('settlement.view_cash');
     const canCloseShift = hasPermission('settlement.close_shift');
+
+    // Mode section halaman: Rekap Harian (default) atau Rekap Bulanan (khusus Admin)
+    const [pageSection, setPageSection] = useState<'daily' | 'monthly'>('daily');
     
     // Default: Hari ini (YYYY-MM-DD)
     const [selectedDate, setSelectedDate] = useState<string>(() => {
@@ -41,7 +53,21 @@ export const DailySettlementPage = () => {
     const [activeTab, setActiveTab] = useState<'orders' | 'expenses' | 'shifts'>('orders');
     const [selectedReceipt, setSelectedReceipt] = useState<any>(null);
 
-    // Fetch data setiap kali tanggal berubah
+    // State khusus Rekap Bulanan (Admin)
+    const currentYear = new Date().getFullYear();
+    const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
+    const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
+    const [monthlyLoading, setMonthlyLoading] = useState<boolean>(false);
+    const [monthlyData, setMonthlyData] = useState<MonthlySettlementData | null>(null);
+    const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState<boolean>(false);
+    const downloadMenuRef = useRef<HTMLDivElement | null>(null);
+
+    const yearOptions: number[] = [];
+    for (let y = Math.min(2024, currentYear - 1); y <= currentYear + 1; y++) {
+        yearOptions.push(y);
+    }
+
+    // Fetch data Rekap Harian setiap kali tanggal berubah
     const fetchSettlement = async (date: string) => {
         setLoading(true);
         try {
@@ -55,9 +81,66 @@ export const DailySettlementPage = () => {
         }
     };
 
+    // Fetch data Rekap Bulanan (khusus Admin)
+    const fetchMonthlySettlement = async (year: number, month: number) => {
+        if (!isAdmin) return;
+        setMonthlyLoading(true);
+        try {
+            const res = await api.get(`/reports/monthly-settlement?year=${year}&month=${month}`);
+            setMonthlyData(res.data.data);
+        } catch (error: any) {
+            console.error('Failed to fetch monthly settlement:', error);
+            toast.error(error.response?.data?.message || 'Gagal memuat rekap bulanan');
+            setMonthlyData(null);
+        } finally {
+            setMonthlyLoading(false);
+        }
+    };
+
     useEffect(() => {
         fetchSettlement(selectedDate);
     }, [selectedDate]);
+
+    useEffect(() => {
+        if (isAdmin && pageSection === 'monthly') {
+            fetchMonthlySettlement(selectedYear, selectedMonth);
+        }
+    }, [isAdmin, pageSection, selectedYear, selectedMonth]);
+
+    useEffect(() => {
+        if (!isAdmin && pageSection === 'monthly') {
+            setPageSection('daily');
+        }
+    }, [isAdmin, pageSection]);
+
+    // Tutup dropdown Download saat klik di luar
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (downloadMenuRef.current && !downloadMenuRef.current.contains(event.target as Node)) {
+                setIsDownloadMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const handleDownloadMonthly = (format: 'xlsx' | 'pdf') => {
+        if (!monthlyData) {
+            toast.error('Data rekap bulanan belum tersedia untuk diunduh.');
+            return;
+        }
+        setIsDownloadMenuOpen(false);
+        try {
+            const filename =
+                format === 'xlsx'
+                    ? exportMonthlyExcel(monthlyData)
+                    : exportMonthlyPdf(monthlyData);
+            toast.success(`Berhasil mengunduh ${filename}`);
+        } catch (err) {
+            console.error('Gagal mengunduh rekap bulanan:', err);
+            toast.error('Gagal membuat file unduhan rekap bulanan.');
+        }
+    };
 
     // Format tanggal ramah bahasa Indonesia
     const formatDisplayDate = (dateStr: string) => {
@@ -287,55 +370,93 @@ export const DailySettlementPage = () => {
                         </button>
                         <div>
                             <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                                <span className="material-symbols-outlined text-primary text-[22px]">receipt_long</span>
-                                Rekap Harian & Tutup Buku
+                                <span className="material-symbols-outlined text-primary text-[22px]">
+                                    {pageSection === 'monthly' && isAdmin ? 'calendar_month' : 'receipt_long'}
+                                </span>
+                                Rekap Harian &amp; Tutup Buku
                             </h1>
                             <p className="text-xs text-gray-500 dark:text-text-secondary">
-                                {formatDisplayDate(selectedDate)}
+                                {pageSection === 'monthly' && isAdmin
+                                    ? `Rekap Bulanan — ${getMonthlyMonthName(selectedMonth)} ${selectedYear}`
+                                    : formatDisplayDate(selectedDate)}
                             </p>
                         </div>
                     </div>
 
                     {/* Filter Tanggal & Tombol Cetak & Theme & User */}
                     <div className="flex items-center flex-wrap gap-2 sm:gap-2.5">
-                        <div className="flex items-center bg-gray-100/80 dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl p-1 gap-1">
-                            <button
-                                type="button"
-                                onClick={handleSetToday}
-                                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                                    selectedDate === new Date().toISOString().split('T')[0]
-                                        ? 'bg-primary text-white shadow-sm'
-                                        : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
-                                }`}
-                            >
-                                Hari Ini
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleSetYesterday}
-                                className="px-3 py-1.5 text-xs font-semibold rounded-lg text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
-                            >
-                                Kemarin
-                            </button>
-                            <div className="w-px h-4 bg-slate-300 dark:bg-[#282839] mx-0.5" />
-                            <input
-                                type="date"
-                                value={selectedDate}
-                                onChange={(e) => setSelectedDate(e.target.value)}
-                                className="px-2 py-1 text-xs font-semibold bg-transparent text-gray-900 dark:text-white focus:outline-none"
-                            />
-                        </div>
+                        {/* Tab Switcher Khusus Admin: Rekap Harian vs Rekap Bulanan */}
+                        {isAdmin && (
+                            <div className="flex items-center bg-gray-100/80 dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl p-1 gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setPageSection('daily')}
+                                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                                        pageSection === 'daily'
+                                            ? 'bg-primary text-white shadow-sm'
+                                            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                                    }`}
+                                >
+                                    <span className="material-symbols-outlined text-[15px]">today</span>
+                                    <span>Rekap Harian</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPageSection('monthly')}
+                                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                                        pageSection === 'monthly'
+                                            ? 'bg-primary text-white shadow-sm'
+                                            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                                    }`}
+                                >
+                                    <span className="material-symbols-outlined text-[15px]">calendar_month</span>
+                                    <span>Rekap Bulanan</span>
+                                </button>
+                            </div>
+                        )}
 
-                        {canCloseShift && (
-                            <button
-                                type="button"
-                                onClick={handlePrintZReport}
-                                disabled={loading || !settlementData}
-                                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md shadow-primary/25 transition-all disabled:opacity-50"
-                            >
-                                <span className="material-symbols-outlined text-[16px]">print</span>
-                                <span className="hidden sm:inline">Cetak Rekap</span> (Z-Report)
-                            </button>
+                        {pageSection === 'daily' && (
+                            <>
+                                <div className="flex items-center bg-gray-100/80 dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl p-1 gap-1">
+                                    <button
+                                        type="button"
+                                        onClick={handleSetToday}
+                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                                            selectedDate === new Date().toISOString().split('T')[0]
+                                                ? 'bg-primary text-white shadow-sm'
+                                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                                        }`}
+                                    >
+                                        Hari Ini
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleSetYesterday}
+                                        className="px-3 py-1.5 text-xs font-semibold rounded-lg text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
+                                    >
+                                        Kemarin
+                                    </button>
+                                    <div className="w-px h-4 bg-slate-300 dark:bg-[#282839] mx-0.5" />
+                                    <input
+                                        type="date"
+                                        value={selectedDate}
+                                        onChange={(e) => setSelectedDate(e.target.value)}
+                                        className="px-2 py-1 text-xs font-semibold bg-transparent text-gray-900 dark:text-white focus:outline-none"
+                                    />
+                                </div>
+
+                                {canCloseShift && (
+                                    <button
+                                        type="button"
+                                        onClick={handlePrintZReport}
+                                        disabled={loading || !settlementData}
+                                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md shadow-primary/25 transition-all disabled:opacity-50"
+                                    >
+                                        <span className="material-symbols-outlined text-[16px]">print</span>
+                                        <span className="hidden sm:inline">Cetak Rekap</span> (Z-Report)
+                                    </button>
+                                )}
+                            </>
                         )}
 
                         <div className="flex items-center gap-2 ml-auto sm:ml-0">
@@ -347,7 +468,209 @@ export const DailySettlementPage = () => {
 
                 {/* Body Konten */}
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-                    {loading ? (
+                    {isAdmin && pageSection === 'monthly' ? (
+                        /* ==================== SECTION REKAP BULANAN (KHUSUS ADMIN) ==================== */
+                        <div className="space-y-5 max-w-[1400px] mx-auto">
+                            {/* Bar Filter Bulan, Tahun & Tombol Download */}
+                            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div>
+                                        <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                            <span>Rekap Bulanan — {getMonthlyMonthName(selectedMonth)} {selectedYear}</span>
+                                        </h2>
+                                        <p className="text-xs text-gray-500 dark:text-text-secondary mt-0.5">
+                                            Rangkuman penjualan, modal barang laku, pengeluaran, dan laba bersih per tanggal.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                    {/* Filter Bulan */}
+                                    <div className="relative">
+                                        <select
+                                            aria-label="Pilih Bulan"
+                                            value={selectedMonth}
+                                            onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                                            className="appearance-none h-10 pl-3.5 pr-9 rounded-xl bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-xs sm:text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-primary cursor-pointer"
+                                        >
+                                            {INDONESIAN_MONTHS.map((mName, idx) => (
+                                                <option key={mName} value={idx + 1}>
+                                                    {mName}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                                            <span className="material-symbols-outlined text-[18px]">expand_more</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Filter Tahun */}
+                                    <div className="relative">
+                                        <select
+                                            aria-label="Pilih Tahun"
+                                            value={selectedYear}
+                                            onChange={(e) => setSelectedYear(Number(e.target.value))}
+                                            className="appearance-none h-10 pl-3.5 pr-9 rounded-xl bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-xs sm:text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-primary cursor-pointer"
+                                        >
+                                            {yearOptions.map((y) => (
+                                                <option key={y} value={y}>
+                                                    {y}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                                            <span className="material-symbols-outlined text-[18px]">expand_more</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Tombol Refresh */}
+                                    <button
+                                        type="button"
+                                        onClick={() => fetchMonthlySettlement(selectedYear, selectedMonth)}
+                                        disabled={monthlyLoading}
+                                        className="h-10 px-3 rounded-xl border border-slate-200 dark:border-[#282839] bg-white dark:bg-[#111118] text-gray-600 dark:text-gray-300 hover:text-primary transition-colors flex items-center justify-center disabled:opacity-50"
+                                        title="Muat ulang data bulan ini"
+                                    >
+                                        <span className={`material-symbols-outlined text-[18px] ${monthlyLoading ? 'animate-spin' : ''}`}>
+                                            refresh
+                                        </span>
+                                    </button>
+
+                                    {/* Tombol Download Rekap Bulanan (Excel & PDF) */}
+                                    <div className="relative" ref={downloadMenuRef}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsDownloadMenuOpen((prev) => !prev)}
+                                            disabled={monthlyLoading || !monthlyData}
+                                            className="h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/25 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                                        >
+                                            <span className="material-symbols-outlined text-[18px]">download</span>
+                                            <span>Download Rekap Bulanan</span>
+                                            <span className="material-symbols-outlined text-[16px]">expand_more</span>
+                                        </button>
+
+                                        {isDownloadMenuOpen && (
+                                            <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#282839] shadow-xl z-30 py-1.5 overflow-hidden animate-fade-in">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDownloadMonthly('xlsx')}
+                                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2.5 transition-colors"
+                                                >
+                                                    <span className="material-symbols-outlined text-[18px] text-emerald-600 dark:text-emerald-400">table_view</span>
+                                                    <div>
+                                                        <div>Download Excel (.xlsx)</div>
+                                                        <div className="text-[10px] font-normal text-gray-400">
+                                                            Rekap-Bulanan-{getMonthlyMonthName(selectedMonth)}-{selectedYear}.xlsx
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDownloadMonthly('pdf')}
+                                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2.5 transition-colors border-t border-slate-100 dark:border-white/5"
+                                                >
+                                                    <span className="material-symbols-outlined text-[18px] text-rose-600 dark:text-rose-400">picture_as_pdf</span>
+                                                    <div>
+                                                        <div>Download PDF (.pdf)</div>
+                                                        <div className="text-[10px] font-normal text-gray-400">
+                                                            Rekap-Bulanan-{getMonthlyMonthName(selectedMonth)}-{selectedYear}.pdf
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Tabel Rangkuman Per Tanggal */}
+                            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl overflow-hidden shadow-sm">
+                                {monthlyLoading ? (
+                                    <div className="p-16 flex flex-col items-center justify-center text-gray-400 gap-3">
+                                        <span className="material-symbols-outlined animate-spin text-4xl text-primary">progress_activity</span>
+                                        <p className="text-sm font-semibold">
+                                            Memuat rekap bulan {getMonthlyMonthName(selectedMonth)} {selectedYear}...
+                                        </p>
+                                    </div>
+                                ) : !monthlyData ? (
+                                    <div className="p-12 text-center text-xs text-gray-400">
+                                        Tidak ada data rekap bulanan untuk periode ini.
+                                    </div>
+                                ) : (
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-left text-xs sm:text-sm">
+                                            <thead className="bg-gray-50 dark:bg-background-dark/60 text-gray-600 dark:text-gray-300 border-b border-slate-200 dark:border-[#282839]">
+                                                <tr>
+                                                    <th className="py-3.5 px-4 font-bold whitespace-nowrap">Tanggal</th>
+                                                    <th className="py-3.5 px-4 font-bold text-right whitespace-nowrap">Total Modal Barang Laku</th>
+                                                    <th className="py-3.5 px-4 font-bold text-right whitespace-nowrap">Total Barang Laku</th>
+                                                    <th className="py-3.5 px-4 font-bold text-right whitespace-nowrap">Pengeluaran</th>
+                                                    <th className="py-3.5 px-4 font-bold text-right whitespace-nowrap">Laba Bersih</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                                {monthlyData.days.map((row) => (
+                                                    <tr
+                                                        key={row.date}
+                                                        className="hover:bg-gray-50/80 dark:hover:bg-white/5 transition-colors"
+                                                    >
+                                                        <td className="py-3 px-4 font-bold text-gray-900 dark:text-white whitespace-nowrap">
+                                                            Tanggal {row.day}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-right font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap tabular-nums">
+                                                            {formatMonthlyRupiah(row.total_cogs)}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-right font-semibold text-gray-900 dark:text-white whitespace-nowrap tabular-nums">
+                                                            {formatMonthlyRupiah(row.total_sales)}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-right font-medium text-red-600 dark:text-red-400 whitespace-nowrap tabular-nums">
+                                                            {formatMonthlyRupiah(row.total_expenses)}
+                                                        </td>
+                                                        <td
+                                                            className={`py-3 px-4 text-right font-bold whitespace-nowrap tabular-nums ${
+                                                                row.net_profit < 0
+                                                                    ? 'text-red-600 dark:text-red-400'
+                                                                    : row.net_profit > 0
+                                                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                                                    : 'text-gray-500 dark:text-gray-400'
+                                                            }`}
+                                                        >
+                                                            {formatMonthlyRupiah(row.net_profit)}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                            <tfoot className="bg-emerald-50/80 dark:bg-emerald-950/30 border-t-2 border-emerald-200 dark:border-emerald-800/60">
+                                                <tr>
+                                                    <td className="py-3.5 px-4 font-extrabold text-gray-900 dark:text-white whitespace-nowrap">
+                                                        Total Keseluruhan (1 Bulan)
+                                                    </td>
+                                                    <td className="py-3.5 px-4 text-right font-extrabold text-amber-700 dark:text-amber-300 whitespace-nowrap tabular-nums">
+                                                        {formatMonthlyRupiah(monthlyData.totals.total_cogs)}
+                                                    </td>
+                                                    <td className="py-3.5 px-4 text-right font-extrabold text-gray-900 dark:text-white whitespace-nowrap tabular-nums">
+                                                        {formatMonthlyRupiah(monthlyData.totals.total_sales)}
+                                                    </td>
+                                                    <td className="py-3.5 px-4 text-right font-extrabold text-red-600 dark:text-red-400 whitespace-nowrap tabular-nums">
+                                                        {formatMonthlyRupiah(monthlyData.totals.total_expenses)}
+                                                    </td>
+                                                    <td
+                                                        className={`py-3.5 px-4 text-right font-extrabold whitespace-nowrap tabular-nums ${
+                                                            monthlyData.totals.net_profit < 0
+                                                                ? 'text-red-600 dark:text-red-400'
+                                                                : 'text-emerald-700 dark:text-emerald-300'
+                                                        }`}
+                                                    >
+                                                        {formatMonthlyRupiah(monthlyData.totals.net_profit)}
+                                                    </td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    ) : loading ? (
                         <div className="p-16 flex flex-col items-center justify-center text-gray-400 gap-3">
                             <span className="material-symbols-outlined animate-spin text-4xl text-primary">progress_activity</span>
                             <p className="text-sm font-semibold">Memuat rekap data tanggal {selectedDate}...</p>

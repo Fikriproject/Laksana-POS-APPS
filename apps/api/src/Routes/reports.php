@@ -144,5 +144,23 @@ return function ($method, $path, $reportService, $user) {
         Response::success($settlement);
     }
 
+    // GET /api/reports/monthly-settlement - Rekap Bulanan per tanggal (khusus Role Admin)
+    if ($method === 'GET' && $path === '/monthly-settlement') {
+        RoleMiddleware::requireAdmin($user);
+
+        $year = isset($_GET['year']) ? (int) $_GET['year'] : (int) date('Y');
+        $month = isset($_GET['month']) ? (int) $_GET['month'] : (int) date('n');
+
+        if ($month < 1 || $month > 12) {
+            Response::error('Bulan tidak valid (harus 1-12).', 400);
+        }
+        if ($year < 2000 || $year > 2100) {
+            Response::error('Tahun tidak valid.', 400);
+        }
+
+        $monthly = $reportService->getMonthlySettlement($year, $month);
+        Response::success($monthly);
+    }
+
     Response::error('Rute tidak ditemukan', 404);
 };
