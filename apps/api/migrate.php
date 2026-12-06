@@ -139,7 +139,7 @@ function indexExists(PDO $db, string $driver, string $tableName, string $indexNa
 $tableNames = [
     'users', 'categories', 'products', 'product_units', 'customers', 'suppliers',
     'shifts', 'orders', 'order_items', 'inventory_logs', 'expenses', 'stock_reports',
-    'supplier_product_mappings', 'purchase_invoices', 'purchase_invoice_items'
+    'supplier_product_mappings', 'purchase_invoices', 'purchase_invoice_items', 'app_settings'
 ];
 
 if ($isStatus) {
@@ -648,6 +648,20 @@ $tableDefinitions = [
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_pii_invoice (invoice_id),
             INDEX idx_pii_product (product_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ",
+
+    'app_settings' => $isPg ? "
+        CREATE TABLE IF NOT EXISTS app_settings (
+            setting_key VARCHAR(100) PRIMARY KEY,
+            setting_value TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    " : "
+        CREATE TABLE IF NOT EXISTS app_settings (
+            setting_key VARCHAR(100) PRIMARY KEY,
+            setting_value TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     "
 ];

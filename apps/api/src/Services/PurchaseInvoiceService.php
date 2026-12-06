@@ -766,12 +766,21 @@ class PurchaseInvoiceService
         $extractionMode = 'text';
 
         if (!empty($imageBase64)) {
-            $apiKey = trim((string) ($customApiKey ?: ($_ENV['GEMINI_API_KEY'] ?? getenv('GEMINI_API_KEY') ?: '')));
+            $apiKey = $this->resolveGeminiApiKey($customApiKey);
             if ($apiKey === '') {
-                throw new \Exception('GEMINI_API_KEY belum dikonfigurasi di backend (.env). Anda dapat mengisi GEMINI_API_KEY atau gunakan mode Paste Teks Nota.');
+                throw new \Exception('GEMINI_API_KEY belum tersimpan di server. Silakan masukkan dan simpan sekali pada halaman Scan Nota.');
             }
             $parsed = $this->extractWithGeminiVision($imageBase64, $mimeType ?: 'image/jpeg', $products, $apiKey);
             $extractionMode = 'gemini_vision';
+
+            // Jika scan berhasil memakai key dari UI sementara server belum punya key, simpan otomatis ke database
+            if (!empty(trim((string) $customApiKey)) && $this->db && $this->getStoredSetting('gemini_api_key') === '') {
+                try {
+                    $this->saveGeminiApiKey(trim((string) $customApiKey));
+                } catch (\Exception $e) {
+                    // Non-fatal
+                }
+            }
         } elseif (!empty(trim((string) $rawText))) {
             $parsed = $this->parseRawInvoiceText((string) $rawText);
             $extractionMode = 'text_parser';
@@ -1166,6 +1175,86 @@ class PurchaseInvoiceService
         }
     }
 
+    public function getGeminiSettingsStatus(): array
+    {
+        $dbKey = $this->getStoredSetting('gemini_api_key');
+        $envKey = trim((string) ($_ENV['GEMINI_API_KEY'] ?? getenv('GEMINI_API_KEY') ?: ''));
+        $activeKey = $dbKey !== '' ? $dbKey : $envKey;
+        $source = $dbKey !== '' ? 'database' : ($envKey !== '' ? 'env' : 'none');
+
+        $masked = null;
+        if ($activeKey !== '') {
+            $len = strlen($activeKey);
+            $masked = $len > 10 ? (substr($activeKey, 0, 6) . '...' . substr($activeKey, -4)) : '***';
+        }
+
+        return [
+            'has_api_key' => $activeKey !== '',
+            'source' => $source,
+            'masked_key' => $masked,
+            'model' => trim((string) ($_ENV['GEMINI_VISION_MODEL'] ?? getenv('GEMINI_VISION_MODEL') ?: 'gemini-3.5-flash-lite')),
+        ];
+    }
+
+    public function saveGeminiApiKey(string $apiKey): array
+    {
+        if (!$this->db) {
+            throw new \Exception('Database tidak tersedia.');
+        }
+        $this->ensurePurchaseTables();
+        $cleanKey = trim($apiKey);
+
+        if ($cleanKey === '') {
+            $stmt = $this->db->prepare("DELETE FROM app_settings WHERE setting_key = 'gemini_api_key'");
+            $stmt->execute();
+        } else {
+            $driver = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'pgsql') {
+                $stmt = $this->db->prepare(
+                    "INSERT INTO app_settings (setting_key, setting_value, updated_at)
+                     VALUES ('gemini_api_key', :val, CURRENT_TIMESTAMP)
+                     ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = CURRENT_TIMESTAMP"
+                );
+            } else {
+                $stmt = $this->db->prepare(
+                    "INSERT INTO app_settings (setting_key, setting_value)
+                     VALUES ('gemini_api_key', :val)
+                     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)"
+                );
+            }
+            $stmt->execute(['val' => $cleanKey]);
+        }
+
+        return $this->getGeminiSettingsStatus();
+    }
+
+    private function resolveGeminiApiKey(?string $customApiKey = null): string
+    {
+        $custom = trim((string) $customApiKey);
+        if ($custom !== '') {
+            return $custom;
+        }
+        $dbKey = $this->getStoredSetting('gemini_api_key');
+        if ($dbKey !== '') {
+            return $dbKey;
+        }
+        return trim((string) ($_ENV['GEMINI_API_KEY'] ?? getenv('GEMINI_API_KEY') ?: ''));
+    }
+
+    private function getStoredSetting(string $key): string
+    {
+        if (!$this->db) return '';
+        try {
+            $this->ensurePurchaseTables();
+            $stmt = $this->db->prepare("SELECT setting_value FROM app_settings WHERE setting_key = :k LIMIT 1");
+            $stmt->execute(['k' => $key]);
+            $val = $stmt->fetchColumn();
+            return $val !== false ? trim((string) $val) : '';
+        } catch (\Exception $e) {
+            return '';
+        }
+    }
+
     public function getMappings(int $limit = 100): array
     {
         if (!$this->db) return [];
@@ -1398,6 +1487,14 @@ class PurchaseInvoiceService
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 INDEX idx_pii_invoice (invoice_id),
                 INDEX idx_pii_product (product_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+
+        $this->db->exec("
+            CREATE TABLE IF NOT EXISTS app_settings (
+                setting_key VARCHAR(100) PRIMARY KEY,
+                setting_value TEXT,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
     }

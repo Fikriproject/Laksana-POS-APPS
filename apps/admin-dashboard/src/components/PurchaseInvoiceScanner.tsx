@@ -105,6 +105,13 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
     const [imageMime, setImageMime] = useState<string>('image/jpeg');
     const [customGeminiKey, setCustomGeminiKey] = useState('');
     const [showApiConfig, setShowApiConfig] = useState(false);
+    const [savingApiKey, setSavingApiKey] = useState(false);
+    const [serverApiStatus, setServerApiStatus] = useState<{
+        has_api_key: boolean;
+        source: string;
+        masked_key: string | null;
+        model?: string;
+    }>({ has_api_key: false, source: 'none', masked_key: null });
 
     const [scanning, setScanning] = useState(false);
     const [committing, setCommitting] = useState(false);
@@ -143,12 +150,16 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
     const fetchMeta = async () => {
         setLoadingMeta(true);
         try {
-            const [mapRes, histRes] = await Promise.all([
+            const [mapRes, histRes, settingsRes] = await Promise.all([
                 api.get('/inventory/purchase-mappings?limit=100'),
                 api.get('/inventory/purchase-invoices?limit=25'),
+                api.get('/inventory/purchase-settings').catch(() => null),
             ]);
             setAliases(mapRes.data?.data || []);
             setHistory(histRes.data?.data || []);
+            if (settingsRes?.data?.data) {
+                setServerApiStatus(settingsRes.data.data);
+            }
         } catch (err) {
             // Optional silently handle if permissions differ
         } finally {
@@ -269,6 +280,11 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
             }));
 
             setRows(mappedRows);
+            if (inputMode === 'image' && customGeminiKey.trim()) {
+                setCustomGeminiKey('');
+                setShowApiConfig(false);
+                fetchMeta();
+            }
             if (mappedRows.length === 0) {
                 toast.error('Tidak ada baris barang yang terdeteksi. Anda bisa tambah baris manual di bawah.');
             } else {
@@ -420,6 +436,30 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
         }
     };
 
+    const handleSaveApiKey = async () => {
+        if (!customGeminiKey.trim()) {
+            toast.error('Masukkan Gemini API Key terlebih dahulu.');
+            return;
+        }
+        setSavingApiKey(true);
+        try {
+            const res = await api.post('/inventory/purchase-settings', {
+                gemini_api_key: customGeminiKey.trim(),
+            });
+            const status = res.data?.data;
+            if (status) {
+                setServerApiStatus(status);
+            }
+            setCustomGeminiKey('');
+            setShowApiConfig(false);
+            toast.success('Gemini API Key berhasil disimpan permanen di server!');
+        } catch (err: any) {
+            toast.error(err.response?.data?.message || 'Gagal menyimpan API Key');
+        } finally {
+            setSavingApiKey(false);
+        }
+    };
+
     const handleDeleteAlias = async (id: string) => {
         try {
             await api.delete(`/inventory/purchase-mappings/${id}`);
@@ -528,7 +568,11 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                 <ul className="list-disc pl-4 space-y-1">
                                     <li>Foto 1 nota per proses agar Nett Total terbaca untuk validasi otomatis.</li>
                                     <li>Hindari lipatan tepat di atas angka harga/jumlah.</li>
-                                    <li>Memerlukan `GEMINI_API_KEY` di `.env` backend (atau masukkan sementara di bawah).</li>
+                                    <li>
+                                        {serverApiStatus.has_api_key
+                                            ? `Gemini AI Vision aktif (${serverApiStatus.model || 'gemini-3.5-flash-lite'}). Siap langsung scan.`
+                                            : 'Simpan Gemini API Key 1 kali di bawah agar bisa dipakai permanen di semua perangkat.'}
+                                    </li>
                                 </ul>
                             </div>
                         )}
@@ -536,26 +580,47 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                         <div className="flex-1">
-                            <button
-                                type="button"
-                                onClick={() => setShowApiConfig(!showApiConfig)}
-                                className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
-                            >
-                                <span className="material-symbols-outlined text-[15px]">key</span>
-                                {showApiConfig ? 'Sembunyikan Gemini API Key' : '+ Masukkan Gemini API Key (jika belum di-set di server/.env)'}
-                            </button>
+                            {serverApiStatus.has_api_key ? (
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold">
+                                        <span className="material-symbols-outlined text-[14px]">check_circle</span>
+                                        API Key Gemini Aktif ({serverApiStatus.masked_key})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowApiConfig(!showApiConfig)}
+                                        className="text-gray-500 dark:text-[#9d9db9] hover:text-primary underline"
+                                    >
+                                        {showApiConfig ? 'Batal' : 'Ganti Key'}
+                                    </button>
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowApiConfig(!showApiConfig)}
+                                    className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
+                                >
+                                    <span className="material-symbols-outlined text-[15px]">key</span>
+                                    {showApiConfig ? 'Tutup Pengaturan API Key' : '+ Atur & Simpan Gemini API Key di Server (1 Kali Saja)'}
+                                </button>
+                            )}
                             {showApiConfig && (
-                                <div className="mt-2 flex flex-col gap-1">
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
                                     <input
                                         type="password"
                                         value={customGeminiKey}
                                         onChange={(e) => setCustomGeminiKey(e.target.value)}
-                                        placeholder="Tempel Gemini API Key (AQ... atau AIza...) dari aistudio.google.com"
-                                        className="w-full max-w-md bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-1.5 text-xs text-gray-900 dark:text-white font-mono"
+                                        placeholder="Tempel Gemini API Key (AQ... atau AIza...)"
+                                        className="w-full max-w-sm bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-1.5 text-xs text-gray-900 dark:text-white font-mono"
                                     />
-                                    <span className="text-[11px] text-gray-500 dark:text-[#9d9db9]">
-                                        Atau tambahkan permanen <code className="font-mono">GEMINI_API_KEY=...</code> ke <code className="font-mono">apps/api/.env</code>.
-                                    </span>
+                                    <button
+                                        type="button"
+                                        disabled={savingApiKey || !customGeminiKey.trim()}
+                                        onClick={handleSaveApiKey}
+                                        className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
+                                    >
+                                        {savingApiKey ? 'Menyimpan...' : 'Simpan Permanen'}
+                                    </button>
                                 </div>
                             )}
                         </div>

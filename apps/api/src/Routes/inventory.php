@@ -181,6 +181,30 @@ return function ($method, $path, $inventoryService, $user, $purchaseInvoiceServi
             Response::error('Gagal menghapus alias', 400);
         }
     }
+
+    // GET /api/inventory/purchase-settings - Cek status Gemini API key di server
+    if ($method === 'GET' && $path === '/purchase-settings') {
+        RoleMiddleware::requirePermission($user, 'inventory.view');
+        if (!$purchaseInvoiceService) {
+            Response::success(['has_api_key' => false, 'source' => 'none', 'masked_key' => null]);
+        }
+        Response::success($purchaseInvoiceService->getGeminiSettingsStatus());
+    }
+
+    // POST /api/inventory/purchase-settings - Simpan Gemini API key permanen di database server
+    if ($method === 'POST' && $path === '/purchase-settings') {
+        RoleMiddleware::requireAnyPermission($user, ['inventory.adjust', 'products.update_stock']);
+        if (!$purchaseInvoiceService) {
+            Response::error('Layanan tidak tersedia', 500);
+        }
+        $data = json_decode(file_get_contents('php://input'), true) ?? [];
+        try {
+            $status = $purchaseInvoiceService->saveGeminiApiKey((string) ($data['gemini_api_key'] ?? ''));
+            Response::success($status, 'Pengaturan Gemini API Key berhasil disimpan ke server');
+        } catch (\Exception $e) {
+            Response::error($e->getMessage(), 400);
+        }
+    }
     
     Response::error('Rute tidak ditemukan', 404);
 };
