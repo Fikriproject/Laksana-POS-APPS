@@ -252,29 +252,47 @@ const LoginPage = () => {
                         {/* Form Fields */}
                         {loginMode === 'admin' && (
                             <form className="flex flex-col gap-4" onSubmit={handleAdminLogin}>
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between ml-1">
-                                        <label className="text-gray-900 dark:text-white text-sm font-medium leading-normal">Kode Toko</label>
-                                        <span className="text-[11px] text-gray-400 dark:text-text-secondary">Contoh: laksana1</span>
+                                {(editingStoreCode || !storeCode) && (
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between ml-1">
+                                            <label className="text-gray-900 dark:text-white text-sm font-medium leading-normal">Kode Toko</label>
+                                            <span className="text-[11px] text-gray-400 dark:text-text-secondary">Contoh: laksana1</span>
+                                        </div>
+                                        <div className="relative group flex items-center gap-2">
+                                            <div className="relative flex-1">
+                                                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-text-secondary group-focus-within:text-primary transition-colors">
+                                                    <span className="material-symbols-outlined text-[20px]">storefront</span>
+                                                </span>
+                                                <input
+                                                    type="text"
+                                                    value={storeCode}
+                                                    onChange={(e) => {
+                                                        const nextVal = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                                                        setStoreCode(nextVal);
+                                                        setSavedStoreCode(nextVal);
+                                                    }}
+                                                    className="w-full h-12 pl-12 pr-4 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm font-mono"
+                                                    placeholder="kode-toko (atau kosongkan jika pakai email)"
+                                                    disabled={loading}
+                                                />
+                                            </div>
+                                            {storeCode.trim() !== '' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const clean = storeCode.trim().toLowerCase();
+                                                        setStoreCode(clean);
+                                                        setSavedStoreCode(clean);
+                                                        setEditingStoreCode(false);
+                                                    }}
+                                                    className="h-12 px-4 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary font-semibold text-sm transition-colors shrink-0"
+                                                >
+                                                    Set
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
-                                    <div className="relative group">
-                                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-text-secondary group-focus-within:text-primary transition-colors">
-                                            <span className="material-symbols-outlined text-[20px]">storefront</span>
-                                        </span>
-                                        <input
-                                            type="text"
-                                            value={storeCode}
-                                            onChange={(e) => {
-                                                const nextVal = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
-                                                setStoreCode(nextVal);
-                                                setSavedStoreCode(nextVal);
-                                            }}
-                                            className="w-full h-12 pl-12 pr-4 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm font-mono"
-                                            placeholder="kode-toko (atau kosongkan jika pakai email)"
-                                            disabled={loading}
-                                        />
-                                    </div>
-                                </div>
+                                )}
 
                                 <div className="space-y-1.5">
                                     <label className="text-gray-900 dark:text-white text-sm font-medium leading-normal ml-1">Nama Pengguna atau Email</label>

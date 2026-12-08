@@ -163,6 +163,31 @@ describe('Multi-Tenant SaaS AuthContext & Auth Screens', () => {
         });
     });
 
+    it('hides Kode Toko input above username when store code is set and reveals it on Ganti click', async () => {
+        localStorage.setItem('saved_store_code', 'omega-digital');
+
+        render(
+            <MemoryRouter>
+                <AuthProvider>
+                    <LoginPage />
+                </AuthProvider>
+            </MemoryRouter>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByText('omega-digital')).toBeInTheDocument();
+            expect(screen.queryByPlaceholderText('kode-toko (atau kosongkan jika pakai email)')).not.toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Ganti' }));
+        expect(screen.getByPlaceholderText('kode-toko (atau kosongkan jika pakai email)')).toBeInTheDocument();
+
+        const setButtons = screen.getAllByRole('button', { name: 'Set' });
+        fireEvent.click(setButtons[0]);
+
+        expect(screen.queryByPlaceholderText('kode-toko (atau kosongkan jika pakai email)')).not.toBeInTheDocument();
+    });
+
     it('renders RegisterStorePage and auto-generates normalized store_code slug', async () => {
         (api.get as any).mockResolvedValue({
             data: {
