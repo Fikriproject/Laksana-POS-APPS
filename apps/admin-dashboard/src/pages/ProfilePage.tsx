@@ -10,12 +10,20 @@ import UserMenu from '../components/UserMenu';
 import toast from 'react-hot-toast';
 
 const ProfilePage = () => {
-    const { user, logout, updateCurrentUser, hasPermission } = useAuth();
+    const { user, store, logout, updateCurrentUser, updateCurrentStore, hasPermission } = useAuth();
     const { toggleSidebar } = useOutletContext<DashboardContextType>();
     const [searchParams] = useSearchParams();
     const [activeTab, setActiveTab] = useState<'profile' | 'management'>(
         searchParams.get('tab') === 'management' ? 'management' : 'profile'
     );
+
+    // Store Identity Form State
+    const [storeName, setStoreName] = useState(store?.name || '');
+    const [storeAddress, setStoreAddress] = useState(store?.address || '');
+    const [storePhone, setStorePhone] = useState(store?.phone || '');
+    const [receiptHeader, setReceiptHeader] = useState(store?.receipt_header || '');
+    const [receiptFooter, setReceiptFooter] = useState(store?.receipt_footer || '');
+    const [savingStore, setSavingStore] = useState(false);
 
     // Management State
     const [users, setUsers] = useState<any[]>([]);
@@ -36,6 +44,47 @@ const ProfilePage = () => {
             fetchUsers();
         }
     }, [activeTab, canManageUsers]);
+
+    useEffect(() => {
+        if (activeTab !== 'profile') return;
+        api.get('/stores/current')
+            .then((res) => {
+                const currentStore = res.data?.data;
+                if (currentStore) {
+                    updateCurrentStore(currentStore);
+                    setStoreName(currentStore.name || '');
+                    setStoreAddress(currentStore.address || '');
+                    setStorePhone(currentStore.phone || '');
+                    setReceiptHeader(currentStore.receipt_header || '');
+                    setReceiptFooter(currentStore.receipt_footer || '');
+                }
+            })
+            .catch(() => { });
+    }, [activeTab]);
+
+    const handleSaveStore = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!storeName.trim()) {
+            toast.error('Nama toko tidak boleh kosong');
+            return;
+        }
+        setSavingStore(true);
+        try {
+            const res = await api.put('/stores/current', {
+                name: storeName.trim(),
+                address: storeAddress.trim(),
+                phone: storePhone.trim(),
+                receipt_header: receiptHeader.trim(),
+                receipt_footer: receiptFooter.trim(),
+            });
+            updateCurrentStore(res.data.data);
+            toast.success('Identitas toko & struk berhasil disimpan');
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'Gagal menyimpan profil toko');
+        } finally {
+            setSavingStore(false);
+        }
+    };
 
     const fetchUsers = async () => {
         setLoadingUsers(true);
@@ -232,6 +281,107 @@ const ProfilePage = () => {
                                                     <span className="block text-xs font-bold text-gray-400 dark:text-[#585870] uppercase mb-1">Hak Akses</span>
                                                     <span className="text-gray-900 dark:text-white font-medium capitalize">{user?.role}</span>
                                                 </div>
+                                            </div>
+
+                                            <div className="pt-6 border-t border-slate-200 dark:border-[#3b3c54]">
+                                                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                                    <div>
+                                                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">Profil Toko &amp; Identitas Struk</h3>
+                                                        <p className="text-xs text-gray-500 dark:text-[#9d9db9]">
+                                                            Nama, alamat, dan catatan kaki ini otomatis tercetak pada struk kasir toko Anda.
+                                                        </p>
+                                                    </div>
+                                                    {store && (
+                                                        <div className="flex items-center gap-2 text-xs">
+                                                            <span className="px-2.5 py-1 rounded-full font-mono font-bold bg-primary/10 text-primary">
+                                                                Kode: {store.store_code}
+                                                            </span>
+                                                            {store.plan && (
+                                                                <span className="px-2.5 py-1 rounded-full uppercase font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                                                    {store.plan}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <form onSubmit={handleSaveStore} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1.5">
+                                                            Nama Toko
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            value={storeName}
+                                                            onChange={(e) => setStoreName(e.target.value)}
+                                                            disabled={user?.role !== 'admin' || savingStore}
+                                                            className="w-full h-10 px-3 rounded-lg bg-gray-50 dark:bg-[#16161f] border border-slate-200 dark:border-[#282839] text-sm text-gray-900 dark:text-white disabled:opacity-60"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1.5">
+                                                            Telepon Toko
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            value={storePhone}
+                                                            onChange={(e) => setStorePhone(e.target.value)}
+                                                            disabled={user?.role !== 'admin' || savingStore}
+                                                            placeholder="08xx / (021) xxx"
+                                                            className="w-full h-10 px-3 rounded-lg bg-gray-50 dark:bg-[#16161f] border border-slate-200 dark:border-[#282839] text-sm text-gray-900 dark:text-white disabled:opacity-60"
+                                                        />
+                                                    </div>
+                                                    <div className="md:col-span-2">
+                                                        <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1.5">
+                                                            Alamat Toko
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            value={storeAddress}
+                                                            onChange={(e) => setStoreAddress(e.target.value)}
+                                                            disabled={user?.role !== 'admin' || savingStore}
+                                                            placeholder="Jl. Contoh No. 123, Kota"
+                                                            className="w-full h-10 px-3 rounded-lg bg-gray-50 dark:bg-[#16161f] border border-slate-200 dark:border-[#282839] text-sm text-gray-900 dark:text-white disabled:opacity-60"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1.5">
+                                                            Header Struk (Opsional)
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            value={receiptHeader}
+                                                            onChange={(e) => setReceiptHeader(e.target.value)}
+                                                            disabled={user?.role !== 'admin' || savingStore}
+                                                            placeholder="Selamat Datang di Toko Kami"
+                                                            className="w-full h-10 px-3 rounded-lg bg-gray-50 dark:bg-[#16161f] border border-slate-200 dark:border-[#282839] text-sm text-gray-900 dark:text-white disabled:opacity-60"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1.5">
+                                                            Footer Struk
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            value={receiptFooter}
+                                                            onChange={(e) => setReceiptFooter(e.target.value)}
+                                                            disabled={user?.role !== 'admin' || savingStore}
+                                                            placeholder="Terima kasih telah berbelanja"
+                                                            className="w-full h-10 px-3 rounded-lg bg-gray-50 dark:bg-[#16161f] border border-slate-200 dark:border-[#282839] text-sm text-gray-900 dark:text-white disabled:opacity-60"
+                                                        />
+                                                    </div>
+                                                    {user?.role === 'admin' && (
+                                                        <div className="md:col-span-2 flex justify-end pt-2">
+                                                            <button
+                                                                type="submit"
+                                                                disabled={savingStore}
+                                                                className="px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
+                                                            >
+                                                                {savingStore ? 'Menyimpan...' : 'Simpan Profil Toko'}
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </form>
                                             </div>
                                         </div>
                                     ) : (

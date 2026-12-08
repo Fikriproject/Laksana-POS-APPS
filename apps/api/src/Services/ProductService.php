@@ -8,6 +8,7 @@ namespace App\Services;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\ProductUnit;
+use App\Config\TenantContext;
 
 class ProductService
 {
@@ -31,9 +32,9 @@ class ProductService
         $unitsByProduct = [];
         try {
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
-            $db = (new \App\Config\Database())->getConnection();
-            $stmt = $db->prepare("SELECT * FROM product_units WHERE product_id IN ($placeholders) ORDER BY conversion_factor ASC");
-            $stmt->execute(array_values($ids));
+            $db = $this->productModel->getDb();
+            $stmt = $db->prepare("SELECT * FROM product_units WHERE store_id = ? AND product_id IN ($placeholders) ORDER BY conversion_factor ASC");
+            $stmt->execute(array_merge([TenantContext::getStoreId()], array_values($ids)));
             $allUnits = $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
             foreach ($allUnits as $u) {
                 $unitsByProduct[$u['product_id']][] = $u;
@@ -254,11 +255,13 @@ class ProductService
     public function bulkImport(array $products, bool $updateExisting = true): array
     {
         $db = $this->productModel->getDb();
+        $storeId = TenantContext::getStoreId();
         $db->beginTransaction();
 
         try {
-            // 1. Ambil kategori yang ada (nama dan slug)
-            $stmtCat = $db->query("SELECT id, name, slug FROM categories");
+            // 1. Ambil kategori yang ada (nama dan slug) milik toko ini saja
+            $stmtCat = $db->prepare("SELECT id, name, slug FROM categories WHERE store_id = :store_id");
+            $stmtCat->execute(['store_id' => $storeId]);
             $categories = $stmtCat->fetchAll(\PDO::FETCH_ASSOC) ?: [];
             $categoryMap = [];
             $slugMap = [];
@@ -279,13 +282,14 @@ class ProductService
             $categoriesCreated = 0;
             $isPg = ($db->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'pgsql');
 
-            // Prepared statements
-            $stmtCheckName = $db->prepare("SELECT id FROM products WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1");
-            $stmtFindCat = $db->prepare("SELECT id FROM categories WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) OR slug = :slug LIMIT 1");
-            $stmtInsertCat = $db->prepare("INSERT INTO categories (name, slug, is_active) VALUES (:name, :slug, 1)");
+            // Prepared statements (store-scoped)
+            $stmtCheckName = $db->prepare("SELECT id FROM products WHERE store_id = :store_id AND LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1");
+            $stmtFindCat = $db->prepare("SELECT id FROM categories WHERE store_id = :store_id AND (LOWER(TRIM(name)) = LOWER(TRIM(:name)) OR slug = :slug) LIMIT 1");
+            $stmtInsertCat = $db->prepare("INSERT INTO categories (store_id, name, slug, is_active) VALUES (:store_id, :name, :slug, 1)");
 
-            // Indeks semua SKU eksisting (eksak & versi tanpa strip) untuk mencegah bentrok barcode antar produk berbeda
-            $stmtAllSkus = $db->query("SELECT sku FROM products WHERE sku IS NOT NULL AND sku != ''");
+            // Indeks semua SKU eksisting toko ini
+            $stmtAllSkus = $db->prepare("SELECT sku FROM products WHERE store_id = :store_id AND sku IS NOT NULL AND sku != ''");
+            $stmtAllSkus->execute(['store_id' => $storeId]);
             $existingSkus = [];
             $existingNoDashSkus = [];
             foreach ($stmtAllSkus->fetchAll(\PDO::FETCH_COLUMN) ?: [] as $existingSkuVal) {
@@ -335,8 +339,8 @@ class ProductService
             };
             
             $stmtInsertProd = $db->prepare(
-                "INSERT INTO products (id, name, sku, price, purchase_price, stock_quantity, category_id, wholesale_price, wholesale_min_qty, reseller_price, base_unit, is_active)
-                 VALUES (:id, :name, :sku, :price, :purchase_price, :stock_quantity, :category_id, :wholesale_price, :wholesale_min_qty, :reseller_price, :base_unit, 1)"
+                "INSERT INTO products (id, store_id, name, sku, price, purchase_price, stock_quantity, category_id, wholesale_price, wholesale_min_qty, reseller_price, base_unit, is_active)
+                 VALUES (:id, :store_id, :name, :sku, :price, :purchase_price, :stock_quantity, :category_id, :wholesale_price, :wholesale_min_qty, :reseller_price, :base_unit, 1)"
             );
 
             $stmtUpdateProd = $db->prepare(
@@ -344,7 +348,7 @@ class ProductService
                  SET name = :name, price = :price, purchase_price = :purchase_price, stock_quantity = :stock_quantity,
                      category_id = :category_id, wholesale_price = :wholesale_price, wholesale_min_qty = :wholesale_min_qty,
                      reseller_price = :reseller_price, base_unit = :base_unit, is_active = 1
-                 WHERE id = :id"
+                 WHERE id = :id AND store_id = :store_id"
             );
 
             foreach ($products as $p) {
@@ -376,7 +380,7 @@ class ProductService
                         $categoryMap[$normName] = $categoryId;
                     } else {
                         // 2. Cek ke database jika belum terpetakan
-                        $stmtFindCat->execute(['name' => $catName, 'slug' => $catSlug]);
+                        $stmtFindCat->execute(['store_id' => $storeId, 'name' => $catName, 'slug' => $catSlug]);
                         $existingCatId = $stmtFindCat->fetchColumn();
 
                         if ($existingCatId) {
@@ -395,7 +399,7 @@ class ProductService
                             }
 
                             try {
-                                $stmtInsertCat->execute(['name' => $catName, 'slug' => $finalSlug]);
+                                $stmtInsertCat->execute(['store_id' => $storeId, 'name' => $catName, 'slug' => $finalSlug]);
                                 $newCatId = (string)$db->lastInsertId();
                                 if ($isPg) {
                                     $db->exec("RELEASE SAVEPOINT cat_sp");
@@ -405,7 +409,7 @@ class ProductService
                                     $db->exec("ROLLBACK TO SAVEPOINT cat_sp");
                                 }
                                 // Cari ulang barangkali ada index duplikat
-                                $stmtFindCat->execute(['name' => $catName, 'slug' => $finalSlug]);
+                                $stmtFindCat->execute(['store_id' => $storeId, 'name' => $catName, 'slug' => $finalSlug]);
                                 $newCatId = $stmtFindCat->fetchColumn();
 
                                 if (!$newCatId) {
@@ -415,7 +419,7 @@ class ProductService
                                         $db->exec("SAVEPOINT cat_sp_fb");
                                     }
                                     try {
-                                        $stmtInsertCat->execute(['name' => $catName, 'slug' => $uniqueSlug]);
+                                        $stmtInsertCat->execute(['store_id' => $storeId, 'name' => $catName, 'slug' => $uniqueSlug]);
                                         $newCatId = (string)$db->lastInsertId();
                                         if ($isPg) $db->exec("RELEASE SAVEPOINT cat_sp_fb");
                                     } catch (\PDOException $e2) {
@@ -435,11 +439,10 @@ class ProductService
                     }
                 }
 
-                // Cocokkan produk lama berdasarkan NAMA agar nomor SKU auto-generate dari file Excel baru
-                // tidak pernah menimpa barang lain yang berbeda nama
+                // Cocokkan produk lama berdasarkan NAMA pada toko ini
                 $existingId = null;
                 if (!empty($name)) {
-                    $stmtCheckName->execute(['name' => $name]);
+                    $stmtCheckName->execute(['store_id' => $storeId, 'name' => $name]);
                     $existingId = $stmtCheckName->fetchColumn();
                 }
 
@@ -447,6 +450,7 @@ class ProductService
                     if ($updateExisting) {
                         $stmtUpdateProd->execute([
                             'id' => $existingId,
+                            'store_id' => $storeId,
                             'name' => $name,
                             'price' => $price,
                             'purchase_price' => $purchasePrice,
@@ -480,6 +484,7 @@ class ProductService
 
                     $stmtInsertProd->execute([
                         'id' => $prodId,
+                        'store_id' => $storeId,
                         'name' => $name,
                         'sku' => $sku,
                         'price' => $price,
@@ -516,6 +521,7 @@ class ProductService
     public function bulkSetMargin(array $options): array
     {
         $db = $this->productModel->getDb();
+        $storeId = TenantContext::getStoreId();
         $wholesalePercent = (float)($options['wholesale_percent'] ?? 25);
         $resellerPercent = (float)($options['reseller_percent'] ?? 20);
         $minQty = (int)($options['min_qty'] ?? 12);
@@ -523,14 +529,14 @@ class ProductService
         $baseMode = $options['base_mode'] ?? ($options['base'] ?? 'cost'); // 'cost' (Modal + X%) atau 'retail_discount' (Ecer - X%)
         $categoryId = !empty($options['category_id']) && $options['category_id'] !== 'all' ? (int)$options['category_id'] : null;
 
-        $where = "is_active = 1";
+        $where = "store_id = :store_id AND is_active = 1";
         if ($baseMode === 'cost') {
             $where .= " AND purchase_price > 0";
         } else {
             $where .= " AND price > 0";
         }
 
-        $params = [];
+        $params = ['store_id' => $storeId];
 
         if ($scope === 'empty_only') {
             $where .= " AND (wholesale_price IS NULL OR reseller_price IS NULL OR wholesale_price = 0 OR reseller_price = 0)";
@@ -547,7 +553,7 @@ class ProductService
         $updateStmt = $db->prepare(
             "UPDATE products 
              SET wholesale_price = :wholesale_price, wholesale_min_qty = :wholesale_min_qty, reseller_price = :reseller_price 
-             WHERE id = :id"
+             WHERE id = :id AND store_id = :store_id"
         );
 
         $updatedCount = 0;
@@ -607,7 +613,8 @@ class ProductService
                     'wholesale_price' => $finalWs,
                     'wholesale_min_qty' => $minQty,
                     'reseller_price' => $finalRs,
-                    'id' => $p['id']
+                    'id' => $p['id'],
+                    'store_id' => $storeId
                 ]);
                 $updatedCount++;
             }

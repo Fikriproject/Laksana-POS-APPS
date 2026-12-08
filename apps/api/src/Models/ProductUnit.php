@@ -15,10 +15,10 @@ class ProductUnit extends Model
     {
         $stmt = $this->db->prepare(
             "SELECT * FROM {$this->table} 
-             WHERE product_id = :product_id 
+             WHERE product_id = :product_id AND store_id = :store_id 
              ORDER BY conversion_factor ASC"
         );
-        $stmt->execute(['product_id' => $productId]);
+        $stmt->execute(['product_id' => $productId, 'store_id' => $this->getStoreId()]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
@@ -31,17 +31,17 @@ class ProductUnit extends Model
             "SELECT pu.*, p.name as product_name, p.sku as product_sku, p.purchase_price, p.stock_quantity
              FROM {$this->table} pu
              JOIN products p ON pu.product_id = p.id
-             WHERE pu.barcode = :barcode
+             WHERE pu.barcode = :barcode AND p.store_id = :store_id
              LIMIT 1"
         );
-        $stmt->execute(['barcode' => $clean]);
+        $stmt->execute(['barcode' => $clean, 'store_id' => $this->getStoreId()]);
         $res = $stmt->fetch(PDO::FETCH_ASSOC);
         return $res ?: null;
     }
 
     public function syncUnits(string $productId, array $units): bool
     {
-        // Delete units that are no longer present
+        $storeId = $this->getStoreId();
         $keepIds = [];
         foreach ($units as $u) {
             if (!empty($u['id'])) {
@@ -50,12 +50,12 @@ class ProductUnit extends Model
         }
 
         if (empty($keepIds)) {
-            $stmtDel = $this->db->prepare("DELETE FROM {$this->table} WHERE product_id = :product_id");
-            $stmtDel->execute(['product_id' => $productId]);
+            $stmtDel = $this->db->prepare("DELETE FROM {$this->table} WHERE product_id = :product_id AND store_id = :store_id");
+            $stmtDel->execute(['product_id' => $productId, 'store_id' => $storeId]);
         } else {
             $placeholders = implode(',', array_fill(0, count($keepIds), '?'));
-            $stmtDel = $this->db->prepare("DELETE FROM {$this->table} WHERE product_id = ? AND id NOT IN ($placeholders)");
-            $params = array_merge([$productId], $keepIds);
+            $stmtDel = $this->db->prepare("DELETE FROM {$this->table} WHERE product_id = ? AND store_id = ? AND id NOT IN ($placeholders)");
+            $params = array_merge([$productId, $storeId], $keepIds);
             $stmtDel->execute($params);
         }
 
@@ -103,11 +103,12 @@ class ProductUnit extends Model
             $newId = $this->generateUuid();
             $stmtIns = $this->db->prepare(
                 "INSERT INTO {$this->table} 
-                 (id, product_id, unit_name, conversion_factor, price, wholesale_price, reseller_price, barcode, created_at)
-                 VALUES (:id, :product_id, :unit_name, :conversion_factor, :price, :wholesale_price, :reseller_price, :barcode, NOW())"
+                 (id, store_id, product_id, unit_name, conversion_factor, price, wholesale_price, reseller_price, barcode, created_at)
+                 VALUES (:id, :store_id, :product_id, :unit_name, :conversion_factor, :price, :wholesale_price, :reseller_price, :barcode, CURRENT_TIMESTAMP)"
             );
             $stmtIns->execute([
                 'id' => $newId,
+                'store_id' => $storeId,
                 'product_id' => $productId,
                 'unit_name' => $unitName,
                 'conversion_factor' => $conversionFactor,

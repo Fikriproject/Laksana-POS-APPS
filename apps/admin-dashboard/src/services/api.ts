@@ -27,11 +27,19 @@ api.interceptors.request.use(
 api.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response && error.response.status === 401) {
+        const requestUrl = String(error.config?.url || '');
+        const isAuthAttempt =
+            requestUrl.includes('/auth/login') ||
+            requestUrl.includes('/stores/register');
+
+        if (error.response && error.response.status === 401 && !isAuthAttempt) {
             // Token expired or invalid
             localStorage.removeItem('token');
             localStorage.removeItem('user');
-            window.location.href = '/login';
+            localStorage.removeItem('store');
+            if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
+                window.location.href = '/login';
+            }
         }
         return Promise.reject(error);
     }

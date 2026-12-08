@@ -4,11 +4,15 @@
  */
 
 use App\Utils\Response;
+use App\Config\TenantContext;
 
 return function ($method, $path, $user = null) {
     
     // POST /api/system/shutdown
     if ($method === 'POST' && $path === '/shutdown') {
+        if (TenantContext::isSaasMode()) {
+            Response::error('Fitur matikan server dinonaktifkan pada mode SaaS cloud.', 403);
+        }
         if (!$user) {
             Response::error('Otentikasi diperlukan', 401);
         }

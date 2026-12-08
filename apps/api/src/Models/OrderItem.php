@@ -15,22 +15,26 @@ class OrderItem extends Model
             "SELECT oi.*, p.image_url, p.sku
              FROM {$this->table} oi
              LEFT JOIN products p ON oi.product_id = p.id
-             WHERE oi.order_id = :order_id"
+             WHERE oi.order_id = :order_id AND oi.store_id = :store_id"
         );
-        $stmt->execute(['order_id' => $orderId]);
+        $stmt->execute(['order_id' => $orderId, 'store_id' => $this->getStoreId()]);
         
         return $stmt->fetchAll();
     }
 
     public function createBatch(array $items): bool
     {
+        $storeId = $this->getStoreId();
         $stmt = $this->db->prepare(
             "INSERT INTO {$this->table} 
-             (order_id, product_id, product_name, unit_price, quantity, subtotal) 
-             VALUES (:order_id, :product_id, :product_name, :unit_price, :quantity, :subtotal)"
+             (store_id, order_id, product_id, product_name, unit_price, quantity, subtotal) 
+             VALUES (:store_id, :order_id, :product_id, :product_name, :unit_price, :quantity, :subtotal)"
         );
         
         foreach ($items as $item) {
+            if (empty($item['store_id'])) {
+                $item['store_id'] = $storeId;
+            }
             $stmt->execute($item);
         }
         

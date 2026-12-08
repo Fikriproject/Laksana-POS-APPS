@@ -137,7 +137,8 @@ function indexExists(PDO $db, string $driver, string $tableName, string $indexNa
 
 // 2. Status Mode
 $tableNames = [
-    'users', 'categories', 'products', 'product_units', 'customers', 'suppliers',
+    'stores', 'users', 'store_memberships', 'login_attempts', 'store_usage',
+    'categories', 'products', 'product_units', 'customers', 'suppliers',
     'shifts', 'orders', 'order_items', 'inventory_logs', 'expenses', 'stock_reports',
     'supplier_product_mappings', 'purchase_invoices', 'purchase_invoice_items', 'app_settings'
 ];
@@ -213,6 +214,104 @@ if (!$isPg && tableExists($db, $driver, 'users')) {
 }
 
 $tableDefinitions = [
+    'stores' => $isPg ? "
+        CREATE TABLE IF NOT EXISTS stores (
+            id CHAR(36) PRIMARY KEY,
+            store_code VARCHAR(50) UNIQUE NOT NULL,
+            name VARCHAR(150) NOT NULL,
+            address TEXT,
+            phone VARCHAR(30),
+            receipt_header TEXT,
+            receipt_footer TEXT,
+            plan VARCHAR(30) NOT NULL DEFAULT 'pro',
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            trial_ends_at TIMESTAMP NULL,
+            max_ai_scans_monthly INT NOT NULL DEFAULT 100,
+            is_active BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    " : "
+        CREATE TABLE IF NOT EXISTS stores (
+            id CHAR(36) PRIMARY KEY,
+            store_code VARCHAR(50) UNIQUE NOT NULL,
+            name VARCHAR(150) NOT NULL,
+            address TEXT,
+            phone VARCHAR(30),
+            receipt_header TEXT,
+            receipt_footer TEXT,
+            plan VARCHAR(30) NOT NULL DEFAULT 'pro',
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            trial_ends_at DATETIME NULL,
+            max_ai_scans_monthly INT NOT NULL DEFAULT 100,
+            is_active BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ",
+
+    'store_memberships' => $isPg ? "
+        CREATE TABLE IF NOT EXISTS store_memberships (
+            id CHAR(36) PRIMARY KEY,
+            user_id CHAR(36) NOT NULL,
+            store_id CHAR(36) NOT NULL,
+            role VARCHAR(20) NOT NULL DEFAULT 'admin',
+            is_active BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (user_id, store_id)
+        );
+    " : "
+        CREATE TABLE IF NOT EXISTS store_memberships (
+            id CHAR(36) PRIMARY KEY,
+            user_id CHAR(36) NOT NULL,
+            store_id CHAR(36) NOT NULL,
+            role VARCHAR(20) NOT NULL DEFAULT 'admin',
+            is_active BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY idx_uniq_sm_user_store (user_id, store_id),
+            INDEX idx_sm_user (user_id),
+            INDEX idx_sm_store (store_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ",
+
+    'login_attempts' => $isPg ? "
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            id CHAR(36) PRIMARY KEY,
+            attempt_key VARCHAR(150) UNIQUE NOT NULL,
+            attempts INT NOT NULL DEFAULT 0,
+            locked_until TIMESTAMP NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    " : "
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            id CHAR(36) PRIMARY KEY,
+            attempt_key VARCHAR(150) UNIQUE NOT NULL,
+            attempts INT NOT NULL DEFAULT 0,
+            locked_until DATETIME NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ",
+
+    'store_usage' => $isPg ? "
+        CREATE TABLE IF NOT EXISTS store_usage (
+            id CHAR(36) PRIMARY KEY,
+            store_id CHAR(36) NOT NULL,
+            usage_month CHAR(7) NOT NULL,
+            ai_scans_used INT NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (store_id, usage_month)
+        );
+    " : "
+        CREATE TABLE IF NOT EXISTS store_usage (
+            id CHAR(36) PRIMARY KEY,
+            store_id CHAR(36) NOT NULL,
+            usage_month CHAR(7) NOT NULL,
+            ai_scans_used INT NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY idx_uniq_su_store_month (store_id, usage_month)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ",
+
     'users' => $isPg ? "
         CREATE TABLE IF NOT EXISTS users (
             id CHAR(36) PRIMARY KEY,
@@ -653,15 +752,19 @@ $tableDefinitions = [
 
     'app_settings' => $isPg ? "
         CREATE TABLE IF NOT EXISTS app_settings (
-            setting_key VARCHAR(100) PRIMARY KEY,
+            store_id CHAR(36) NOT NULL DEFAULT '00000000-0000-4000-8000-000000000001',
+            setting_key VARCHAR(100) NOT NULL,
             setting_value TEXT,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (store_id, setting_key)
         );
     " : "
         CREATE TABLE IF NOT EXISTS app_settings (
-            setting_key VARCHAR(100) PRIMARY KEY,
+            store_id CHAR(36) NOT NULL DEFAULT '00000000-0000-4000-8000-000000000001',
+            setting_key VARCHAR(100) NOT NULL,
             setting_value TEXT,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (store_id, setting_key)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     "
 ];
@@ -786,8 +889,29 @@ $columnPatches = [
         'column' => 'avatar_url',
         'type' => 'VARCHAR(500)',
         'after' => 'role'
+    ],
+    [
+        'table' => 'users',
+        'column' => 'token_version',
+        'type' => 'INT NOT NULL DEFAULT 1',
+        'after' => 'is_active'
     ]
 ];
+
+$defaultStoreId = '00000000-0000-4000-8000-000000000001';
+$tenantTables = [
+    'users', 'categories', 'products', 'product_units', 'customers', 'suppliers',
+    'shifts', 'orders', 'order_items', 'inventory_logs', 'expenses', 'stock_reports',
+    'supplier_product_mappings', 'purchase_invoices', 'purchase_invoice_items', 'app_settings'
+];
+foreach ($tenantTables as $tTbl) {
+    $columnPatches[] = [
+        'table' => $tTbl,
+        'column' => 'store_id',
+        'type' => "CHAR(36) NOT NULL DEFAULT '{$defaultStoreId}'",
+        'after' => ($tTbl === 'app_settings' ? null : 'id')
+    ];
+}
 
 foreach ($columnPatches as $patch) {
     $tbl = $patch['table'];
@@ -810,6 +934,104 @@ foreach ($columnPatches as $patch) {
         echo " [✓] Tambah kolom {$tbl}.{$col} : " . CliColor::green("BERHASIL DITAMBAHKAN") . "\n";
     } else {
         echo " [•] Kolom {$tbl}.{$col} : " . CliColor::cyan("OK (Sudah ada)") . "\n";
+    }
+}
+echo "\n";
+
+// Seed / pastikan Toko Default ('laksana1') ada & backfill store_id NULL/kosong ke Toko Default
+echo CliColor::bold("LANGKAH 2B: MULTI-TENANT STORE SEEDING & PENYESUAIAN UNIQUE KEY") . "\n";
+try {
+    if ($isPg) {
+        $stmtStore = $db->prepare("INSERT INTO stores (id, store_code, name, address, phone, receipt_footer, plan, status, max_ai_scans_monthly) VALUES (:id, 'laksana1', 'Kasir Laksana', 'Toko Utama', '-', 'Terima kasih atas kunjungan Anda', 'pro', 'active', 500) ON CONFLICT (id) DO NOTHING");
+    } else {
+        $stmtStore = $db->prepare("INSERT IGNORE INTO stores (id, store_code, name, address, phone, receipt_footer, plan, status, max_ai_scans_monthly) VALUES (:id, 'laksana1', 'Kasir Laksana', 'Toko Utama', '-', 'Terima kasih atas kunjungan Anda', 'pro', 'active', 500)");
+    }
+    $stmtStore->execute(['id' => $defaultStoreId]);
+    echo " [✓] Toko default (laksana1) dipastikan tersedia.\n";
+} catch (\Exception $e) {
+    echo " [•] Info toko default: " . $e->getMessage() . "\n";
+}
+
+foreach ($tenantTables as $tTbl) {
+    if (!tableExists($db, $driver, $tTbl) || !columnExists($db, $driver, $tTbl, 'store_id')) {
+        continue;
+    }
+    try {
+        $db->exec("UPDATE {$tTbl} SET store_id = '{$defaultStoreId}' WHERE store_id IS NULL OR store_id = ''");
+    } catch (\Exception $e) {
+        // Skip silently
+    }
+}
+
+// Upgrade global UNIQUE constraints to composite UNIQUE(store_id, column)
+$uniqueUpgrades = [
+    ['table' => 'users', 'col' => 'username', 'idx' => 'idx_uniq_users_store_username'],
+    ['table' => 'users', 'col' => 'employee_id', 'idx' => 'idx_uniq_users_store_employee'],
+    ['table' => 'categories', 'col' => 'name', 'idx' => 'idx_uniq_cat_store_name'],
+    ['table' => 'categories', 'col' => 'slug', 'idx' => 'idx_uniq_cat_store_slug'],
+    ['table' => 'products', 'col' => 'sku', 'idx' => 'idx_uniq_prod_store_sku'],
+    ['table' => 'suppliers', 'col' => 'name', 'idx' => 'idx_uniq_sup_store_name'],
+    ['table' => 'orders', 'col' => 'order_number', 'idx' => 'idx_uniq_ord_store_number'],
+];
+
+foreach ($uniqueUpgrades as $uu) {
+    $tbl = $uu['table'];
+    $col = $uu['col'];
+    $newIdx = $uu['idx'];
+    if (!tableExists($db, $driver, $tbl) || !columnExists($db, $driver, $tbl, 'store_id')) continue;
+
+    try {
+        if ($isPg) {
+            $stmtPg = $db->prepare("SELECT conname FROM pg_constraint WHERE conrelid = :tbl::regclass AND contype = 'u'");
+            $stmtPg->execute(['tbl' => $tbl]);
+            foreach ($stmtPg->fetchAll(PDO::FETCH_COLUMN) ?: [] as $conName) {
+                $stmtDef = $db->prepare("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = :c");
+                $stmtDef->execute(['c' => $conName]);
+                $def = (string) $stmtDef->fetchColumn();
+                if (preg_match('/UNIQUE\s*\(\s*' . preg_quote($col, '/') . '\s*\)/i', $def)) {
+                    $db->exec("ALTER TABLE {$tbl} DROP CONSTRAINT IF EXISTS {$conName}");
+                }
+            }
+            if (!indexExists($db, $driver, $tbl, $newIdx)) {
+                $db->exec("CREATE UNIQUE INDEX {$newIdx} ON {$tbl}(store_id, {$col})");
+            }
+        } else {
+            // Find any single-column UNIQUE index on $col
+            $stmtMy = $db->prepare(
+                "SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols
+                 FROM information_schema.statistics
+                 WHERE table_schema = DATABASE() AND table_name = :tbl AND non_unique = 0 AND index_name != 'PRIMARY'
+                 GROUP BY INDEX_NAME"
+            );
+            $stmtMy->execute(['tbl' => $tbl]);
+            foreach ($stmtMy->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                if (strtolower(trim((string) $row['cols'])) === strtolower($col) && $row['INDEX_NAME'] !== $newIdx) {
+                    $db->exec("ALTER TABLE {$tbl} DROP INDEX `{$row['INDEX_NAME']}`");
+                }
+            }
+            if (!indexExists($db, $driver, $tbl, $newIdx)) {
+                $db->exec("ALTER TABLE {$tbl} ADD UNIQUE INDEX {$newIdx} (store_id, {$col})");
+            }
+        }
+        echo " [✓] Unique key {$tbl}(store_id, {$col}) : " . CliColor::green("OK") . "\n";
+    } catch (\Exception $e) {
+        echo " [•] Unique key {$tbl}.{$col}: " . CliColor::yellow($e->getMessage()) . "\n";
+    }
+}
+
+// Upgrade app_settings Primary Key -> (store_id, setting_key)
+if (tableExists($db, $driver, 'app_settings') && columnExists($db, $driver, 'app_settings', 'store_id')) {
+    try {
+        if (!$isPg) {
+            $stmtPk = $db->query("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'app_settings' AND index_name = 'PRIMARY'");
+            $pkCols = strtolower((string) $stmtPk->fetchColumn());
+            if ($pkCols === 'setting_key') {
+                $db->exec("ALTER TABLE app_settings DROP PRIMARY KEY, ADD PRIMARY KEY (store_id, setting_key)");
+                echo " [✓] Primary key app_settings (store_id, setting_key) : " . CliColor::green("OK") . "\n";
+            }
+        }
+    } catch (\Exception $e) {
+        // Ignore if already composite
     }
 }
 echo "\n";
@@ -850,7 +1072,19 @@ $indexes = [
     ['table' => 'expenses', 'name' => 'idx_expenses_category', 'column' => 'category'],
     ['table' => 'stock_reports', 'name' => 'idx_stock_reports_status', 'column' => 'status'],
     ['table' => 'product_units', 'name' => 'idx_product_units_product', 'column' => 'product_id'],
-    ['table' => 'product_units', 'name' => 'idx_product_units_barcode', 'column' => 'barcode']
+    ['table' => 'product_units', 'name' => 'idx_product_units_barcode', 'column' => 'barcode'],
+    ['table' => 'users', 'name' => 'idx_users_store', 'column' => 'store_id'],
+    ['table' => 'categories', 'name' => 'idx_categories_store', 'column' => 'store_id'],
+    ['table' => 'products', 'name' => 'idx_products_store', 'column' => 'store_id'],
+    ['table' => 'customers', 'name' => 'idx_customers_store', 'column' => 'store_id'],
+    ['table' => 'suppliers', 'name' => 'idx_suppliers_store', 'column' => 'store_id'],
+    ['table' => 'shifts', 'name' => 'idx_shifts_store', 'column' => 'store_id'],
+    ['table' => 'orders', 'name' => 'idx_orders_store', 'column' => 'store_id'],
+    ['table' => 'order_items', 'name' => 'idx_order_items_store', 'column' => 'store_id'],
+    ['table' => 'inventory_logs', 'name' => 'idx_inventory_logs_store', 'column' => 'store_id'],
+    ['table' => 'expenses', 'name' => 'idx_expenses_store', 'column' => 'store_id'],
+    ['table' => 'stock_reports', 'name' => 'idx_sr_store', 'column' => 'store_id'],
+    ['table' => 'purchase_invoice_items', 'name' => 'idx_pii_store', 'column' => 'store_id']
 ];
 
 foreach ($indexes as $idx) {

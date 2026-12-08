@@ -15,11 +15,11 @@ class Shift extends Model
             "SELECT s.*, u.full_name as user_name, u.role as user_role
              FROM {$this->table} s
              LEFT JOIN users u ON s.user_id = u.id
-             WHERE s.status = 'open'
+             WHERE s.store_id = :store_id AND s.status = 'open'
              ORDER BY s.started_at DESC
              LIMIT 1"
         );
-        $stmt->execute();
+        $stmt->execute(['store_id' => $this->getStoreId()]);
         $result = $stmt->fetch();
         return $result ?: null;
     }
@@ -30,11 +30,11 @@ class Shift extends Model
             "SELECT s.*, u.full_name as user_name, u.role as user_role
              FROM {$this->table} s
              LEFT JOIN users u ON s.user_id = u.id
-             WHERE s.user_id = :user_id AND s.status = 'open'
+             WHERE s.user_id = :user_id AND s.store_id = :store_id AND s.status = 'open'
              ORDER BY s.started_at DESC
              LIMIT 1"
         );
-        $stmt->execute(['user_id' => $userId]);
+        $stmt->execute(['user_id' => $userId, 'store_id' => $this->getStoreId()]);
         
         $result = $stmt->fetch();
         return $result ?: null;
@@ -46,9 +46,9 @@ class Shift extends Model
             "SELECT s.*, u.full_name as user_name, u.role as user_role
              FROM {$this->table} s
              LEFT JOIN users u ON s.user_id = u.id
-             WHERE s.id = :id"
+             WHERE s.id = :id AND s.store_id = :store_id"
         );
-        $stmt->execute(['id' => $shiftId]);
+        $stmt->execute(['id' => $shiftId, 'store_id' => $this->getStoreId()]);
         $result = $stmt->fetch();
         return $result ?: null;
     }
@@ -59,16 +59,17 @@ class Shift extends Model
             "SELECT s.*, u.full_name as user_name, u.role as user_role
              FROM {$this->table} s
              LEFT JOIN users u ON s.user_id = u.id
-             WHERE DATE(s.started_at) = :date
+             WHERE s.store_id = :store_id AND DATE(s.started_at) = :date
              ORDER BY s.started_at ASC"
         );
-        $stmt->execute(['date' => $date]);
+        $stmt->execute(['store_id' => $this->getStoreId(), 'date' => $date]);
         return $stmt->fetchAll() ?: [];
     }
 
     public function openShift(string $userId, float $openingCash = 0): string
     {
         return $this->create([
+            'store_id' => $this->getStoreId(),
             'user_id' => $userId,
             'opening_cash' => $openingCash,
             'status' => 'open'
@@ -80,10 +81,10 @@ class Shift extends Model
         $stmt = $this->db->prepare(
             "UPDATE {$this->table} 
              SET status = 'closed', closing_cash = :closing_cash, ended_at = CURRENT_TIMESTAMP 
-             WHERE id = :id"
+             WHERE id = :id AND store_id = :store_id"
         );
         
-        return $stmt->execute(['closing_cash' => $closingCash, 'id' => $shiftId]);
+        return $stmt->execute(['closing_cash' => $closingCash, 'id' => $shiftId, 'store_id' => $this->getStoreId()]);
     }
 
     public function getShiftDuration(string $shiftId): ?string
@@ -94,9 +95,9 @@ class Shift extends Model
                     WHEN ended_at IS NOT NULL THEN ended_at - started_at
                     ELSE CURRENT_TIMESTAMP - started_at
                 END as duration
-             FROM {$this->table} WHERE id = :id"
+             FROM {$this->table} WHERE id = :id AND store_id = :store_id"
         );
-        $stmt->execute(['id' => $shiftId]);
+        $stmt->execute(['id' => $shiftId, 'store_id' => $this->getStoreId()]);
         
         $result = $stmt->fetch();
         return $result ? $result['duration'] : null;

@@ -4,10 +4,15 @@
  */
 
 use App\Utils\Response;
+use App\Config\TenantContext;
 
 return function ($method, $path, $user) {
     if (!$user) {
         Response::error('Otentikasi diperlukan', 401);
+    }
+
+    if (TenantContext::isSaasMode()) {
+        Response::error('Cetak socket LAN server dinonaktifkan pada mode SaaS. Gunakan cetak langsung via browser/WebUSB.', 403);
     }
 
     // POST /api/printer/test-connection

@@ -12,14 +12,13 @@ class Customer extends Model
     public function search(string $query): array
     {
         $searchTerm = "%{$query}%";
-        // MySQL uses LIKE instead of ILIKE
         $stmt = $this->db->prepare(
             "SELECT * FROM {$this->table} 
-             WHERE name LIKE :query OR phone LIKE :query OR email LIKE :query
+             WHERE store_id = :store_id AND (name LIKE :q1 OR phone LIKE :q2 OR email LIKE :q3)
              ORDER BY name
              LIMIT 20"
         );
-        $stmt->execute(['query' => $searchTerm]);
+        $stmt->execute(['store_id' => $this->getStoreId(), 'q1' => $searchTerm, 'q2' => $searchTerm, 'q3' => $searchTerm]);
         
         return $stmt->fetchAll();
     }
@@ -27,9 +26,9 @@ class Customer extends Model
     public function findByPhone(string $phone): ?array
     {
         $stmt = $this->db->prepare(
-            "SELECT * FROM {$this->table} WHERE phone = :phone"
+            "SELECT * FROM {$this->table} WHERE phone = :phone AND store_id = :store_id LIMIT 1"
         );
-        $stmt->execute(['phone' => $phone]);
+        $stmt->execute(['phone' => $phone, 'store_id' => $this->getStoreId()]);
         
         $result = $stmt->fetch();
         return $result ?: null;
@@ -40,9 +39,9 @@ class Customer extends Model
         $stmt = $this->db->prepare(
             "UPDATE {$this->table} 
              SET loyalty_points = loyalty_points + :points 
-             WHERE id = :id"
+             WHERE id = :id AND store_id = :store_id"
         );
         
-        return $stmt->execute(['points' => $points, 'id' => $customerId]);
+        return $stmt->execute(['points' => $points, 'id' => $customerId, 'store_id' => $this->getStoreId()]);
     }
 }

@@ -58,13 +58,43 @@ interface SidebarProps {
 }
 
 const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
-    const { logout, user, hasPermission } = useAuth();
+    const { logout, login, user, store, hasPermission } = useAuth();
     const { hasUpdate, currentInfo } = useAppUpdate();
     const location = useLocation();
     const { isInstallable, isInstalled, installApp } = usePWAInstall();
     const [pendingProductsCount, setPendingProductsCount] = useState(0);
+    const [myStores, setMyStores] = useState<Array<{ id: string; store_code: string; name: string }>>([]);
+    const [switchingStore, setSwitchingStore] = useState(false);
 
     const canReviewPendingProducts = user?.role === 'admin' || (hasPermission('products.edit') && hasPermission('products.view_cost'));
+
+    useEffect(() => {
+        if (!user) return;
+        api.get('/stores/my-stores')
+            .then((res) => {
+                if (Array.isArray(res.data?.data)) {
+                    setMyStores(res.data.data);
+                }
+            })
+            .catch(() => { });
+    }, [user?.id, store?.id]);
+
+    const handleSwitchStore = async (targetCode: string) => {
+        if (!targetCode || targetCode === store?.store_code || switchingStore) return;
+        setSwitchingStore(true);
+        try {
+            const res = await api.post('/stores/switch', { store_code: targetCode });
+            const { token: newToken, user: newUser, store: newStore } = res.data.data;
+            login(newToken, newUser, newStore);
+            toast.success(`Berhasil pindah ke toko ${newStore.name}`);
+            onClose?.();
+            window.location.href = '/';
+        } catch (err: any) {
+            toast.error(err.response?.data?.message || 'Gagal pindah toko');
+        } finally {
+            setSwitchingStore(false);
+        }
+    };
 
     useEffect(() => {
         if (!user || !canReviewPendingProducts) return;
@@ -156,24 +186,50 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
                 ${className}
             `}>
                 {/* Logo & Close Button */}
-                <div className="p-5 sm:p-6 flex items-center justify-between border-b border-slate-100 dark:border-[#282839]/60">
-                    <div className="flex items-center gap-3">
-                        <div className="size-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm shadow-primary/30 shrink-0">
-                            <span className="material-symbols-outlined text-[20px]">point_of_sale</span>
+                <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-[#282839]/60 space-y-3">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="size-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm shadow-primary/30 shrink-0">
+                                <span className="material-symbols-outlined text-[20px]">point_of_sale</span>
+                            </div>
+                            <div className="min-w-0">
+                                <h1 className="text-base font-bold leading-none text-gray-900 dark:text-white truncate">
+                                    {store?.name || 'Kasir Laksana'}
+                                </h1>
+                                <p className="text-gray-500 dark:text-text-secondary text-xs mt-1 font-mono truncate">
+                                    {store?.store_code ? `@${store.store_code} · ` : ''}v{currentInfo.version}
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h1 className="text-base font-bold leading-none text-gray-900 dark:text-white">Kasir Laksana</h1>
-                            <p className="text-gray-500 dark:text-text-secondary text-xs mt-1 font-mono">v{currentInfo.version}</p>
-                        </div>
+                        {/* Close Button on all devices */}
+                        <button
+                            onClick={onClose}
+                            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors shrink-0"
+                            title="Tutup Menu"
+                        >
+                            <span className="material-symbols-outlined text-[20px]">close</span>
+                        </button>
                     </div>
-                    {/* Close Button on all devices */}
-                    <button
-                        onClick={onClose}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-                        title="Tutup Menu"
-                    >
-                        <span className="material-symbols-outlined text-[20px]">close</span>
-                    </button>
+
+                    {myStores.length > 1 && (
+                        <div className="pt-1">
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-text-secondary mb-1">
+                                Pindah Toko
+                            </label>
+                            <select
+                                value={store?.store_code || ''}
+                                disabled={switchingStore}
+                                onChange={(e) => handleSwitchStore(e.target.value)}
+                                className="w-full h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-[#1e1e2d] border border-slate-200 dark:border-[#282839] text-xs font-medium text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            >
+                                {myStores.map((s) => (
+                                    <option key={s.id} value={s.store_code}>
+                                        {s.name} (@{s.store_code})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                 </div>
 
                 {/* Navigation */}

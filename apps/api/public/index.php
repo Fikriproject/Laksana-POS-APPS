@@ -8,11 +8,14 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use Dotenv\Dotenv;
 use App\Config\Database;
 use App\Config\Cors;
+use App\Config\TenantContext;
 use App\Utils\Response;
 
 // Load environment variables
 $dotenv = Dotenv::createImmutable(__DIR__ . '/..');
 $dotenv->safeLoad();
+
+TenantContext::reset();
 
 // Set default timezone (WIB)
 date_default_timezone_set($_ENV['APP_TIMEZONE'] ?? 'Asia/Jakarta');
@@ -26,13 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit(0);
 }
 
-// Error handling
+// Error handling (never leak stack traces in SaaS mode)
 set_exception_handler(function ($e) {
-    $debug = $_ENV['API_DEBUG'] ?? false;
+    $isDebug = !TenantContext::isSaasMode() && filter_var($_ENV['API_DEBUG'] ?? false, FILTER_VALIDATE_BOOLEAN);
     Response::error(
-        $debug ? $e->getMessage() : 'Internal server error',
+        $isDebug ? $e->getMessage() : 'Terjadi kesalahan pada server.',
         500,
-        $debug ? ['trace' => $e->getTraceAsString()] : null
+        $isDebug ? ['trace' => $e->getTraceAsString()] : null
     );
 });
 
@@ -55,12 +58,14 @@ $productUnitModel = new App\Models\ProductUnit($db);
 
 // Initialize Services
 $authService = new App\Services\AuthService($userModel, $shiftModel);
+$storeService = new App\Services\StoreService($db, $userModel, $authService);
 $userService = new App\Services\UserService($userModel);
 $productService = new App\Services\ProductService($productModel, $categoryModel, $productUnitModel);
 $orderService = new App\Services\OrderService($orderModel, $orderItemModel, $productModel, $inventoryLogModel, $db);
 $reportService = new App\Services\ReportService($db);
 $inventoryService = new App\Services\InventoryService($productModel, $inventoryLogModel, $supplierModel);
 $purchaseInvoiceService = new App\Services\PurchaseInvoiceService($db, $productModel, $inventoryLogModel, $supplierModel);
+$expenseService = new App\Services\ExpenseService($db);
 $shiftService = new App\Services\ShiftService($shiftModel, $orderModel);
 $stockReportService = new App\Services\StockReportService($stockReportModel);
 
@@ -77,7 +82,7 @@ $path = preg_replace('/^\/api/', '', $path);
 
 // Get authenticated user (if applicable)
 $user = null;
-$publicRoutes = ['/auth/login', '/auth/login/pin', '/health', '/'];
+$publicRoutes = ['/auth/login', '/auth/login/pin', '/stores/register', '/stores/check-code', '/health', '/'];
 
 if (!in_array($path, $publicRoutes)) {
     try {
@@ -104,7 +109,11 @@ if ($path === '/health' || $path === '/' || empty($path)) {
 }
 
 // Router
-if (strpos($path, '/auth') === 0) {
+if (strpos($path, '/stores') === 0) {
+    $routePath = substr($path, strlen('/stores'));
+    $handler = require __DIR__ . '/../src/Routes/stores.php';
+    $handler($method, $routePath, $storeService, $user);
+} elseif (strpos($path, '/auth') === 0) {
     $routePath = substr($path, strlen('/auth'));
     $handler = require __DIR__ . '/../src/Routes/auth.php';
     $handler($method, $routePath, $authService, $shiftService, $user);
@@ -143,7 +152,7 @@ if (strpos($path, '/auth') === 0) {
 } elseif (strpos($path, '/expenses') === 0) {
     $routePath = substr($path, strlen('/expenses'));
     $handler = require __DIR__ . '/../src/Routes/expenses.php';
-    $handler($method, $routePath, $user);
+    $handler($method, $routePath, $user, $expenseService);
 } elseif (strpos($path, '/system') === 0) {
     $routePath = substr($path, strlen('/system'));
     $handler = require __DIR__ . '/../src/Routes/system.php';

@@ -7,6 +7,7 @@ import { Toaster } from 'react-hot-toast';
 import ProtectedRoute from './components/ProtectedRoute';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/LoginPage';
+import RegisterStorePage from './pages/RegisterStorePage';
 import POSTerminal from './pages/POSTerminal';
 import ReportsPage from './pages/ReportsPage';
 import DailySettlementPage from './pages/DailySettlementPage';
@@ -62,6 +63,7 @@ function App() {
               />
               <Routes>
                 <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<RegisterStorePage />} />
 
                 {/* Admin Dashboard Layout Routes */}
                 <Route element={<DashboardLayout />}>

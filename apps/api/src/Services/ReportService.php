@@ -6,14 +6,27 @@
 namespace App\Services;
 
 use PDO;
+use App\Config\TenantContext;
 
 class ReportService
 {
     private PDO $db;
+    private ?string $storeIdOverride = null;
 
-    public function __construct(PDO $db)
+    public function __construct(PDO $db, ?string $storeId = null)
     {
         $this->db = $db;
+        $this->storeIdOverride = $storeId;
+    }
+
+    public function setStoreId(string $storeId): void
+    {
+        $this->storeIdOverride = $storeId;
+    }
+
+    private function getStoreId(): string
+    {
+        return $this->storeIdOverride ?: TenantContext::getStoreId();
     }
 
     public function getSalesSummary(string $startDate, string $endDate): array
@@ -29,9 +42,9 @@ class ReportService
                 COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_orders,
                 COUNT(CASE WHEN status = 'refunded' THEN 1 END) as refunded_orders
              FROM orders
-             WHERE created_at BETWEEN :start_date AND :end_date"
+             WHERE store_id = :store_id AND created_at BETWEEN :start_date AND :end_date"
         );
-        $stmt->execute(['start_date' => $startDate, 'end_date' => $endDate]);
+        $stmt->execute(['store_id' => $this->getStoreId(), 'start_date' => $startDate, 'end_date' => $endDate]);
         
         return $stmt->fetch();
     }
@@ -46,11 +59,11 @@ class ReportService
                 COUNT(*) as transactions,
                 COALESCE(SUM(total_amount), 0) as revenue
              FROM orders
-             WHERE created_at BETWEEN :start_date AND :end_date AND status = 'completed'
+             WHERE store_id = :store_id AND created_at BETWEEN :start_date AND :end_date AND status = 'completed'
              GROUP BY 1
              ORDER BY 1"
         );
-        $stmt->execute(['start_date' => $startDate, 'end_date' => $endDate]);
+        $stmt->execute(['store_id' => $this->getStoreId(), 'start_date' => $startDate, 'end_date' => $endDate]);
         
         return $stmt->fetchAll();
     }
@@ -67,11 +80,11 @@ class ReportService
              JOIN orders o ON oi.order_id = o.id
              JOIN products p ON oi.product_id = p.id
              LEFT JOIN categories c ON p.category_id = c.id
-             WHERE o.created_at BETWEEN :start_date AND :end_date AND o.status = 'completed'
+             WHERE o.store_id = :store_id AND o.created_at BETWEEN :start_date AND :end_date AND o.status = 'completed'
              GROUP BY c.id, c.name
              ORDER BY revenue DESC"
         );
-        $stmt->execute(['start_date' => $startDate, 'end_date' => $endDate]);
+        $stmt->execute(['store_id' => $this->getStoreId(), 'start_date' => $startDate, 'end_date' => $endDate]);
         
         return $stmt->fetchAll();
     }
@@ -84,11 +97,11 @@ class ReportService
                 COUNT(*) as transactions,
                 COALESCE(SUM(total_amount), 0) as revenue
              FROM orders
-             WHERE created_at BETWEEN :start_date AND :end_date AND status = 'completed'
+             WHERE store_id = :store_id AND created_at BETWEEN :start_date AND :end_date AND status = 'completed'
              GROUP BY payment_method
              ORDER BY revenue DESC"
         );
-        $stmt->execute(['start_date' => $startDate, 'end_date' => $endDate]);
+        $stmt->execute(['store_id' => $this->getStoreId(), 'start_date' => $startDate, 'end_date' => $endDate]);
         
         return $stmt->fetchAll();
     }
@@ -105,11 +118,12 @@ class ReportService
              JOIN orders o ON oi.order_id = o.id
              JOIN products p ON oi.product_id = p.id
              LEFT JOIN categories c ON p.category_id = c.id
-             WHERE o.created_at BETWEEN :start_date AND :end_date AND o.status = 'completed'
+             WHERE o.store_id = :store_id AND o.created_at BETWEEN :start_date AND :end_date AND o.status = 'completed'
              GROUP BY p.id, p.name, p.sku, p.price, p.image_url, c.name
              ORDER BY total_sold DESC
              LIMIT :limit"
         );
+        $stmt->bindValue(':store_id', $this->getStoreId());
         $stmt->bindValue(':start_date', $startDate);
         $stmt->bindValue(':end_date', $endDate);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
@@ -128,13 +142,20 @@ class ReportService
                 COALESCE(AVG(o.total_amount), 0) as avg_sale
              FROM users u
              LEFT JOIN orders o ON u.id = o.user_id 
+                AND o.store_id = :store_order
                 AND o.created_at BETWEEN :start_date AND :end_date
                 AND o.status = 'completed'
-             WHERE u.role IN ('cashier', 'admin')
+             WHERE u.store_id = :store_user AND u.role IN ('cashier', 'admin')
              GROUP BY u.id, u.full_name, u.employee_id, u.avatar_url
              ORDER BY total_sales DESC"
         );
-        $stmt->execute(['start_date' => $startDate, 'end_date' => $endDate]);
+        $storeId = $this->getStoreId();
+        $stmt->execute([
+            'store_order' => $storeId,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'store_user' => $storeId,
+        ]);
         
         return $stmt->fetchAll();
     }
@@ -169,8 +190,6 @@ class ReportService
 
     public function getInventoryStatus(): array
     {
-        // COUNT(CASE WHEN ...) is standard SQL
-        // Fix: Remove is_active = 1 for Postgres compatibility
         $stmt = $this->db->prepare(
             "SELECT 
                 COUNT(*) as total_products,
@@ -178,9 +197,10 @@ class ReportService
                 COUNT(CASE WHEN stock_quantity <= low_stock_threshold THEN 1 END) as low_stock_products,
                 COUNT(CASE WHEN stock_quantity = 0 THEN 1 END) as out_of_stock_products,
                 COALESCE(SUM(stock_quantity * price), 0) as total_inventory_value
-             FROM products"
+             FROM products
+             WHERE store_id = :store_id"
         );
-        $stmt->execute();
+        $stmt->execute(['store_id' => $this->getStoreId()]);
         
         return $stmt->fetch();
     }
@@ -194,12 +214,14 @@ class ReportService
                 o.total_amount, o.subtotal, o.tax_amount,
                 o.discount_amount, o.payment_method
              FROM orders o
-             WHERE o.user_id = :employee_id 
+             WHERE o.store_id = :store_id
+                AND o.user_id = :employee_id 
                 AND o.created_at BETWEEN :start_date AND :end_date
                 AND o.status = 'completed'
              ORDER BY o.created_at DESC"
         );
         $stmt->execute([
+            'store_id' => $this->getStoreId(),
             'employee_id' => $employeeId,
             'start_date' => $startDate,
             'end_date' => $endDate
@@ -255,6 +277,7 @@ class ReportService
 
     public function getDailyFinancials(string $startDate, string $endDate, string $groupBy = 'day'): array
     {
+        $storeId = $this->getStoreId();
         $sqlDateFormat = $this->getDateFormat($groupBy, 'o.created_at');
         $expenseDateFormat = $this->getDateFormat($groupBy, 'created_at');
 
@@ -264,10 +287,10 @@ class ReportService
                 {$sqlDateFormat} as date,
                 COALESCE(SUM(total_amount), 0) as revenue
              FROM orders o
-             WHERE created_at BETWEEN :start_date AND :end_date AND status = 'completed'
+             WHERE store_id = :store_id AND created_at BETWEEN :start_date AND :end_date AND status = 'completed'
              GROUP BY 1"
         );
-        $stmtRevenue->execute(['start_date' => $startDate, 'end_date' => $endDate]);
+        $stmtRevenue->execute(['store_id' => $storeId, 'start_date' => $startDate, 'end_date' => $endDate]);
         $revenueData = $stmtRevenue->fetchAll(PDO::FETCH_ASSOC);
 
         // 2. Get Expenses
@@ -276,10 +299,10 @@ class ReportService
                 {$expenseDateFormat} as date,
                 COALESCE(SUM(amount), 0) as expense
              FROM expenses
-             WHERE created_at BETWEEN :start_date AND :end_date
+             WHERE store_id = :store_id AND created_at BETWEEN :start_date AND :end_date
              GROUP BY 1"
         );
-        $stmtExpense->execute(['start_date' => $startDate, 'end_date' => $endDate]);
+        $stmtExpense->execute(['store_id' => $storeId, 'start_date' => $startDate, 'end_date' => $endDate]);
         $expenseData = $stmtExpense->fetchAll(PDO::FETCH_ASSOC);
 
         // 3. Merge Data
@@ -331,15 +354,17 @@ class ReportService
      */
     public function getDailySettlement(string $date): array
     {
+        $storeId = $this->getStoreId();
+
         // 1. Shifts pada tanggal ini
         $stmtShifts = $this->db->prepare(
             "SELECT s.*, u.full_name as user_name, u.role as user_role
              FROM shifts s
              LEFT JOIN users u ON s.user_id = u.id
-             WHERE DATE(s.started_at) = :date
+             WHERE s.store_id = :store_id AND DATE(s.started_at) = :date
              ORDER BY s.started_at ASC"
         );
-        $stmtShifts->execute(['date' => $date]);
+        $stmtShifts->execute(['store_id' => $storeId, 'date' => $date]);
         $shifts = $stmtShifts->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         // 2. Ringkasan Penjualan pada tanggal ini
@@ -353,9 +378,9 @@ class ReportService
                 COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) as cash_sales,
                 COALESCE(SUM(CASE WHEN payment_method != 'cash' THEN total_amount ELSE 0 END), 0) as non_cash_sales
              FROM orders
-             WHERE DATE(created_at) = :date AND status = 'completed'"
+             WHERE store_id = :store_id AND DATE(created_at) = :date AND status = 'completed'"
         );
-        $stmtSales->execute(['date' => $date]);
+        $stmtSales->execute(['store_id' => $storeId, 'date' => $date]);
         $sales = $stmtSales->fetch(PDO::FETCH_ASSOC) ?: [
             'total_orders' => 0,
             'gross_sales' => 0,
@@ -371,9 +396,9 @@ class ReportService
             "SELECT COALESCE(SUM(oi.purchase_price * oi.quantity), 0) as total_cogs
              FROM order_items oi
              JOIN orders o ON oi.order_id = o.id
-             WHERE DATE(o.created_at) = :date AND o.status = 'completed'"
+             WHERE o.store_id = :store_id AND DATE(o.created_at) = :date AND o.status = 'completed'"
         );
-        $stmtCogs->execute(['date' => $date]);
+        $stmtCogs->execute(['store_id' => $storeId, 'date' => $date]);
         $totalCogs = (float)($stmtCogs->fetchColumn() ?: 0);
 
         // 4. Pengeluaran / Kas Keluar Toko pada tanggal ini
@@ -381,10 +406,10 @@ class ReportService
             "SELECT e.*, u.full_name as user_name
              FROM expenses e
              LEFT JOIN users u ON e.user_id = u.id
-             WHERE DATE(e.created_at) = :date OR e.date = :date_only
+             WHERE e.store_id = :store_id AND (DATE(e.created_at) = :date OR e.date = :date_only)
              ORDER BY e.created_at ASC"
         );
-        $stmtExpenses->execute(['date' => $date, 'date_only' => $date]);
+        $stmtExpenses->execute(['store_id' => $storeId, 'date' => $date, 'date_only' => $date]);
         $expenses = $stmtExpenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $totalExpenses = array_sum(array_column($expenses, 'amount'));
 
@@ -395,10 +420,10 @@ class ReportService
                     u.full_name as cashier_name
              FROM orders o
              LEFT JOIN users u ON o.user_id = u.id
-             WHERE DATE(o.created_at) = :date
+             WHERE o.store_id = :store_id AND DATE(o.created_at) = :date
              ORDER BY o.created_at DESC"
         );
-        $stmtOrders->execute(['date' => $date]);
+        $stmtOrders->execute(['store_id' => $storeId, 'date' => $date]);
         $orders = $stmtOrders->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         // Ambil item produk untuk masing-masing transaksi
@@ -485,6 +510,7 @@ class ReportService
         $month = max(1, min(12, $month));
         $year = max(2000, min(2100, $year));
 
+        $storeId = $this->getStoreId();
         $startDateStr = sprintf('%04d-%02d-01', $year, $month);
         $daysInMonth = (int) date('t', strtotime($startDateStr));
         $endDateStr = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
@@ -497,11 +523,12 @@ class ReportService
             "SELECT DATE(created_at) as dt,
                     COALESCE(SUM(total_amount - COALESCE(tax_amount, 0)), 0) as total_sales
              FROM orders
-             WHERE created_at BETWEEN :start_ts AND :end_ts
+             WHERE store_id = :store_id
+               AND created_at BETWEEN :start_ts AND :end_ts
                AND status = 'completed'
              GROUP BY DATE(created_at)"
         );
-        $stmtSales->execute(['start_ts' => $startTs, 'end_ts' => $endTs]);
+        $stmtSales->execute(['store_id' => $storeId, 'start_ts' => $startTs, 'end_ts' => $endTs]);
         $salesByDate = [];
         foreach ($stmtSales->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
             if (!empty($row['dt'])) {
@@ -515,11 +542,12 @@ class ReportService
                     COALESCE(SUM(oi.purchase_price * oi.quantity), 0) as total_cogs
              FROM order_items oi
              JOIN orders o ON oi.order_id = o.id
-             WHERE o.created_at BETWEEN :start_ts AND :end_ts
+             WHERE o.store_id = :store_id
+               AND o.created_at BETWEEN :start_ts AND :end_ts
                AND o.status = 'completed'
              GROUP BY DATE(o.created_at)"
         );
-        $stmtCogs->execute(['start_ts' => $startTs, 'end_ts' => $endTs]);
+        $stmtCogs->execute(['store_id' => $storeId, 'start_ts' => $startTs, 'end_ts' => $endTs]);
         $cogsByDate = [];
         foreach ($stmtCogs->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
             if (!empty($row['dt'])) {
@@ -536,10 +564,12 @@ class ReportService
         $stmtExpenses = $this->db->prepare(
             "SELECT DATE(created_at) as created_dt, date as explicit_dt, amount
              FROM expenses
-             WHERE (created_at BETWEEN :start_ts AND :end_ts)
-                OR (date BETWEEN :start_date AND :end_date)"
+             WHERE store_id = :store_id
+               AND ((created_at BETWEEN :start_ts AND :end_ts)
+                 OR (date BETWEEN :start_date AND :end_date))"
         );
         $stmtExpenses->execute([
+            'store_id' => $storeId,
             'start_ts' => $startTs,
             'end_ts' => $endTs,
             'start_date' => $startDateStr,

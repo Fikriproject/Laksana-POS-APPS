@@ -1,17 +1,20 @@
 <?php
 /**
- * Base Model Class
+ * Base Model Class (Multi-Tenant Store-Scoped)
  */
 
 namespace App\Models;
 
 use PDO;
+use App\Config\TenantContext;
 
 abstract class Model
 {
     protected PDO $db;
     protected string $table;
     protected string $primaryKey = 'id';
+    protected bool $storeScoped = true;
+    protected ?string $storeIdOverride = null;
 
     public function __construct(PDO $db)
     {
@@ -23,25 +26,48 @@ abstract class Model
         return $this->db;
     }
 
+    public function setStoreId(string $storeId): void
+    {
+        $this->storeIdOverride = trim($storeId);
+    }
+
+    public function getStoreId(): string
+    {
+        if ($this->storeIdOverride !== null && $this->storeIdOverride !== '') {
+            return $this->storeIdOverride;
+        }
+        return TenantContext::getStoreId();
+    }
+
     public function findAll(int $limit = 100, int $offset = 0): array
     {
+        $where = $this->storeScoped ? 'WHERE store_id = :__store_id' : '';
         $stmt = $this->db->prepare(
-            "SELECT * FROM {$this->table} ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+            "SELECT * FROM {$this->table} {$where} ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
         );
+        if ($this->storeScoped) {
+            $stmt->bindValue(':__store_id', $this->getStoreId());
+        }
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $stmt->execute();
-        
+
         return $stmt->fetchAll();
     }
 
     public function findById(string $id): ?array
     {
-        $stmt = $this->db->prepare(
-            "SELECT * FROM {$this->table} WHERE {$this->primaryKey} = :id"
-        );
-        $stmt->execute(['id' => $id]);
-        
+        $sql = "SELECT * FROM {$this->table} WHERE {$this->primaryKey} = :id";
+        $params = ['id' => $id];
+
+        if ($this->storeScoped) {
+            $sql .= " AND store_id = :__store_id";
+            $params['__store_id'] = $this->getStoreId();
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
         $result = $stmt->fetch();
         return $result ?: null;
     }
@@ -53,18 +79,22 @@ abstract class Model
             $data[$this->primaryKey] = $this->generateUuid();
         }
 
+        if ($this->storeScoped && empty($data['store_id'])) {
+            $data['store_id'] = $this->getStoreId();
+        }
+
         $columns = implode(', ', array_keys($data));
         $placeholders = ':' . implode(', :', array_keys($data));
-        
+
         $stmt = $this->db->prepare(
             "INSERT INTO {$this->table} ({$columns}) VALUES ({$placeholders})"
         );
         $stmt->execute($data);
-        
+
         if (isset($data[$this->primaryKey])) {
             return $data[$this->primaryKey];
         }
-        
+
         return (string) $this->db->lastInsertId();
     }
 
@@ -75,36 +105,53 @@ abstract class Model
             $sets[] = "{$key} = :{$key}";
         }
         $setString = implode(', ', $sets);
-        
-        $data['id'] = $id;
-        // removed updated_at = CURRENT_TIMESTAMP explicit call as MySQL handles it with ON UPDATE
-        $stmt = $this->db->prepare(
-            "UPDATE {$this->table} SET {$setString} WHERE {$this->primaryKey} = :id"
-        );
-        
+
+        $data['__pk_id'] = $id;
+        $sql = "UPDATE {$this->table} SET {$setString} WHERE {$this->primaryKey} = :__pk_id";
+        if ($this->storeScoped) {
+            $sql .= " AND store_id = :__store_id";
+            $data['__store_id'] = $this->getStoreId();
+        }
+
+        $stmt = $this->db->prepare($sql);
         return $stmt->execute($data);
     }
 
     public function delete(string $id): bool
     {
-        $stmt = $this->db->prepare(
-            "DELETE FROM {$this->table} WHERE {$this->primaryKey} = :id"
-        );
-        
-        return $stmt->execute(['id' => $id]);
+        $sql = "DELETE FROM {$this->table} WHERE {$this->primaryKey} = :id";
+        $params = ['id' => $id];
+
+        if ($this->storeScoped) {
+            $sql .= " AND store_id = :__store_id";
+            $params['__store_id'] = $this->getStoreId();
+        }
+
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute($params);
     }
 
     public function count(string $where = '1=1', array $params = []): int
     {
+        if ($this->storeScoped) {
+            if (!empty($params) && array_is_list($params)) {
+                $where = "({$where}) AND store_id = ?";
+                $params[] = $this->getStoreId();
+            } else {
+                $where = "({$where}) AND store_id = :__store_id";
+                $params['__store_id'] = $this->getStoreId();
+            }
+        }
+
         $stmt = $this->db->prepare(
             "SELECT COUNT(*) FROM {$this->table} WHERE {$where}"
         );
         $stmt->execute($params);
-        
+
         return (int) $stmt->fetchColumn();
     }
 
-    protected function generateUuid(): string 
+    protected function generateUuid(): string
     {
         return sprintf(
             '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',

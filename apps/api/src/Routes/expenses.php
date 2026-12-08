@@ -5,16 +5,13 @@ use App\Middleware\RoleMiddleware;
 use App\Utils\Response;
 
 
-return function ($method, $path, $user) {
-    // Instantiate service locally if not passed, or better, change signature to accept it.
-    // However, index.php injection is cleaner. Let's assume index.php will pass it.
-    // For now, to match the pattern where I might not want to edit index.php heavily, 
-    // I will instantiate it inside if not passed, BUT index.php edits are planned.
-    
-    // Actually, looking at index.php, it passes specific services to specific handlers.
-    // I will update index.php to pass $expenseService.
-    
-    $expenseService = new \App\Services\ExpenseService();
+return function ($method, $path, $user, $expenseService = null) {
+    if (!$user) {
+        Response::error('Otentikasi diperlukan', 401);
+    }
+    if (!$expenseService) {
+        $expenseService = new \App\Services\ExpenseService();
+    }
 
     // GET /expenses
     if ($method === 'GET' && ($path === '' || $path === '/')) {

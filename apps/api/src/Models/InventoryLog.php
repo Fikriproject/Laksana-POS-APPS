@@ -13,8 +13,8 @@ class InventoryLog extends Model
 
     public function findWithDetails(int $limit = 100, int $offset = 0, ?string $type = null): array
     {
-        $where = '1=1';
-        $params = [];
+        $where = 'il.store_id = :store_id';
+        $params = ['store_id' => $this->getStoreId()];
         
         if ($type !== null) {
             $where .= ' AND il.type = :type';
@@ -50,11 +50,12 @@ class InventoryLog extends Model
              FROM {$this->table} il
              LEFT JOIN users u ON il.user_id = u.id
              LEFT JOIN suppliers s ON il.supplier_id = s.id
-             WHERE il.product_id = :product_id
+             WHERE il.product_id = :product_id AND il.store_id = :store_id
              ORDER BY il.created_at DESC
              LIMIT :limit"
         );
         $stmt->bindValue(':product_id', $productId);
+        $stmt->bindValue(':store_id', $this->getStoreId());
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         
@@ -63,8 +64,8 @@ class InventoryLog extends Model
 
     public function findByDateRange(string $startDate, string $endDate, ?string $type = null): array
     {
-        $where = 'il.created_at BETWEEN :start_date AND :end_date';
-        $params = ['start_date' => $startDate, 'end_date' => $endDate];
+        $where = 'il.store_id = :store_id AND il.created_at BETWEEN :start_date AND :end_date';
+        $params = ['store_id' => $this->getStoreId(), 'start_date' => $startDate, 'end_date' => $endDate];
         
         if ($type !== null) {
             $where .= ' AND il.type = :type';

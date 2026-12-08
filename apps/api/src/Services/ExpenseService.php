@@ -3,15 +3,16 @@
 namespace App\Services;
 
 use App\Config\Database;
+use App\Config\TenantContext;
 use PDO;
 
 class ExpenseService
 {
     private $db;
 
-    public function __construct()
+    public function __construct(?PDO $db = null)
     {
-        $this->db = (new Database())->getConnection();
+        $this->db = $db ?? (new Database())->getConnection();
     }
 
     private static $categoryMigrated = false;
@@ -92,6 +93,7 @@ class ExpenseService
         $columns = $this->getTableColumns();
         $hasTitle = in_array('title', $columns);
         $hasDate = in_array('date', $columns);
+        $hasStoreId = in_array('store_id', $columns);
         $needsUuid = $this->needsUuidId();
 
         $fields = ['user_id', 'category', 'amount', 'description', 'created_at'];
@@ -101,6 +103,11 @@ class ExpenseService
             'amount' => $data['amount'],
             'description' => $data['description'] ?? null
         ];
+
+        if ($hasStoreId) {
+            $fields[] = 'store_id';
+            $params['store_id'] = TenantContext::getStoreId();
+        }
 
         $uuid = null;
         if ($needsUuid) {
@@ -162,10 +169,11 @@ class ExpenseService
             "SELECT e.*, u.full_name as user_name 
              FROM expenses e
              JOIN users u ON e.user_id = u.id
-             WHERE e.created_at BETWEEN :start_date AND :end_date
+             WHERE e.store_id = :store_id AND e.created_at BETWEEN :start_date AND :end_date
              ORDER BY e.created_at DESC"
         );
         $stmt->execute([
+            'store_id' => TenantContext::getStoreId(),
             'start_date' => $startDate,
             'end_date' => $endDate
         ]);
@@ -177,11 +185,12 @@ class ExpenseService
         $stmt = $this->db->prepare(
             "SELECT category, SUM(amount) as total
              FROM expenses
-             WHERE created_at BETWEEN :start_date AND :end_date
+             WHERE store_id = :store_id AND created_at BETWEEN :start_date AND :end_date
              GROUP BY category
              ORDER BY total DESC"
         );
         $stmt->execute([
+            'store_id' => TenantContext::getStoreId(),
             'start_date' => $startDate,
             'end_date' => $endDate
         ]);

@@ -1,74 +1,80 @@
 <?php
 /**
- * Upload Routes
+ * Upload Routes - Hardened MIME Validation & Per-Store Directory Isolation
  */
 
 use App\Utils\Response;
+use App\Config\TenantContext;
 
 return function ($method, $path, $user) {
-    // All routes require authentication
     if (!$user) {
-        Response::error('Authentication required', 401);
+        Response::error('Otentikasi diperlukan', 401);
     }
 
-    // POST /api/upload - Upload an image
     if ($method === 'POST' && $path === '') {
-        // Debug logging
-        error_log('Upload endpoint hit');
-        error_log('Content-Type: ' . ($_SERVER['CONTENT_TYPE'] ?? 'Not set'));
-        error_log('Files: ' . print_r($_FILES, true));
-        error_log('Post: ' . print_r($_POST, true));
-
         if (!isset($_FILES['image'])) {
-            Response::error('No file uploaded. Debug: Files array is empty. Content-Type: ' . ($_SERVER['CONTENT_TYPE'] ?? 'N/A'), 400);
+            Response::error('Tidak ada file gambar yang diunggah.', 400);
         }
 
         $file = $_FILES['image'];
-        $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-        $maxSize = 2 * 1024 * 1024; // 2MB
-
-        // Validate file type
-        if (!in_array($file['type'], $allowedTypes)) {
-            Response::error('Invalid file type. Only JPG, PNG, GIF, and WEBP are allowed', 400);
-        }
-
-        // Validate file size
-        if ($file['size'] > $maxSize) {
-            Response::error('File too large. Maximum size is 2MB', 400);
-        }
-
-        // Validate upload errors
         if ($file['error'] !== UPLOAD_ERR_OK) {
-            Response::error('Upload failed with error code ' . $file['error'], 500);
+            Response::error('Upload gagal dengan kode error ' . $file['error'], 500);
         }
 
-        // Generate unique filename
-        $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
+        $maxSize = 2 * 1024 * 1024; // 2MB
+        if (($file['size'] ?? 0) > $maxSize) {
+            Response::error('Ukuran file terlalu besar. Maksimal 2MB.', 400);
+        }
+
+        // Verify true server-side MIME type (never trust client Content-Type)
+        $mimeToExt = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ];
+
+        $detectedMime = null;
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo) {
+                $detectedMime = finfo_file($finfo, $file['tmp_name']);
+                finfo_close($finfo);
+            }
+        }
+        if (!$detectedMime && function_exists('getimagesize')) {
+            $imgInfo = @getimagesize($file['tmp_name']);
+            if (!empty($imgInfo['mime'])) {
+                $detectedMime = $imgInfo['mime'];
+            }
+        }
+
+        if (!$detectedMime || !isset($mimeToExt[$detectedMime])) {
+            Response::error('Tipe file tidak valid. Hanya gambar JPG, PNG, GIF, dan WEBP yang diizinkan.', 400);
+        }
+
+        $extension = $mimeToExt[$detectedMime];
+        $safeStoreId = preg_replace('/[^a-zA-Z0-9\-]/', '', $user['store_id'] ?? TenantContext::getStoreId()) ?: TenantContext::DEFAULT_STORE_ID;
         $filename = uniqid('img_', true) . '.' . $extension;
-        $uploadDir = __DIR__ . '/../../public/uploads/';
-        
-        // Ensure directory exists
+        $uploadDir = __DIR__ . '/../../public/uploads/' . $safeStoreId . '/';
+
         if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+            if (!@mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                Response::error('Gagal membuat folder upload toko.', 500);
+            }
         }
 
         $destination = $uploadDir . $filename;
-
-        // Move file
         if (move_uploaded_file($file['tmp_name'], $destination)) {
-            $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
-            $host = $_SERVER['HTTP_HOST'];
-            // Determine port if standard locally
-            $baseUrl = "$protocol://$host";
-            
+            $relativeUrl = '/uploads/' . $safeStoreId . '/' . $filename;
             Response::success([
-                'url' => $baseUrl . '/uploads/' . $filename,
-                'filename' => $filename
-            ], 'File uploaded successfully', 201);
-        } else {
-            Response::error('Failed to move uploaded file', 500);
+                'url' => $relativeUrl,
+                'filename' => $filename,
+            ], 'File berhasil diunggah', 201);
         }
+
+        Response::error('Gagal menyimpan file yang diunggah.', 500);
     }
 
-    Response::error('Route not found', 404);
+    Response::error('Rute upload tidak ditemukan', 404);
 };

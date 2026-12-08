@@ -12,6 +12,7 @@ use PDO;
 use App\Models\Product;
 use App\Models\InventoryLog;
 use App\Models\Supplier;
+use App\Config\TenantContext;
 
 class PurchaseInvoiceService
 {
@@ -766,6 +767,12 @@ class PurchaseInvoiceService
         $extractionMode = 'text';
 
         if (!empty($imageBase64)) {
+            $dbStoredKey = $this->getStoredSetting('gemini_api_key');
+            $usingPlatformQuota = empty(trim((string) $customApiKey)) && $dbStoredKey === '';
+            if ($usingPlatformQuota) {
+                $this->assertAiScanQuotaAvailable();
+            }
+
             $apiKey = $this->resolveGeminiApiKey($customApiKey);
             if ($apiKey === '') {
                 throw new \Exception('GEMINI_API_KEY belum tersimpan di server. Silakan masukkan dan simpan sekali pada halaman Scan Nota.');
@@ -773,8 +780,12 @@ class PurchaseInvoiceService
             $parsed = $this->extractWithGeminiVision($imageBase64, $mimeType ?: 'image/jpeg', $products, $apiKey);
             $extractionMode = 'gemini_vision';
 
-            // Jika scan berhasil memakai key dari UI sementara server belum punya key, simpan otomatis ke database
-            if (!empty(trim((string) $customApiKey)) && $this->db && $this->getStoredSetting('gemini_api_key') === '') {
+            if ($usingPlatformQuota) {
+                $this->incrementAiScanUsage();
+            }
+
+            // Jika scan berhasil memakai key dari UI sementara toko ini belum punya key, simpan otomatis untuk toko ini
+            if (!empty(trim((string) $customApiKey)) && $this->db && $dbStoredKey === '') {
                 try {
                     $this->saveGeminiApiKey(trim((string) $customApiKey));
                 } catch (\Exception $e) {
@@ -1016,6 +1027,7 @@ class PurchaseInvoiceService
 
         $this->db->beginTransaction();
         try {
+            $storeId = TenantContext::getStoreId();
             $invoiceId = $this->generateUuid();
             $calculatedTotal = 0.0;
             foreach ($items as $it) {
@@ -1029,11 +1041,12 @@ class PurchaseInvoiceService
 
             $stmtInv = $this->db->prepare(
                 "INSERT INTO purchase_invoices
-                 (id, user_id, supplier_id, supplier_name, doc_number, doc_date, is_paid, nett_total, calculated_total, update_cost_price, record_expense, notes)
-                 VALUES (:id, :user_id, :supplier_id, :supplier_name, :doc_number, :doc_date, :is_paid, :nett_total, :calculated_total, :update_cost_price, :record_expense, :notes)"
+                 (id, store_id, user_id, supplier_id, supplier_name, doc_number, doc_date, is_paid, nett_total, calculated_total, update_cost_price, record_expense, notes)
+                 VALUES (:id, :store_id, :user_id, :supplier_id, :supplier_name, :doc_number, :doc_date, :is_paid, :nett_total, :calculated_total, :update_cost_price, :record_expense, :notes)"
             );
             $stmtInv->execute([
                 'id' => $invoiceId,
+                'store_id' => $storeId,
                 'user_id' => $userId,
                 'supplier_id' => $supplierId,
                 'supplier_name' => $supplierName,
@@ -1072,8 +1085,8 @@ class PurchaseInvoiceService
 
                 // 2. Optionally update purchase_price (harga modal) if unit price > 0
                 if ($updateCostPrice && $costPerBaseUnit > 0) {
-                    $stmtPrice = $this->db->prepare("UPDATE products SET purchase_price = :cost WHERE id = :pid");
-                    $stmtPrice->execute(['cost' => $costPerBaseUnit, 'pid' => $productId]);
+                    $stmtPrice = $this->db->prepare("UPDATE products SET purchase_price = :cost WHERE id = :pid AND store_id = :sid");
+                    $stmtPrice->execute(['cost' => $costPerBaseUnit, 'pid' => $productId, 'sid' => $storeId]);
                 }
 
                 // 3. Record inventory log
@@ -1097,11 +1110,12 @@ class PurchaseInvoiceService
                 $itemId = $this->generateUuid();
                 $stmtItem = $this->db->prepare(
                     "INSERT INTO purchase_invoice_items
-                     (id, invoice_id, product_id, raw_item_name, qty, invoice_unit, conversion_factor, stock_qty_added, invoice_unit_price, cost_per_base_unit, subtotal, match_source, confidence)
-                     VALUES (:id, :invoice_id, :product_id, :raw_item_name, :qty, :invoice_unit, :conversion_factor, :stock_qty_added, :invoice_unit_price, :cost_per_base_unit, :subtotal, :match_source, :confidence)"
+                     (id, store_id, invoice_id, product_id, raw_item_name, qty, invoice_unit, conversion_factor, stock_qty_added, invoice_unit_price, cost_per_base_unit, subtotal, match_source, confidence)
+                     VALUES (:id, :store_id, :invoice_id, :product_id, :raw_item_name, :qty, :invoice_unit, :conversion_factor, :stock_qty_added, :invoice_unit_price, :cost_per_base_unit, :subtotal, :match_source, :confidence)"
                 );
                 $stmtItem->execute([
                     'id' => $itemId,
+                    'store_id' => $storeId,
                     'invoice_id' => $invoiceId,
                     'product_id' => $productId,
                     'raw_item_name' => $rawName,
@@ -1144,10 +1158,11 @@ class PurchaseInvoiceService
             if ($recordExpense && $nettTotal > 0) {
                 $expTitle = 'Belanja Stok: ' . ($supplierName !== '' ? $supplierName : 'Supplier') . ($docNumber !== '' ? " ({$docNumber})" : '');
                 $stmtExp = $this->db->prepare(
-                    "INSERT INTO expenses (user_id, title, category, amount, description, date)
-                     VALUES (:user_id, :title, :category, :amount, :description, :date)"
+                    "INSERT INTO expenses (store_id, user_id, title, category, amount, description, date)
+                     VALUES (:store_id, :user_id, :title, :category, :amount, :description, :date)"
                 );
                 $stmtExp->execute([
+                    'store_id' => $storeId,
                     'user_id' => $userId,
                     'title' => $expTitle,
                     'category' => 'Pembelian Stok',
@@ -1202,27 +1217,29 @@ class PurchaseInvoiceService
             throw new \Exception('Database tidak tersedia.');
         }
         $this->ensurePurchaseTables();
+        $storeId = TenantContext::getStoreId();
         $cleanKey = trim($apiKey);
 
         if ($cleanKey === '') {
-            $stmt = $this->db->prepare("DELETE FROM app_settings WHERE setting_key = 'gemini_api_key'");
-            $stmt->execute();
+            $stmt = $this->db->prepare("DELETE FROM app_settings WHERE store_id = :sid AND setting_key = 'gemini_api_key'");
+            $stmt->execute(['sid' => $storeId]);
         } else {
+            $storedValue = $this->encryptSettingValue($cleanKey);
             $driver = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
             if ($driver === 'pgsql') {
                 $stmt = $this->db->prepare(
-                    "INSERT INTO app_settings (setting_key, setting_value, updated_at)
-                     VALUES ('gemini_api_key', :val, CURRENT_TIMESTAMP)
-                     ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = CURRENT_TIMESTAMP"
+                    "INSERT INTO app_settings (store_id, setting_key, setting_value, updated_at)
+                     VALUES (:sid, 'gemini_api_key', :val, CURRENT_TIMESTAMP)
+                     ON CONFLICT (store_id, setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = CURRENT_TIMESTAMP"
                 );
             } else {
                 $stmt = $this->db->prepare(
-                    "INSERT INTO app_settings (setting_key, setting_value)
-                     VALUES ('gemini_api_key', :val)
+                    "INSERT INTO app_settings (store_id, setting_key, setting_value)
+                     VALUES (:sid, 'gemini_api_key', :val)
                      ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)"
                 );
             }
-            $stmt->execute(['val' => $cleanKey]);
+            $stmt->execute(['sid' => $storeId, 'val' => $storedValue]);
         }
 
         return $this->getGeminiSettingsStatus();
@@ -1246,12 +1263,93 @@ class PurchaseInvoiceService
         if (!$this->db) return '';
         try {
             $this->ensurePurchaseTables();
-            $stmt = $this->db->prepare("SELECT setting_value FROM app_settings WHERE setting_key = :k LIMIT 1");
-            $stmt->execute(['k' => $key]);
+            $stmt = $this->db->prepare("SELECT setting_value FROM app_settings WHERE store_id = :sid AND setting_key = :k LIMIT 1");
+            $stmt->execute(['sid' => TenantContext::getStoreId(), 'k' => $key]);
             $val = $stmt->fetchColumn();
-            return $val !== false ? trim((string) $val) : '';
+            if ($val === false) return '';
+            return trim($this->decryptSettingValue((string) $val));
         } catch (\Exception $e) {
             return '';
+        }
+    }
+
+    private function encryptSettingValue(string $plain): string
+    {
+        $encKey = trim((string) ($_ENV['APP_ENCRYPTION_KEY'] ?? getenv('APP_ENCRYPTION_KEY') ?: ''));
+        if ($encKey === '' || !function_exists('openssl_encrypt')) {
+            return $plain;
+        }
+        $key = hash('sha256', $encKey, true);
+        $iv = random_bytes(12);
+        $tag = '';
+        $cipher = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+        if ($cipher === false) return $plain;
+        return 'enc:v1:' . base64_encode($iv . $tag . $cipher);
+    }
+
+    private function decryptSettingValue(string $stored): string
+    {
+        if (!str_starts_with($stored, 'enc:v1:')) {
+            return $stored;
+        }
+        $encKey = trim((string) ($_ENV['APP_ENCRYPTION_KEY'] ?? getenv('APP_ENCRYPTION_KEY') ?: ''));
+        if ($encKey === '' || !function_exists('openssl_decrypt')) {
+            return '';
+        }
+        $raw = base64_decode(substr($stored, 7), true);
+        if ($raw === false || strlen($raw) <= 28) return '';
+        $iv = substr($raw, 0, 12);
+        $tag = substr($raw, 12, 16);
+        $cipher = substr($raw, 28);
+        $key = hash('sha256', $encKey, true);
+        $plain = openssl_decrypt($cipher, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+        return $plain !== false ? $plain : '';
+    }
+
+    private function assertAiScanQuotaAvailable(): void
+    {
+        if (!$this->db || !TenantContext::isSaasMode()) return;
+        try {
+            $storeId = TenantContext::getStoreId();
+            $store = TenantContext::getActiveStore();
+            $limit = (int) ($store['max_ai_scans_monthly'] ?? 100);
+            if ($limit <= 0) return;
+
+            $monthKey = date('Y-m');
+            $stmt = $this->db->prepare("SELECT ai_scans_used FROM store_usage WHERE store_id = :sid AND usage_month = :m LIMIT 1");
+            $stmt->execute(['sid' => $storeId, 'm' => $monthKey]);
+            $used = (int) ($stmt->fetchColumn() ?: 0);
+            if ($used >= $limit) {
+                throw new \Exception("Kuota Scan Foto Nota AI bulan ini ({$limit}/bulan) sudah habis. Masukkan Gemini API Key milik toko Anda sendiri atau upgrade paket.", 429);
+            }
+        } catch (\PDOException $e) {
+            // Optional table
+        }
+    }
+
+    private function incrementAiScanUsage(): void
+    {
+        if (!$this->db) return;
+        try {
+            $storeId = TenantContext::getStoreId();
+            $monthKey = date('Y-m');
+            $driver = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'pgsql') {
+                $stmt = $this->db->prepare(
+                    "INSERT INTO store_usage (id, store_id, usage_month, ai_scans_used)
+                     VALUES (:id, :sid, :m, 1)
+                     ON CONFLICT (store_id, usage_month) DO UPDATE SET ai_scans_used = store_usage.ai_scans_used + 1"
+                );
+            } else {
+                $stmt = $this->db->prepare(
+                    "INSERT INTO store_usage (id, store_id, usage_month, ai_scans_used)
+                     VALUES (:id, :sid, :m, 1)
+                     ON DUPLICATE KEY UPDATE ai_scans_used = ai_scans_used + 1"
+                );
+            }
+            $stmt->execute(['id' => $this->generateUuid(), 'sid' => $storeId, 'm' => $monthKey]);
+        } catch (\PDOException $e) {
+            // Non-fatal
         }
     }
 
@@ -1264,9 +1362,11 @@ class PurchaseInvoiceService
             "SELECT m.*, p.name AS product_name, p.sku AS product_sku, p.base_unit
              FROM supplier_product_mappings m
              JOIN products p ON m.product_id = p.id
+             WHERE m.store_id = :sid
              ORDER BY m.updated_at DESC
              LIMIT :limit"
         );
+        $stmt->bindValue(':sid', TenantContext::getStoreId());
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -1277,8 +1377,8 @@ class PurchaseInvoiceService
         if (!$this->db) return false;
         $this->ensurePurchaseTables();
 
-        $stmt = $this->db->prepare("DELETE FROM supplier_product_mappings WHERE id = :id");
-        return $stmt->execute(['id' => $id]);
+        $stmt = $this->db->prepare("DELETE FROM supplier_product_mappings WHERE id = :id AND store_id = :sid");
+        return $stmt->execute(['id' => $id, 'sid' => TenantContext::getStoreId()]);
     }
 
     public function getPurchaseInvoices(int $limit = 30): array
@@ -1291,9 +1391,11 @@ class PurchaseInvoiceService
                     (SELECT COUNT(*) FROM purchase_invoice_items pii WHERE pii.invoice_id = pi.id) AS items_count
              FROM purchase_invoices pi
              LEFT JOIN users u ON pi.user_id = u.id
+             WHERE pi.store_id = :sid
              ORDER BY pi.created_at DESC
              LIMIT :limit"
         );
+        $stmt->bindValue(':sid', TenantContext::getStoreId());
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -1310,13 +1412,15 @@ class PurchaseInvoiceService
     ): void {
         $normItem = $this->normalizeItemName($rawName);
         if ($normItem === '') return;
+        $storeId = TenantContext::getStoreId();
 
         $stmtFind = $this->db->prepare(
             "SELECT id, usage_count FROM supplier_product_mappings
-             WHERE supplier_name_normalized = :sup_name AND normalized_item_name = :item_name
+             WHERE store_id = :sid AND supplier_name_normalized = :sup_name AND normalized_item_name = :item_name
              LIMIT 1"
         );
         $stmtFind->execute([
+            'sid' => $storeId,
             'sup_name' => $normSupplier,
             'item_name' => $normItem,
         ]);
@@ -1330,7 +1434,7 @@ class PurchaseInvoiceService
                      conversion_factor = :conversion_factor,
                      last_unit_price = COALESCE(:last_price, last_unit_price),
                      usage_count = usage_count + 1
-                 WHERE id = :id"
+                 WHERE id = :id AND store_id = :sid"
             );
             $stmtUpd->execute([
                 'product_id' => $productId,
@@ -1338,17 +1442,19 @@ class PurchaseInvoiceService
                 'conversion_factor' => $conversionFactor,
                 'last_price' => $lastUnitPrice,
                 'id' => $existing['id'],
+                'sid' => $storeId,
             ]);
             return;
         }
 
         $stmtIns = $this->db->prepare(
             "INSERT INTO supplier_product_mappings
-             (id, supplier_id, supplier_name_normalized, raw_item_name, normalized_item_name, product_id, invoice_unit, conversion_factor, last_unit_price, usage_count)
-             VALUES (:id, :supplier_id, :sup_name, :raw_name, :norm_name, :product_id, :invoice_unit, :conversion_factor, :last_price, 1)"
+             (id, store_id, supplier_id, supplier_name_normalized, raw_item_name, normalized_item_name, product_id, invoice_unit, conversion_factor, last_unit_price, usage_count)
+             VALUES (:id, :sid, :supplier_id, :sup_name, :raw_name, :norm_name, :product_id, :invoice_unit, :conversion_factor, :last_price, 1)"
         );
         $stmtIns->execute([
             'id' => $this->generateUuid(),
+            'sid' => $storeId,
             'supplier_id' => $supplierId,
             'sup_name' => $normSupplier,
             'raw_name' => $rawName,
@@ -1368,10 +1474,11 @@ class PurchaseInvoiceService
             $stmt = $this->db->prepare(
                 "SELECT id, doc_number, supplier_name, nett_total, created_at
                  FROM purchase_invoices
-                 WHERE doc_number = :doc_number AND (supplier_name = :sup OR :sup_empty = '')
+                 WHERE store_id = :sid AND doc_number = :doc_number AND (supplier_name = :sup OR :sup_empty = '')
                  ORDER BY created_at DESC LIMIT 1"
             );
             $stmt->execute([
+                'sid' => TenantContext::getStoreId(),
                 'doc_number' => trim($docNumber),
                 'sup' => trim($supplierName),
                 'sup_empty' => trim($supplierName),
@@ -1386,19 +1493,20 @@ class PurchaseInvoiceService
     private function loadAllActiveProductsWithUnits(): array
     {
         if (!$this->db) return [];
-        $stmt = $this->db->query(
+        $storeId = TenantContext::getStoreId();
+        $stmt = $this->db->prepare(
             "SELECT id, sku, name, base_unit, purchase_price, price, stock_quantity
-             FROM products WHERE is_active = 1 ORDER BY name ASC"
+             FROM products WHERE store_id = :sid AND is_active = 1 ORDER BY name ASC"
         );
-        $products = $stmt ? ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
+        $stmt->execute(['sid' => $storeId]);
+        $products = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         $unitsByProduct = [];
         try {
-            $uStmt = $this->db->query("SELECT product_id, unit_name, conversion_factor FROM product_units");
-            if ($uStmt) {
-                foreach ($uStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $u) {
-                    $unitsByProduct[$u['product_id']][] = $u;
-                }
+            $uStmt = $this->db->prepare("SELECT product_id, unit_name, conversion_factor FROM product_units WHERE store_id = :sid");
+            $uStmt->execute(['sid' => $storeId]);
+            foreach ($uStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $u) {
+                $unitsByProduct[$u['product_id']][] = $u;
             }
         } catch (\Exception $e) {
             // Optional table
@@ -1416,8 +1524,9 @@ class PurchaseInvoiceService
         if (!$this->db) return [];
         try {
             $this->ensurePurchaseTables();
-            $stmt = $this->db->query("SELECT * FROM supplier_product_mappings ORDER BY usage_count DESC");
-            return $stmt ? ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
+            $stmt = $this->db->prepare("SELECT * FROM supplier_product_mappings WHERE store_id = :sid ORDER BY usage_count DESC");
+            $stmt->execute(['sid' => TenantContext::getStoreId()]);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (\Exception $e) {
             return [];
         }
@@ -1426,12 +1535,19 @@ class PurchaseInvoiceService
     private function ensurePurchaseTables(): void
     {
         if (!$this->db) return;
+        static $ensured = false;
+        if ($ensured) return;
+        $ensured = true;
+
         $driver = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
         if ($driver !== 'mysql') return;
+
+        $defaultStoreId = TenantContext::DEFAULT_STORE_ID;
 
         $this->db->exec("
             CREATE TABLE IF NOT EXISTS supplier_product_mappings (
                 id CHAR(36) PRIMARY KEY,
+                store_id CHAR(36) NOT NULL DEFAULT '{$defaultStoreId}',
                 supplier_id CHAR(36) NULL,
                 supplier_name_normalized VARCHAR(150) NOT NULL DEFAULT '',
                 raw_item_name VARCHAR(255) NOT NULL,
@@ -1443,7 +1559,7 @@ class PurchaseInvoiceService
                 usage_count INT NOT NULL DEFAULT 1,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                INDEX idx_spm_lookup (supplier_name_normalized, normalized_item_name),
+                INDEX idx_spm_store_lookup (store_id, supplier_name_normalized, normalized_item_name),
                 INDEX idx_spm_norm_item (normalized_item_name),
                 INDEX idx_spm_product (product_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
@@ -1452,6 +1568,7 @@ class PurchaseInvoiceService
         $this->db->exec("
             CREATE TABLE IF NOT EXISTS purchase_invoices (
                 id CHAR(36) PRIMARY KEY,
+                store_id CHAR(36) NOT NULL DEFAULT '{$defaultStoreId}',
                 user_id CHAR(36) NOT NULL,
                 supplier_id CHAR(36) NULL,
                 supplier_name VARCHAR(150) NOT NULL DEFAULT '',
@@ -1464,7 +1581,7 @@ class PurchaseInvoiceService
                 record_expense BOOLEAN DEFAULT FALSE,
                 notes TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                INDEX idx_pi_doc (doc_number, supplier_name),
+                INDEX idx_pi_store_doc (store_id, doc_number, supplier_name),
                 INDEX idx_pi_created (created_at)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
@@ -1472,6 +1589,7 @@ class PurchaseInvoiceService
         $this->db->exec("
             CREATE TABLE IF NOT EXISTS purchase_invoice_items (
                 id CHAR(36) PRIMARY KEY,
+                store_id CHAR(36) NOT NULL DEFAULT '{$defaultStoreId}',
                 invoice_id CHAR(36) NOT NULL,
                 product_id CHAR(36) NOT NULL,
                 raw_item_name VARCHAR(255) NOT NULL,
@@ -1485,6 +1603,7 @@ class PurchaseInvoiceService
                 match_source VARCHAR(30) DEFAULT 'manual',
                 confidence DECIMAL(5, 4) DEFAULT 1.0000,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_pii_store (store_id),
                 INDEX idx_pii_invoice (invoice_id),
                 INDEX idx_pii_product (product_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
@@ -1492,9 +1611,11 @@ class PurchaseInvoiceService
 
         $this->db->exec("
             CREATE TABLE IF NOT EXISTS app_settings (
-                setting_key VARCHAR(100) PRIMARY KEY,
+                store_id CHAR(36) NOT NULL DEFAULT '{$defaultStoreId}',
+                setting_key VARCHAR(100) NOT NULL,
                 setting_value TEXT,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (store_id, setting_key)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
     }

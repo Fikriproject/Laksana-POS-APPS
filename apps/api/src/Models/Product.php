@@ -55,9 +55,10 @@ class Product extends Model
              FROM {$this->table} p 
              LEFT JOIN categories c ON p.category_id = c.id 
              WHERE LOWER(TRIM(p.sku)) = LOWER(TRIM(:sku))
+               AND p.store_id = :store_id
                AND COALESCE(p.approval_status, 'approved') != 'pending'"
         );
-        $stmt->execute(['sku' => $sku]);
+        $stmt->execute(['sku' => $sku, 'store_id' => $this->getStoreId()]);
         
         $result = $stmt->fetch();
         return $result ?: null;
@@ -65,8 +66,8 @@ class Product extends Model
 
     public function findAllWithCategory(int $limit = 100, int $offset = 0, ?int $categoryId = null, ?bool $activeOnly = null, ?string $condition = null): array
     {
-        $where = '1=1';
-        $params = [];
+        $where = 'p.store_id = :store_id';
+        $params = ['store_id' => $this->getStoreId()];
         $isPendingFilter = ($condition === 'pending' || $condition === 'menunggu');
         
         if ($categoryId !== null) {
@@ -152,9 +153,9 @@ class Product extends Model
         $isPg = ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql');
         $activeCheck = $isPg ? "is_active = true" : "is_active = 1";
         
-        $whereApproved = "{$activeCheck} AND COALESCE(approval_status, 'approved') != 'pending'";
-        $wherePending = "approval_status = 'pending'";
-        $params = [];
+        $whereApproved = "store_id = :store_id AND {$activeCheck} AND COALESCE(approval_status, 'approved') != 'pending'";
+        $wherePending = "store_id = :store_id AND approval_status = 'pending'";
+        $params = ['store_id' => $this->getStoreId()];
         if ($categoryId !== null) {
             $whereApproved .= " AND category_id = :category_id";
             $wherePending .= " AND category_id = :category_id";
@@ -268,7 +269,8 @@ class Product extends Model
 
             $searchWhere = '(' . implode(' OR ', $searchClauses) . ')';
 
-            $where = $searchWhere;
+            $where = "p.store_id = ? AND " . $searchWhere;
+            array_unshift($executeParams, $this->getStoreId());
             if ($isPendingFilter) {
                 $where .= " AND p.approval_status = 'pending'";
             } else {
@@ -315,10 +317,11 @@ class Product extends Model
             "SELECT p.*, c.name as category_name 
              FROM {$this->table} p 
              LEFT JOIN categories c ON p.category_id = c.id 
-             WHERE p.stock_quantity <= p.low_stock_threshold AND {$activeCheck} AND COALESCE(p.approval_status, 'approved') != 'pending'
+             WHERE p.store_id = :store_id AND p.stock_quantity <= p.low_stock_threshold AND {$activeCheck} AND COALESCE(p.approval_status, 'approved') != 'pending'
              ORDER BY p.stock_quantity ASC 
              LIMIT :limit"
         );
+        $stmt->bindValue(':store_id', $this->getStoreId());
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         
@@ -330,10 +333,10 @@ class Product extends Model
         $stmt = $this->db->prepare(
             "UPDATE {$this->table} 
              SET stock_quantity = stock_quantity + :change
-             WHERE id = :id"
+             WHERE id = :id AND store_id = :store_id"
         );
         
-        return $stmt->execute(['change' => $quantityChange, 'id' => $productId]);
+        return $stmt->execute(['change' => $quantityChange, 'id' => $productId, 'store_id' => $this->getStoreId()]);
     }
 
     public function toggleActive(string $productId): bool
@@ -341,16 +344,16 @@ class Product extends Model
         $stmt = $this->db->prepare(
             "UPDATE {$this->table} 
              SET is_active = NOT is_active
-             WHERE id = :id"
+             WHERE id = :id AND store_id = :store_id"
         );
         
-        return $stmt->execute(['id' => $productId]);
+        return $stmt->execute(['id' => $productId, 'store_id' => $this->getStoreId()]);
     }
 
     public function getTopSelling(int $limit = 10, string $startDate = null, string $endDate = null): array
     {
         $dateFilter = '';
-        $params = [];
+        $params = ['store_id' => $this->getStoreId()];
         
         if ($startDate && $endDate) {
             $dateFilter = 'AND o.created_at BETWEEN :start_date AND :end_date';
@@ -365,7 +368,7 @@ class Product extends Model
              JOIN order_items oi ON p.id = oi.product_id
              JOIN orders o ON oi.order_id = o.id
              LEFT JOIN categories c ON p.category_id = c.id
-             WHERE o.status = 'completed' {$dateFilter}
+             WHERE o.store_id = :store_id AND o.status = 'completed' {$dateFilter}
              GROUP BY p.id, p.name, p.sku, p.price, p.purchase_price, p.image_url, c.name
              ORDER BY total_sold DESC
              LIMIT :limit"

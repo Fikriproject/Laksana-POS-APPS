@@ -8,6 +8,7 @@ namespace App\Services;
 
 use App\Models\Shift;
 use App\Models\Order;
+use App\Config\TenantContext;
 use PDO;
 
 class ShiftService
@@ -38,23 +39,25 @@ class ShiftService
         }
 
         $shiftId = $shift['id'];
+        $storeId = $shift['store_id'] ?? TenantContext::getStoreId();
         $startedAt = $shift['started_at'];
         $shiftDate = substr($startedAt, 0, 10);
 
-        // Otomatis tautkan semua pesanan hari ini yang belum memiliki shift_id ke shift aktif ini
+        // Otomatis tautkan semua pesanan hari ini milik toko ini yang belum memiliki shift_id ke shift aktif ini
         try {
             $this->db->prepare(
                 "UPDATE orders SET shift_id = :shift_id 
-                 WHERE DATE(created_at) = :shift_date AND (shift_id IS NULL OR shift_id = '')"
+                 WHERE store_id = :store_id AND DATE(created_at) = :shift_date AND (shift_id IS NULL OR shift_id = '')"
             )->execute([
                 'shift_id' => $shiftId,
+                'store_id' => $storeId,
                 'shift_date' => $shiftDate
             ]);
         } catch (\Exception $e) {
             // Abaikan jika update gagal
         }
 
-        // Ambil metrik penjualan live selama shift ini berjalan (mencakup semua transaksi pada hari shift dibuka)
+        // Ambil metrik penjualan live selama shift ini berjalan (khusus toko ini)
         $stmtSales = $this->db->prepare(
             "SELECT 
                 COUNT(*) as total_orders,
@@ -65,10 +68,12 @@ class ShiftService
                 COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) as cash_sales,
                 COALESCE(SUM(CASE WHEN payment_method != 'cash' THEN total_amount ELSE 0 END), 0) as non_cash_sales
              FROM orders 
-             WHERE (shift_id = :shift_id OR DATE(created_at) = :shift_date) 
+             WHERE store_id = :store_id
+               AND (shift_id = :shift_id OR DATE(created_at) = :shift_date) 
                AND status = 'completed'"
         );
         $stmtSales->execute([
+            'store_id' => $storeId,
             'shift_id' => $shiftId,
             'shift_date' => $shiftDate
         ]);
@@ -82,13 +87,14 @@ class ShiftService
             'non_cash_sales' => 0
         ];
 
-        // Ambil pengeluaran / kas keluar pada hari shift berlangsung
+        // Ambil pengeluaran / kas keluar pada hari shift berlangsung (khusus toko ini)
         $stmtExpenses = $this->db->prepare(
             "SELECT COALESCE(SUM(amount), 0) as total_expenses
              FROM expenses 
-             WHERE created_at >= :started_at OR DATE(created_at) = :shift_date_1 OR date = :shift_date_2"
+             WHERE store_id = :store_id AND (created_at >= :started_at OR DATE(created_at) = :shift_date_1 OR date = :shift_date_2)"
         );
         $stmtExpenses->execute([
+            'store_id' => $storeId,
             'started_at' => $startedAt,
             'shift_date_1' => $shiftDate,
             'shift_date_2' => $shiftDate
@@ -162,22 +168,24 @@ class ShiftService
             throw new \Exception('Shift tidak ditemukan.');
         }
 
+        $storeId = $shift['store_id'] ?? TenantContext::getStoreId();
         $startedAt = $shift['started_at'];
         $endedAt = $shift['ended_at'] ?: date('Y-m-d H:i:s');
         $shiftDate = substr($startedAt, 0, 10);
 
-        // Pastikan semua pesanan hari ini tertaut ke shift ini
+        // Pastikan semua pesanan hari ini milik toko ini tertaut ke shift ini
         try {
             $this->db->prepare(
                 "UPDATE orders SET shift_id = :shift_id 
-                 WHERE DATE(created_at) = :shift_date AND (shift_id IS NULL OR shift_id = '')"
+                 WHERE store_id = :store_id AND DATE(created_at) = :shift_date AND (shift_id IS NULL OR shift_id = '')"
             )->execute([
                 'shift_id' => $shiftId,
+                'store_id' => $storeId,
                 'shift_date' => $shiftDate
             ]);
         } catch (\Exception $e) {}
 
-        // 1. Data Transaksi Penjualan Shift (mencakup semua transaksi pada hari shift)
+        // 1. Data Transaksi Penjualan Shift (mencakup semua transaksi pada hari shift toko ini)
         $stmtOrders = $this->db->prepare(
             "SELECT 
                 COUNT(*) as total_orders,
@@ -188,10 +196,12 @@ class ShiftService
                 COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) as cash_sales,
                 COALESCE(SUM(CASE WHEN payment_method != 'cash' THEN total_amount ELSE 0 END), 0) as non_cash_sales
              FROM orders 
-             WHERE (shift_id = :shift_id OR DATE(created_at) = :shift_date) 
+             WHERE store_id = :store_id
+               AND (shift_id = :shift_id OR DATE(created_at) = :shift_date) 
                AND status = 'completed'"
         );
         $stmtOrders->execute([
+            'store_id' => $storeId,
             'shift_id' => $shiftId,
             'shift_date' => $shiftDate
         ]);
@@ -202,10 +212,12 @@ class ShiftService
             "SELECT COALESCE(SUM(oi.purchase_price * oi.quantity), 0) as total_cogs
              FROM order_items oi
              JOIN orders o ON oi.order_id = o.id
-             WHERE (o.shift_id = :shift_id OR DATE(o.created_at) = :shift_date)
+             WHERE o.store_id = :store_id
+               AND (o.shift_id = :shift_id OR DATE(o.created_at) = :shift_date)
                AND o.status = 'completed'"
         );
         $stmtCogs->execute([
+            'store_id' => $storeId,
             'shift_id' => $shiftId,
             'shift_date' => $shiftDate
         ]);
@@ -216,11 +228,13 @@ class ShiftService
             "SELECT e.*, u.full_name as user_name
              FROM expenses e
              LEFT JOIN users u ON e.user_id = u.id
-             WHERE (e.created_at >= :started_at OR DATE(e.created_at) = :shift_date_1 OR e.date = :shift_date_2)
+             WHERE e.store_id = :store_id
+               AND (e.created_at >= :started_at OR DATE(e.created_at) = :shift_date_1 OR e.date = :shift_date_2)
                AND (e.created_at <= :ended_at OR DATE(e.created_at) = :shift_date_3)
              ORDER BY e.created_at ASC"
         );
         $stmtExpenses->execute([
+            'store_id' => $storeId,
             'started_at' => $startedAt,
             'ended_at' => $endedAt,
             'shift_date_1' => $shiftDate,

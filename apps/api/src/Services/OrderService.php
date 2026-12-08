@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\InventoryLog;
+use App\Config\TenantContext;
 use PDO;
 
 class OrderService
@@ -95,17 +96,21 @@ class OrderService
             // Generate order number
             $orderNumber = $this->orderModel->generateOrderNumber();
             
-            // Otomatis tautkan pesanan ke shift kasir yang sedang aktif jika ada
+            // Otomatis tautkan pesanan ke shift kasir yang sedang aktif milik toko ini
             if (!$shiftId) {
-                $stmtShift = $this->db->query("SELECT id FROM shifts WHERE status = 'open' ORDER BY started_at DESC LIMIT 1");
-                $activeShift = $stmtShift ? $stmtShift->fetch(\PDO::FETCH_ASSOC) : null;
+                $stmtShift = $this->db->prepare("SELECT id FROM shifts WHERE store_id = :store_id AND status = 'open' ORDER BY started_at DESC LIMIT 1");
+                $stmtShift->execute(['store_id' => TenantContext::getStoreId()]);
+                $activeShift = $stmtShift->fetch(\PDO::FETCH_ASSOC) ?: null;
                 if ($activeShift) {
                     $shiftId = $activeShift['id'];
                 }
             }
 
+            $storeId = TenantContext::getStoreId();
+
             // Create order
             $orderId = $this->orderModel->create([
+                'store_id' => $storeId,
                 'order_number' => $orderNumber,
                 'user_id' => $userId,
                 'customer_id' => $customerId,
@@ -126,6 +131,7 @@ class OrderService
                 unset($item['deduct_stock']);
 
                 $item['order_id'] = $orderId;
+                $item['store_id'] = $storeId;
                 $this->orderItemModel->create($item);
                 
                 // Update product stock in base unit (pcs)
@@ -180,7 +186,8 @@ class OrderService
 
         try {
             $date = date('Y-m-d');
-            $storageDir = __DIR__ . '/../../public/storage/receipts/' . $date;
+            $safeStoreId = preg_replace('/[^a-zA-Z0-9\-]/', '', TenantContext::getStoreId()) ?: TenantContext::DEFAULT_STORE_ID;
+            $storageDir = __DIR__ . '/../../public/storage/receipts/' . $safeStoreId . '/' . $date;
             
             if (!is_dir($storageDir)) {
                 // Suppress warnings for mkdir race conditions
@@ -250,12 +257,18 @@ class OrderService
         
         $y = $padding;
         
-        // --- Header ---
-        $center("KASIR LAKSANA", $y, 5);
+        // --- Header Dinamis per Toko ---
+        $store = TenantContext::getActiveStore();
+        $storeTitle = strtoupper(trim((string) ($store['name'] ?? 'KASIR LAKSANA')));
+        $storeAddress = trim((string) ($store['address'] ?? 'Jl. Contoh No. 123, Kota'));
+        $storePhone = trim((string) ($store['phone'] ?? '0812-3456-7890'));
+        $storeFooter = trim((string) ($store['receipt_footer'] ?? 'Barang yg dibeli tidak dapat ditukar'));
+
+        $center($storeTitle, $y, 5);
         $y += 40;
-        $center("Jl. Contoh No. 123, Kota", $y, 4, $gray);
+        $center($storeAddress, $y, 4, $gray);
         $y += 25;
-        $center("Telp: 0812-3456-7890", $y, 4, $gray);
+        $center("Telp: " . $storePhone, $y, 4, $gray);
         $y += 40;
         
         $dashedLine($y);
@@ -323,7 +336,7 @@ class OrderService
         // --- Footer ---
         $center("Terima Kasih", $y, 4);
         $y += 30;
-        $center("Barang yg dibeli tidak dapat ditukar", $y, 3, $gray);
+        $center(substr($storeFooter, 0, 50), $y, 3, $gray);
         
         // Save
         imagejpeg($img, $outputPath, 100); // 100 quality

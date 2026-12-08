@@ -1,21 +1,41 @@
-import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { StoreInfo, useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
+interface SelectableStore {
+    id: string;
+    store_code: string;
+    name: string;
+    plan?: string;
+    status?: string;
+    role?: string;
+}
+
 const LoginPage = () => {
+    const { login, savedStoreCode, setSavedStoreCode } = useAuth();
     const [loginMode, setLoginMode] = useState<'admin' | 'cashier'>('admin');
+    const [storeCode, setStoreCode] = useState(savedStoreCode || '');
+    const [editingStoreCode, setEditingStoreCode] = useState(!savedStoreCode);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [pin, setPin] = useState<string>('');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [selectableStores, setSelectableStores] = useState<SelectableStore[] | null>(null);
 
-    const { login } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+    useEffect(() => {
+        if (savedStoreCode && !storeCode) {
+            setStoreCode(savedStoreCode);
+            setEditingStoreCode(false);
+        }
+    }, [savedStoreCode]);
 
     // @ts-ignore
     const from = location.state?.from?.pathname || '/';
@@ -49,22 +69,37 @@ const LoginPage = () => {
         setPin(pin.slice(0, -1));
     };
 
-    const handleAdminLogin = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const completeLogin = (token: string, user: any, store?: StoreInfo | null) => {
+        login(token, user, store || null);
+        if (user.role === 'cashier') {
+            navigate('/pos', { replace: true });
+        } else {
+            navigate(from === '/login' ? '/' : from, { replace: true });
+        }
+    };
+
+    const submitCredentials = async (chosenStoreCode?: string) => {
         setLoading(true);
         setError(null);
 
         try {
-            const response = await api.post('/auth/login', { username, password });
-            const { token, user } = response.data.data;
-            login(token, user);
-
-            // Redirect based on role
-            if (user.role === 'cashier') {
-                navigate('/pos', { replace: true });
-            } else {
-                navigate(from === '/login' ? '/' : from, { replace: true });
+            const payload: Record<string, string> = { username: username.trim(), password };
+            const effectiveCode = (chosenStoreCode !== undefined ? chosenStoreCode : storeCode).trim().toLowerCase();
+            if (effectiveCode) {
+                payload.store_code = effectiveCode;
             }
+
+            const response = await api.post('/auth/login', payload);
+            const data = response.data.data;
+
+            if (data?.requires_store_selection && Array.isArray(data.stores)) {
+                setSelectableStores(data.stores);
+                setError(null);
+                return;
+            }
+
+            setSelectableStores(null);
+            completeLogin(data.token, data.user, data.store);
         } catch (err: any) {
             setError(err.response?.data?.message || 'Login gagal');
         } finally {
@@ -72,24 +107,34 @@ const LoginPage = () => {
         }
     };
 
+    const handleAdminLogin = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSelectableStores(null);
+        await submitCredentials();
+    };
+
     const handlePinSubmit = async () => {
         if (pin.length !== 4) return;
+        const normalizedCode = storeCode.trim().toLowerCase();
+        if (!normalizedCode) {
+            setError('Masukkan Kode Toko terlebih dahulu sebelum login dengan PIN Kasir.');
+            setEditingStoreCode(true);
+            setPin('');
+            return;
+        }
+
         setLoading(true);
         setError(null);
 
         try {
-            const response = await api.post('/auth/login/pin', { pin });
-            const { token, user } = response.data.data;
-            login(token, user);
-
-            // Redirect based on role
-            if (user.role === 'cashier') {
-                navigate('/pos', { replace: true });
-            } else {
-                navigate(from === '/login' ? '/' : from, { replace: true });
-            }
+            const response = await api.post('/auth/login/pin', {
+                store_code: normalizedCode,
+                pin,
+            });
+            const { token, user, store } = response.data.data;
+            completeLogin(token, user, store);
         } catch (err: any) {
-            setError(err.response?.data?.message || 'PIN tidak valid');
+            setError(err.response?.data?.message || 'PIN atau Kode Toko tidak valid');
             setPin('');
         } finally {
             setLoading(false);
@@ -119,17 +164,60 @@ const LoginPage = () => {
                                 </div>
                                 <h2 className="text-2xl font-bold tracking-tight">Kasir Laksana</h2>
 
-                                <button
-                                    onClick={handleShutdown}
-                                    className="ml-auto p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 rounded-full transition-colors"
-                                    title="Matikan Aplikasi"
-                                >
-                                    <span className="material-symbols-outlined">power_settings_new</span>
-                                </button>
+                                {isLocalHost && (
+                                    <button
+                                        onClick={handleShutdown}
+                                        className="ml-auto p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 rounded-full transition-colors"
+                                        title="Matikan Aplikasi"
+                                    >
+                                        <span className="material-symbols-outlined">power_settings_new</span>
+                                    </button>
+                                )}
                             </div>
                             <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Selamat Datang</h1>
-                            <p className="text-gray-500 dark:text-text-secondary text-sm">Silakan masukkan detail Anda untuk masuk.</p>
+                            <p className="text-gray-500 dark:text-text-secondary text-sm">Silakan masukkan detail toko dan akun Anda untuk masuk.</p>
                         </div>
+
+                        {/* Multi-store selection prompt when email matches > 1 store */}
+                        {selectableStores && selectableStores.length > 0 && (
+                            <div className="mb-6 p-4 rounded-xl bg-primary/5 border border-primary/25 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-sm font-bold text-gray-900 dark:text-white">Pilih Toko untuk Masuk</h3>
+                                        <p className="text-xs text-gray-500 dark:text-text-secondary">Akun Anda terdaftar di beberapa toko.</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectableStores(null)}
+                                        className="text-xs text-gray-400 hover:text-gray-700 dark:hover:text-white"
+                                    >
+                                        Tutup
+                                    </button>
+                                </div>
+                                <div className="space-y-2 max-h-44 overflow-y-auto">
+                                    {selectableStores.map((item) => (
+                                        <button
+                                            key={item.id}
+                                            type="button"
+                                            disabled={loading}
+                                            onClick={() => {
+                                                setStoreCode(item.store_code);
+                                                setSavedStoreCode(item.store_code);
+                                                setEditingStoreCode(false);
+                                                submitCredentials(item.store_code);
+                                            }}
+                                            className="w-full p-3 rounded-lg bg-white dark:bg-[#16161e] border border-slate-200 dark:border-[#282839] hover:border-primary text-left flex items-center justify-between transition-all"
+                                        >
+                                            <div>
+                                                <div className="text-sm font-bold text-gray-900 dark:text-white">{item.name}</div>
+                                                <div className="text-xs font-mono text-gray-500 dark:text-text-secondary">Kode: {item.store_code}</div>
+                                            </div>
+                                            <span className="material-symbols-outlined text-primary text-[18px]">arrow_forward</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Error Message */}
                         {error && (
@@ -163,9 +251,33 @@ const LoginPage = () => {
 
                         {/* Form Fields */}
                         {loginMode === 'admin' && (
-                            <form className="flex flex-col gap-5" onSubmit={handleAdminLogin}>
-                                <div className="space-y-2">
-                                    <label className="text-gray-900 dark:text-white text-sm font-medium leading-normal ml-1">Nama Pengguna</label>
+                            <form className="flex flex-col gap-4" onSubmit={handleAdminLogin}>
+                                <div className="space-y-1.5">
+                                    <div className="flex items-center justify-between ml-1">
+                                        <label className="text-gray-900 dark:text-white text-sm font-medium leading-normal">Kode Toko</label>
+                                        <span className="text-[11px] text-gray-400 dark:text-text-secondary">Contoh: laksana1</span>
+                                    </div>
+                                    <div className="relative group">
+                                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-text-secondary group-focus-within:text-primary transition-colors">
+                                            <span className="material-symbols-outlined text-[20px]">storefront</span>
+                                        </span>
+                                        <input
+                                            type="text"
+                                            value={storeCode}
+                                            onChange={(e) => {
+                                                const nextVal = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                                                setStoreCode(nextVal);
+                                                setSavedStoreCode(nextVal);
+                                            }}
+                                            className="w-full h-12 pl-12 pr-4 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm font-mono"
+                                            placeholder="kode-toko (atau kosongkan jika pakai email)"
+                                            disabled={loading}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-gray-900 dark:text-white text-sm font-medium leading-normal ml-1">Nama Pengguna atau Email</label>
                                     <div className="relative group">
                                         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-text-secondary group-focus-within:text-primary transition-colors">
                                             <span className="material-symbols-outlined text-[20px]">person</span>
@@ -175,7 +287,7 @@ const LoginPage = () => {
                                             value={username}
                                             onChange={(e) => setUsername(e.target.value)}
                                             className="w-full h-12 pl-12 pr-4 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
-                                            placeholder="admin"
+                                            placeholder="admin atau nama@email.com"
                                             disabled={loading}
                                         />
                                     </div>
@@ -226,13 +338,24 @@ const LoginPage = () => {
                                     <span className="material-symbols-outlined text-3xl">dialpad</span>
                                 </div>
                                 <h3 className="text-gray-900 dark:text-white text-lg font-bold">Login Kasir</h3>
-                                <p className="text-gray-500 dark:text-text-secondary text-sm max-w-[200px]">Gunakan tombol angka di sebelah kanan untuk memasukkan PIN 4 digit Anda.</p>
+                                <p className="text-gray-500 dark:text-text-secondary text-sm max-w-[230px]">
+                                    Pastikan Kode Toko sudah sesuai, lalu masukkan PIN 4 digit Anda di panel kanan.
+                                </p>
                             </div>
                         )}
 
-                        <div className="mt-8 flex items-center justify-center gap-2 text-xs text-text-secondary">
-                            <span className="material-symbols-outlined text-[14px]">verified_user</span>
-                            <span>Diamankan oleh Nexus Security</span>
+                        <div className="mt-6 pt-5 border-t border-slate-100 dark:border-[#282839]/70 flex flex-col items-center gap-3">
+                            <Link
+                                to="/register"
+                                className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
+                            >
+                                <span className="material-symbols-outlined text-[18px]">add_business</span>
+                                Belum punya akun? Daftar Toko Baru
+                            </Link>
+                            <div className="flex items-center justify-center gap-2 text-xs text-text-secondary">
+                                <span className="material-symbols-outlined text-[14px]">verified_user</span>
+                                <span>Diamankan oleh Nexus Security</span>
+                            </div>
                         </div>
                     </div>
 
@@ -242,7 +365,7 @@ const LoginPage = () => {
                         <div className="absolute top-0 right-0 p-32 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
 
                         <div className="relative z-10 h-full flex flex-col">
-                            <div className="flex items-center justify-between mb-8">
+                            <div className="flex items-center justify-between mb-4">
                                 <div>
                                     <h3 className="text-gray-900 dark:text-white text-lg font-bold">Akses Cepat</h3>
                                     <p className="text-gray-500 dark:text-text-secondary text-xs">Masukkan 4 digit PIN Anda</p>
@@ -251,6 +374,49 @@ const LoginPage = () => {
                                     <span className="material-symbols-outlined text-[12px]">wifi</span>
                                     Online
                                 </div>
+                            </div>
+
+                            {/* Store Binding Indicator for PIN Pad */}
+                            <div className="mb-6">
+                                {!editingStoreCode && storeCode ? (
+                                    <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] text-xs">
+                                        <div className="flex items-center gap-2 text-gray-700 dark:text-gray-200">
+                                            <span className="material-symbols-outlined text-[16px] text-primary">storefront</span>
+                                            <span>Toko:</span>
+                                            <span className="font-mono font-bold text-gray-900 dark:text-white">{storeCode}</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setEditingStoreCode(true)}
+                                            className="text-primary font-semibold hover:underline"
+                                        >
+                                            Ganti
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="text"
+                                            value={storeCode}
+                                            onChange={(e) => {
+                                                const nextVal = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                                                setStoreCode(nextVal);
+                                                setSavedStoreCode(nextVal);
+                                            }}
+                                            placeholder="Masukkan Kode Toko (misal: laksana1)"
+                                            className="flex-1 h-9 px-3 rounded-lg bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] text-xs font-mono text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/50"
+                                        />
+                                        {storeCode && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingStoreCode(false)}
+                                                className="h-9 px-3 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90"
+                                            >
+                                                Set
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             {/* PIN Display */}
