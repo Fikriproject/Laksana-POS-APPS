@@ -51,6 +51,21 @@ class User extends Model
         return $result ?: null;
     }
 
+    public function findByEmail(string $email, ?string $storeId = null): ?array
+    {
+        $sid = $storeId ?: $this->getStoreId();
+        $isPg = ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql');
+        $activeCheck = $isPg ? "is_active = true" : "is_active = 1";
+
+        $stmt = $this->db->prepare(
+            "SELECT * FROM {$this->table} WHERE LOWER(TRIM(email)) = LOWER(TRIM(:email)) AND store_id = :store_id AND {$activeCheck} LIMIT 1"
+        );
+        $stmt->execute(['email' => $email, 'store_id' => $sid]);
+
+        $result = $stmt->fetch();
+        return $result ?: null;
+    }
+
     public function findAllActiveByEmail(string $email): array
     {
         $isPg = ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql');

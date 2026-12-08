@@ -109,6 +109,9 @@ class AuthService
         if (!$user) {
             $user = $this->userModel->findByEmployeeId($cleanLogin, $targetStoreId);
         }
+        if (!$user && str_contains($cleanLogin, '@')) {
+            $user = $this->userModel->findByEmail($cleanLogin, $targetStoreId);
+        }
 
         if (!$user || !$this->userModel->verifyPassword($password, $user['password_hash'])) {
             $this->recordFailedAttempt($rateKey);

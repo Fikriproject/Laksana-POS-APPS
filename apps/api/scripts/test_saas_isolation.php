@@ -355,6 +355,31 @@ $pdo->queuedResults = [
 $validatedUser = $authService->validateToken($loginRes['token']);
 assertTrue(($validatedUser['store_id'] ?? null) === $storeB['id'] && TenantContext::getStoreId() === $storeB['id'], 'validateToken restores Store B TenantContext from signed JWT');
 
+// Verify Email login inside an explicitly selected store_code
+// Queue: assertNotRateLimited -> findActiveStoreByCode -> findByUsername (miss) -> findByEmployeeId (miss) -> findByEmail (hit) -> clearAttempts -> findOpenByUser
+$pdo->queuedResults = [
+    [],
+    [$storeB],
+    [],
+    [],
+    [[
+        'id' => 'user-b-1',
+        'store_id' => $storeB['id'],
+        'username' => 'admin',
+        'email' => 'budi@tokobudi.id',
+        'password_hash' => $passwordHash,
+        'pin_code' => $pinHash,
+        'full_name' => 'Budi Owner',
+        'role' => 'admin',
+        'token_version' => 3,
+        'is_active' => 1,
+    ]],
+    [],
+    [],
+];
+$emailInStoreRes = $authService->loginWithCredentials('budi@tokobudi.id', 'secret123', 'tokobudi', '127.0.0.1');
+assertTrue(($emailInStoreRes['user']['id'] ?? null) === 'user-b-1' && ($emailInStoreRes['store']['store_code'] ?? null) === 'tokobudi', 'Email + password login works when store_code is explicitly set');
+
 // Verify PIN login enforces store_code scoping
 $pdo->queuedResults = [
     [],
