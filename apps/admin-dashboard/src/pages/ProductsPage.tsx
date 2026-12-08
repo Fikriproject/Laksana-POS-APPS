@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
 import { matchesProductSearch } from '../utils/productSearch';
+import { downloadProductImportTemplate } from '../utils/productExcelTemplate';
 import { DashboardContextType } from '../layouts/DashboardLayout';
 import { BarcodePreview } from '../components/BarcodePreview';
 import { generateBarcodePdf, downloadBlob, openPdfBlob } from '../utils/barcode128';
@@ -802,6 +803,19 @@ const ProductsPage = () => {
                                     >
                                         <span className="material-symbols-outlined text-[18px]">bolt</span>
                                         <span>Margin Massal</span>
+                                    </button>
+                                )}
+                                {canImportExport && (
+                                    <button
+                                        onClick={() => {
+                                            downloadProductImportTemplate();
+                                            toast.success('Template Excel (.xlsx) berhasil diunduh!');
+                                        }}
+                                        className="h-10 px-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/30 transition-colors flex items-center gap-1.5 shadow-sm"
+                                        title="Download template Excel (.xlsx) siap isi untuk import massal"
+                                    >
+                                        <span className="material-symbols-outlined text-[18px]">description</span>
+                                        <span>Template Excel</span>
                                     </button>
                                 )}
                                 {canImportExport && (

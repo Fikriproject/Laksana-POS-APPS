@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { formatRupiah } from '../utils/format';
+import { downloadProductImportTemplate, isGuideSheetName } from '../utils/productExcelTemplate';
 
 interface ImportExcelModalProps {
     isOpen: boolean;
@@ -14,14 +15,19 @@ interface ParsedProductRow {
     rawCode: string;
     finalSku: string;
     name: string;
+    baseUnit: string;
     stock: number;
     purchasePrice: number;
     retailPrice: number;
+    manualWholesalePrice: number;
     wholesalePrice: number;
     wholesaleMinQty: number;
+    manualResellerPrice: number;
     resellerPrice: number;
     categoryName: string;
 }
+
+type CodeFormatMode = 'original' | 'joined' | 'dashed';
 
 export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onClose, onSuccess }) => {
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -36,7 +42,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
     const [wholesalePercent, setWholesalePercent] = useState<number>(25);
     const [resellerPercent, setResellerPercent] = useState<number>(20);
     const [wholesaleMinQty, setWholesaleMinQty] = useState<number>(12);
-    const [codeFormat, setCodeFormat] = useState<'joined' | 'dashed'>('joined'); // joined: DMLKS001, dashed: DM-LKS-001
+    const [codeFormat, setCodeFormat] = useState<CodeFormatMode>('original');
     const [prefixText, setPrefixText] = useState<string>('LKS');
     const [updateExisting, setUpdateExisting] = useState<boolean>(true);
 
@@ -72,8 +78,8 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
     const getRowVal = (row: any, ...keys: string[]): any => {
         const rowKeys = Object.keys(row);
         for (const key of keys) {
-            const targetClean = key.toLowerCase().replace(/[\s_-]+/g, '');
-            const foundKey = rowKeys.find(k => k.toLowerCase().replace(/[\s_-]+/g, '') === targetClean);
+            const targetClean = key.toLowerCase().replace(/[\s_/-]+/g, '');
+            const foundKey = rowKeys.find(k => k.toLowerCase().replace(/[\s_/-]+/g, '') === targetClean);
             if (foundKey && row[foundKey] !== undefined && String(row[foundKey]).trim() !== '') {
                 return row[foundKey];
             }
@@ -111,6 +117,26 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
         return `${cleanedCode}${mid}${orderNumber}`;
     };
 
+    const computeSkuForRow = (
+        rawCode: string,
+        index: number,
+        totalItems: number,
+        format: CodeFormatMode,
+        middleText: string
+    ): string => {
+        const cleanOriginal = String(rawCode || '').trim();
+        if (format === 'original' && cleanOriginal !== '') {
+            return cleanOriginal.slice(0, 50);
+        }
+        return generateFormattedSku(
+            cleanOriginal,
+            index,
+            totalItems,
+            format === 'dashed' ? 'dashed' : 'joined',
+            middleText
+        );
+    };
+
     // Proses pembacaan file Excel / CSV
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = e.target.files?.[0];
@@ -123,11 +149,13 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
         try {
             const data = await selectedFile.arrayBuffer();
             const workbook = XLSX.read(data, { type: 'array' });
-            
-            // Baca SEMUA sheet yang ada di file Excel/CSV
+
+            // Baca semua sheet produk dan lewati sheet panduan
             let rawJson: any[] = [];
-            const sheetCount = workbook.SheetNames.length;
+            let productSheetCount = 0;
             workbook.SheetNames.forEach(sheetName => {
+                if (isGuideSheetName(sheetName)) return;
+                productSheetCount++;
                 const worksheet = workbook.Sheets[sheetName];
                 const sheetRows: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
                 rawJson = rawJson.concat(sheetRows);
@@ -140,7 +168,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
             }
 
             // Normalisasi baris
-            recalculateRows(rawJson, wholesalePercent, resellerPercent, wholesaleMinQty, codeFormat, prefixText, sheetCount);
+            recalculateRows(rawJson, wholesalePercent, resellerPercent, wholesaleMinQty, codeFormat, prefixText, productSheetCount);
         } catch (err: any) {
             console.error('Error parsing Excel:', err);
             toast.error('Gagal membaca file Excel. Pastikan format file valid (.xlsx, .xls, .csv)');
@@ -155,7 +183,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
         wsPct: number,
         rsPct: number,
         minQty: number,
-        fmt: 'joined' | 'dashed',
+        fmt: CodeFormatMode,
         pfx: string,
         sheetCount: number = 1
     ) => {
@@ -167,34 +195,47 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
             const name = String(getRowVal(row, 'nama_barang', 'nama_produk', 'nama', 'name', 'barang', 'item')).trim();
             if (!name) return; // Lewati baris kosong atau baris pembatas
 
+            const baseUnit = String(getRowVal(row, 'satuan', 'unit', 'base_unit') || 'pcs').trim().toLowerCase() || 'pcs';
             const stock = parseStock(getRowVal(row, 'stok', 'stock', 'qty', 'jumlah'));
             const retailPrice = parseCurrency(getRowVal(row, 'harga_jual', 'harga_ecer', 'ecer', 'price', 'jual'));
             const purchasePrice = parseCurrency(getRowVal(row, 'harga_beli', 'modal', 'purchase_price', 'beli', 'pokok'));
-            const rawCode = String(getRowVal(row, 'kode', 'code', 'sku', 'barcode')).trim();
+            const manualWholesalePrice = parseCurrency(getRowVal(row, 'harga_grosir', 'grosir', 'wholesale_price'));
+            const manualMinQty = parseStock(getRowVal(row, 'min_qty_grosir', 'min_grosir', 'wholesale_min_qty'));
+            const manualResellerPrice = parseCurrency(getRowVal(row, 'harga_reseller', 'reseller', 'reseller_price'));
+            const rawCode = String(getRowVal(row, 'kode_/_sku', 'kode_sku', 'kode', 'code', 'sku', 'barcode')).trim();
             const categoryName = String(getRowVal(row, 'kategori', 'category', 'kelompok') || 'Umum').trim();
 
-            // Hitung harga grosir: Modal + wsPct (pembulatan ratusan terdekat)
-            let wsPrice = purchasePrice > 0
+            // Harga grosir: gunakan nilai Excel jika diisi, fallback hitung otomatis
+            const wsPrice = manualWholesalePrice > 0
+                ? manualWholesalePrice
+                : purchasePrice > 0
                 ? Math.round((purchasePrice * (1 + wsPct / 100)) / 100) * 100
                 : (retailPrice > 0 ? Math.round((retailPrice * 0.9) / 100) * 100 : 0);
 
-            // Hitung harga reseller: Modal + rsPct (pembulatan ratusan terdekat)
-            let rsPrice = purchasePrice > 0
+            // Harga reseller: gunakan nilai Excel jika diisi, fallback hitung otomatis
+            const rsPrice = manualResellerPrice > 0
+                ? manualResellerPrice
+                : purchasePrice > 0
                 ? Math.round((purchasePrice * (1 + rsPct / 100)) / 100) * 100
                 : (retailPrice > 0 ? Math.round((retailPrice * 0.95) / 100) * 100 : 0);
 
+            const effectiveMinQty = manualMinQty > 0 ? manualMinQty : minQty;
+
             // Format SKU
-            const finalSku = generateFormattedSku(rawCode, idx, total, fmt, pfx);
+            const finalSku = computeSkuForRow(rawCode, idx, total, fmt, pfx);
 
             results.push({
                 rawCode,
                 finalSku,
                 name,
+                baseUnit,
                 stock,
                 purchasePrice,
                 retailPrice,
+                manualWholesalePrice,
                 wholesalePrice: wsPrice,
-                wholesaleMinQty: minQty,
+                wholesaleMinQty: effectiveMinQty,
+                manualResellerPrice,
                 resellerPrice: rsPrice,
                 categoryName
             });
@@ -212,7 +253,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
         newWs: number,
         newRs: number,
         newQty: number,
-        newFmt: 'joined' | 'dashed',
+        newFmt: CodeFormatMode,
         newPfx: string
     ) => {
         setWholesalePercent(newWs);
@@ -223,21 +264,25 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
 
         if (parsedRows.length > 0) {
             const updated = parsedRows.map((row, idx) => {
-                const wsPrice = row.purchasePrice > 0
+                const wsPrice = row.manualWholesalePrice > 0
+                    ? row.manualWholesalePrice
+                    : row.purchasePrice > 0
                     ? Math.round((row.purchasePrice * (1 + newWs / 100)) / 100) * 100
                     : (row.retailPrice > 0 ? Math.round((row.retailPrice * 0.9) / 100) * 100 : 0);
 
-                const rsPrice = row.purchasePrice > 0
+                const rsPrice = row.manualResellerPrice > 0
+                    ? row.manualResellerPrice
+                    : row.purchasePrice > 0
                     ? Math.round((row.purchasePrice * (1 + newRs / 100)) / 100) * 100
                     : (row.retailPrice > 0 ? Math.round((row.retailPrice * 0.95) / 100) * 100 : 0);
 
-                const finalSku = generateFormattedSku(row.rawCode, idx, parsedRows.length, newFmt, newPfx);
+                const finalSku = computeSkuForRow(row.rawCode, idx, parsedRows.length, newFmt, newPfx);
 
                 return {
                     ...row,
                     finalSku,
                     wholesalePrice: wsPrice,
-                    wholesaleMinQty: newQty,
+                    wholesaleMinQty: row.wholesaleMinQty || newQty,
                     resellerPrice: rsPrice
                 };
             });
@@ -268,7 +313,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                 wholesale_min_qty: r.wholesaleMinQty,
                 reseller_price: r.resellerPrice,
                 category_name: r.categoryName,
-                base_unit: 'pcs'
+                base_unit: r.baseUnit || 'pcs'
             }));
 
             // Kirim dalam chunk 250 produk per request agar stabil dan cepat
@@ -322,13 +367,26 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                             <p className="text-xs text-gray-500">Mendukung file .xlsx, .xls, .csv dengan kalkulasi otomatis kode & margin</p>
                         </div>
                     </div>
-                    <button
-                        onClick={onClose}
-                        disabled={importing}
-                        className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10"
-                    >
-                        <span className="material-symbols-outlined text-[20px]">close</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                downloadProductImportTemplate();
+                                toast.success('Template Excel (.xlsx) berhasil diunduh!');
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                        >
+                            <span className="material-symbols-outlined text-[16px]">download</span>
+                            <span>Download Template (.xlsx)</span>
+                        </button>
+                        <button
+                            onClick={onClose}
+                            disabled={importing}
+                            className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10"
+                        >
+                            <span className="material-symbols-outlined text-[20px]">close</span>
+                        </button>
+                    </div>
                 </div>
 
                 {/* Body Konten */}
@@ -365,7 +423,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                                     Klik atau seret file Excel/CSV ke sini
                                 </p>
                                 <p className="text-xs text-gray-400 mt-1">
-                                    Format kolom: <strong>Nama Barang, Stok, Harga Jual, Kode, Harga Beli, Kategori</strong>
+                                    Kolom template optimal: <strong>Kode / SKU, Nama Barang, Kategori, Satuan, Stok, Harga Beli, Harga Jual, Harga Grosir, Min Qty Grosir, Harga Reseller</strong>
                                 </p>
                             </div>
                         )}
@@ -385,9 +443,10 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                                     <label className="text-gray-500 mb-1 block font-medium">Format Kode / SKU</label>
                                     <select
                                         value={codeFormat}
-                                        onChange={(e) => handleSettingChange(wholesalePercent, resellerPercent, wholesaleMinQty, e.target.value as any, prefixText)}
+                                        onChange={(e) => handleSettingChange(wholesalePercent, resellerPercent, wholesaleMinQty, e.target.value as CodeFormatMode, prefixText)}
                                         className="w-full h-8 px-2 rounded-lg bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white font-semibold text-xs"
                                     >
+                                        <option value="original">Kode Asli Excel (Disarankan)</option>
                                         <option value="joined">Sambung (e.g. DMLKS001)</option>
                                         <option value="dashed">Pemisah Strip (e.g. DM-LKS-001)</option>
                                     </select>
@@ -503,7 +562,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                                                     </td>
                                                     <td className="py-2 px-3 text-center font-bold">
                                                         <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                                            {row.stock}
+                                                            {row.stock} {row.baseUnit}
                                                         </span>
                                                     </td>
                                                 </tr>
