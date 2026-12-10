@@ -560,7 +560,7 @@ export const BarcodePage = () => {
                                     }`}
                             >
                                 {/* Checkbox Pilihan */}
-                                <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center justify-between mb-1.5">
                                     <input
                                         type="checkbox"
                                         checked={isSelected}
@@ -568,29 +568,25 @@ export const BarcodePage = () => {
                                         onClick={(e) => e.stopPropagation()}
                                         className="rounded text-primary focus:ring-primary size-4"
                                     />
-                                    <span className="text-[10px] font-mono font-bold text-gray-400 dark:text-gray-500">
-                                        {p.sku}
+                                    <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate ml-2" title={p.name}>
+                                        {p.name}
                                     </span>
                                 </div>
 
-                                {/* Preview Barcode Batang 1D */}
-                                <div className="my-1">
+                                {/* Preview Label Barcode: Kode di atas, Batang Barcode di tengah, Harga di bawah */}
+                                <div className="my-1 p-2 rounded-lg bg-white border border-slate-200 dark:border-slate-700 text-center">
+                                    <div className="text-[11px] font-mono font-bold text-gray-900 tracking-wide mb-1 truncate">
+                                        {p.sku}
+                                    </div>
                                     <BarcodePreview
                                         sku={p.sku}
-                                        height={36}
+                                        height={34}
                                         showText={false}
-                                        className="border-slate-100 dark:border-slate-800"
+                                        className="border-0 p-0 rounded-none"
                                     />
-                                </div>
-
-                                {/* Info Produk */}
-                                <div className="mt-2 text-center">
-                                    <p className="text-xs font-semibold text-gray-900 dark:text-white line-clamp-2" title={p.name}>
-                                        {p.name}
-                                    </p>
-                                    <p className="text-xs font-bold text-primary mt-1">
+                                    <div className="text-xs font-bold text-gray-900 mt-1">
                                         {formatRupiah(p.price)}
-                                    </p>
+                                    </div>
                                 </div>
 
                                 {/* Action Cetak Satuan */}
