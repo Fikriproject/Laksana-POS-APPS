@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import api from '../services/api';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 import { formatRupiah } from '../utils/format';
 import { BarcodePreview } from '../components/BarcodePreview';
 import { generateBarcodePdf, downloadBlob, openPdfBlob, ProductForBarcode, BarcodePageLayout } from '../utils/barcode128';
@@ -19,6 +20,7 @@ interface Category {
 
 export const BarcodePage = () => {
     const { toggleSidebar } = useOutletContext<DashboardContextType>();
+    const { store } = useAuth();
 
     const [products, setProducts] = useState<ProductForBarcode[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
@@ -34,7 +36,13 @@ export const BarcodePage = () => {
     const [copiesPerProduct, setCopiesPerProduct] = useState(1);
     const [showStoreName, setShowStoreName] = useState(true);
     const [showPrice, setShowPrice] = useState(true);
-    const [storeName, setStoreName] = useState('TOKO LAKSANA');
+    const [storeName, setStoreName] = useState(store?.name || 'TOKO LAKSANA');
+
+    useEffect(() => {
+        if (store?.name) {
+            setStoreName(store.name);
+        }
+    }, [store?.name]);
 
     // Fine-Tuning & Calibration for Sticker Labels (Default terkunci sesuai settingan gambar teruji)
     const [barcodeWidthMm, setBarcodeWidthMm] = useState<number>(30);
@@ -94,13 +102,23 @@ export const BarcodePage = () => {
         });
     }, [products, searchTerm, selectedCategory]);
 
+    // Produk terpilih yang sedang tampil sesuai filter aktif (kategori + pencarian)
+    const selectedFilteredItems = useMemo(() => {
+        return filteredProducts.filter(p => selectedProductIds.has(p.id));
+    }, [filteredProducts, selectedProductIds]);
+
+    const allFilteredSelected =
+        filteredProducts.length > 0 && selectedFilteredItems.length === filteredProducts.length;
+
     // Handlers selection
     const handleSelectAll = () => {
-        if (selectedProductIds.size === filteredProducts.length) {
-            setSelectedProductIds(new Set());
+        const next = new Set(selectedProductIds);
+        if (allFilteredSelected) {
+            filteredProducts.forEach(p => next.delete(p.id));
         } else {
-            setSelectedProductIds(new Set(filteredProducts.map(p => p.id)));
+            filteredProducts.forEach(p => next.add(p.id));
         }
+        setSelectedProductIds(next);
     };
 
     const handleToggleProduct = (id: string) => {
@@ -113,9 +131,9 @@ export const BarcodePage = () => {
         setSelectedProductIds(next);
     };
 
-    // Build & Download Barcode PDF Massal
+    // Build & Download Barcode PDF Massal (hanya produk yang sedang tampil & tercentang)
     const handleBuildPdf = async () => {
-        const selectedItems = products.filter(p => selectedProductIds.has(p.id));
+        const selectedItems = selectedFilteredItems;
         if (selectedItems.length === 0) {
             toast.error('Pilih setidaknya 1 produk untuk dibuat barcodenya.');
             return;
@@ -154,7 +172,10 @@ export const BarcodePage = () => {
 
             // Otomatis download file PDF
             const dateStr = new Date().toISOString().split('T')[0];
-            const filename = `Laksana-Barcode-Semua-Produk-${dateStr}.pdf`;
+            const categorySlug = selectedCategory === 'all'
+                ? 'Semua-Produk'
+                : selectedCategory.replace(/[^a-zA-Z0-9_-]+/g, '-');
+            const filename = `Laksana-Barcode-${categorySlug}-${dateStr}.pdf`;
             downloadBlob(blob, filename);
 
             toast.success(`Berhasil membuat PDF barcode (${selectedItems.length} produk)!`);
@@ -194,7 +215,7 @@ export const BarcodePage = () => {
         }
     };
 
-    const selectedCount = selectedProductIds.size;
+    const selectedCount = selectedFilteredItems.length;
     const itemsPerPage = layout === 'koala109' ? 55 : (layout === 'grid4x10' ? 40 : (layout === 'grid3x7' ? 21 : (layout === 'single' ? 1 : 24)));
     const paperLabelName = layout === 'koala109' ? 'Lembar Koala 109' : (layout === 'single' ? 'Label' : 'hal. A4');
     const estimatedPages = Math.ceil((selectedCount * copiesPerProduct) / itemsPerPage) || 1;
@@ -438,7 +459,7 @@ export const BarcodePage = () => {
                             onClick={handleSelectAll}
                             className="text-xs font-semibold text-primary hover:underline"
                         >
-                            {selectedProductIds.size === filteredProducts.length ? 'Batal Pilih Semua' : 'Pilih Semua'}
+                            {allFilteredSelected ? 'Batal Pilih Semua' : 'Pilih Semua'}
                         </button>
                         <span className="text-xs text-gray-400">|</span>
                         <div className="text-xs text-gray-500 dark:text-text-secondary">
