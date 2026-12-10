@@ -212,6 +212,9 @@ if (!$isPg && tableExists($db, $driver, 'users')) {
         if (!empty($c['COLLATION_NAME'])) $userCollation = $c['COLLATION_NAME'];
     } catch (\Exception $e) {}
 }
+if (!preg_match('/^[a-zA-Z0-9_]+$/', $userCollation)) {
+    $userCollation = 'utf8mb4_unicode_ci';
+}
 
 $tableDefinitions = [
     'stores' => $isPg ? "
@@ -247,7 +250,7 @@ $tableDefinitions = [
             is_active BOOLEAN DEFAULT TRUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$userCollation};
     ",
 
     'store_memberships' => $isPg ? "
@@ -271,7 +274,7 @@ $tableDefinitions = [
             UNIQUE KEY idx_uniq_sm_user_store (user_id, store_id),
             INDEX idx_sm_user (user_id),
             INDEX idx_sm_store (store_id)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$userCollation};
     ",
 
     'login_attempts' => $isPg ? "
@@ -289,7 +292,7 @@ $tableDefinitions = [
             attempts INT NOT NULL DEFAULT 0,
             locked_until DATETIME NULL,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$userCollation};
     ",
 
     'store_usage' => $isPg ? "
@@ -309,7 +312,7 @@ $tableDefinitions = [
             ai_scans_used INT NOT NULL DEFAULT 0,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             UNIQUE KEY idx_uniq_su_store_month (store_id, usage_month)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$userCollation};
     ",
 
     'users' => $isPg ? "
@@ -960,6 +963,30 @@ foreach ($tenantTables as $tTbl) {
         $db->exec("UPDATE {$tTbl} SET store_id = '{$defaultStoreId}' WHERE store_id IS NULL OR store_id = ''");
     } catch (\Exception $e) {
         // Skip silently
+    }
+}
+
+// Samakan collation tabel SaaS & kolom store_id dengan users.id agar JOIN tidak error 1267
+if (!$isPg) {
+    foreach (['stores', 'store_memberships', 'login_attempts', 'store_usage'] as $saasTbl) {
+        if (!tableExists($db, $driver, $saasTbl)) continue;
+        try {
+            $colInfo = $db->query("SELECT TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$saasTbl}'")->fetch(PDO::FETCH_ASSOC);
+            if (!empty($colInfo['TABLE_COLLATION']) && $colInfo['TABLE_COLLATION'] !== $userCollation) {
+                $db->exec("ALTER TABLE {$saasTbl} CONVERT TO CHARACTER SET utf8mb4 COLLATE {$userCollation}");
+                echo " [✓] Selaraskan collation tabel {$saasTbl} -> {$userCollation}\n";
+            }
+        } catch (\Exception $e) {}
+    }
+    foreach ($tenantTables as $tTbl) {
+        if (!tableExists($db, $driver, $tTbl) || !columnExists($db, $driver, $tTbl, 'store_id')) continue;
+        try {
+            $c = $db->query("SELECT COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$tTbl}' AND COLUMN_NAME = 'store_id'")->fetch(PDO::FETCH_ASSOC);
+            if (!empty($c['COLLATION_NAME']) && $c['COLLATION_NAME'] !== $userCollation) {
+                $db->exec("ALTER TABLE {$tTbl} MODIFY COLUMN store_id CHAR(36) CHARACTER SET utf8mb4 COLLATE {$userCollation} NOT NULL DEFAULT '{$defaultStoreId}'");
+                echo " [✓] Selaraskan collation {$tTbl}.store_id -> {$userCollation}\n";
+            }
+        } catch (\Exception $e) {}
     }
 }
 
