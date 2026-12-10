@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { formatRupiah } from '../utils/format';
 import { BarcodePreview } from '../components/BarcodePreview';
-import { generateBarcodePdf, downloadBlob, openPdfBlob, ProductForBarcode, BarcodePageLayout } from '../utils/barcode128';
+import { generateBarcodePdf, downloadBlob, openPdfBlob, ProductForBarcode, BarcodePageLayout, formatBarcodeTitleWithCodePrefix } from '../utils/barcode128';
 import ThemeToggle from '../components/ThemeToggle';
 import UserMenu from '../components/UserMenu';
 
@@ -559,7 +559,7 @@ export const BarcodePage = () => {
                                     : 'border-slate-200 dark:border-[#282839] opacity-70 hover:opacity-100'
                                     }`}
                             >
-                                {/* Checkbox Pilihan */}
+                                {/* Checkbox Pilihan & SKU Lengkap */}
                                 <div className="flex items-center justify-between mb-1.5">
                                     <input
                                         type="checkbox"
@@ -568,15 +568,18 @@ export const BarcodePage = () => {
                                         onClick={(e) => e.stopPropagation()}
                                         className="rounded text-primary focus:ring-primary size-4"
                                     />
-                                    <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate ml-2" title={p.name}>
-                                        {p.name}
+                                    <span className="text-[10px] font-mono text-gray-400 dark:text-gray-500 truncate ml-2" title={p.sku}>
+                                        {p.sku}
                                     </span>
                                 </div>
 
-                                {/* Preview Label Barcode: Kode di atas, Batang Barcode di tengah, Harga di bawah */}
+                                {/* Preview Label Barcode: Nama Produk (2 digit kode) di atas, Batang Barcode di tengah, Harga di bawah */}
                                 <div className="my-1 p-2 rounded-lg bg-white border border-slate-200 dark:border-slate-700 text-center">
-                                    <div className="text-[11px] font-mono font-bold text-gray-900 tracking-wide mb-1 truncate">
-                                        {p.sku}
+                                    <div
+                                        className="text-[11px] font-bold text-gray-900 mb-1 truncate"
+                                        title={`${p.name} (${p.sku})`}
+                                    >
+                                        {formatBarcodeTitleWithCodePrefix(p.name, p.sku, 26)}
                                     </div>
                                     <BarcodePreview
                                         sku={p.sku}

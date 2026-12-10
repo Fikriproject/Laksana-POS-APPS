@@ -106,6 +106,32 @@ function formatRupiahSimple(val: number): string {
 }
 
 /**
+ * Mengambil 2 digit/karakter awal kode SKU lalu menempatkannya di sebelah nama dalam tanda kurung,
+ * misal: "Calculator CC 11A" + "IM-OMGA-012" -> "Calculator CC 11A (IM)"
+ */
+export function formatBarcodeTitleWithCodePrefix(
+    name: string,
+    sku: string,
+    maxLength: number = 28
+): string {
+    const cleanName = (name || 'Produk').trim();
+    const alphaNumCode = (sku || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const twoDigitCode = alphaNumCode.slice(0, 2);
+    const suffix = twoDigitCode ? ` (${twoDigitCode})` : '';
+
+    if (maxLength <= suffix.length + 3) {
+        return `${cleanName}${suffix}`;
+    }
+
+    const maxNameChars = maxLength - suffix.length;
+    const displayName = cleanName.length > maxNameChars
+        ? `${cleanName.substring(0, maxNameChars - 2).trimEnd()}..`
+        : cleanName;
+
+    return `${displayName}${suffix}`;
+}
+
+/**
  * Generator PDF Vector Murni untuk Barcode (A4 & Multi-Halaman)
  */
 export async function generateBarcodePdf(
@@ -226,7 +252,7 @@ export async function generateBarcodePdf(
 
             if (layout === 'koala109') {
                 // Layout khusus Koala 109: Stiker 13 x 38 mm
-                // Atas barcode: Kode Produk (SKU) | Tengah: Barcode | Bawah barcode: Harga
+                // Atas barcode: Nama Produk (2 digit kode awal) | Tengah: Barcode | Bawah barcode: Harga
                 // Garis batas luar stiker (0.2 pt abu-abu terang)
                 stream += '0.88 0.88 0.88 RG 0.2 w\n';
                 stream += `${x.toFixed(2)} ${y.toFixed(2)} ${cellW.toFixed(2)} ${cellH.toFixed(2)} re S\n`;
@@ -241,14 +267,14 @@ export async function generateBarcodePdf(
                 const barcodeH = 14.0; // ~4.94 mm tinggi barcode
                 const barcodeY = y + 11.2;
 
-                // 1. Kode Produk / SKU di ATAS barcode (font 5.2 pt tebal)
-                const skuText = barcode.sku;
-                const skuFontSize = 5.2;
-                const approxSkuW = skuText.length * (skuFontSize * 0.56);
-                const skuX = Math.max(x + 2, x + (cellW - approxSkuW) / 2);
-                const skuY = y + 27.4;
+                // 1. Nama Produk + (2 digit kode awal) di ATAS barcode
+                const titleText = formatBarcodeTitleWithCodePrefix(product.name, barcode.sku, 26);
+                const titleFontSize = 4.7;
+                const approxTitleW = titleText.length * (titleFontSize * 0.50);
+                const titleX = Math.max(x + 2, x + (cellW - approxTitleW) / 2);
+                const titleY = y + 27.4;
                 stream += '0.05 0.05 0.05 rg\n';
-                stream += `BT /F2 ${skuFontSize} Tf ${skuX.toFixed(2)} ${skuY.toFixed(2)} Td (${escapePdfText(skuText)}) Tj ET\n`;
+                stream += `BT /F2 ${titleFontSize} Tf ${titleX.toFixed(2)} ${titleY.toFixed(2)} Td (${escapePdfText(titleText)}) Tj ET\n`;
 
                 // 2. Gambar batang hitam barcode (100% vector murni)
                 stream += '0 0 0 rg\n';
@@ -284,17 +310,21 @@ export async function generateBarcodePdf(
                 const unitW = barcodeMaxW / barcode.totalModules;
                 const barcodeActualW = barcode.totalModules * unitW;
                 const barcodeStartX = x + (cellW - barcodeActualW) / 2;
-                const barcodeH = layout === 'grid4x10' ? 20 : 28;
-                const barcodeY = y + (layout === 'grid4x10' ? 25 : 30);
+                const barcodeH = layout === 'grid4x10' ? 22 : 30;
+                const barcodeY = y + (layout === 'grid4x10' ? 20 : 24);
 
-                // 1. Kode Produk / SKU di ATAS barcode
-                const skuText = barcode.sku;
-                const skuFontSize = layout === 'grid4x10' ? 6.5 : 7.5;
-                const approxSkuW = skuText.length * (skuFontSize * 0.55);
-                const skuX = Math.max(x + 4, x + (cellW - approxSkuW) / 2);
-                const skuY = barcodeY + barcodeH + (layout === 'grid4x10' ? 3.5 : 4.5);
+                // 1. Nama Produk + (2 digit kode awal) di ATAS barcode
+                const titleText = formatBarcodeTitleWithCodePrefix(
+                    product.name,
+                    barcode.sku,
+                    layout === 'grid4x10' ? 26 : 34
+                );
+                const titleFontSize = layout === 'grid4x10' ? 6.2 : 7.2;
+                const approxTitleW = titleText.length * (titleFontSize * 0.50);
+                const titleX = Math.max(x + 4, x + (cellW - approxTitleW) / 2);
+                const titleY = barcodeY + barcodeH + (layout === 'grid4x10' ? 4 : 5);
                 stream += '0.05 0.05 0.05 rg\n';
-                stream += `BT /F2 ${skuFontSize} Tf ${skuX.toFixed(2)} ${skuY.toFixed(2)} Td (${escapePdfText(skuText)}) Tj ET\n`;
+                stream += `BT /F2 ${titleFontSize} Tf ${titleX.toFixed(2)} ${titleY.toFixed(2)} Td (${escapePdfText(titleText)}) Tj ET\n`;
 
                 // 2. Gambar batang hitam barcode (100% vector murni)
                 stream += '0 0 0 rg\n';
@@ -309,20 +339,9 @@ export async function generateBarcodePdf(
                 const priceFontSize = layout === 'grid4x10' ? 7.5 : 8.5;
                 const approxPriceW = priceText.length * (priceFontSize * 0.55);
                 const priceX = Math.max(x + 4, x + (cellW - approxPriceW) / 2);
-                const priceY = barcodeY - (layout === 'grid4x10' ? 10 : 11.5);
+                const priceY = Math.max(y + 5.5, barcodeY - (layout === 'grid4x10' ? 10 : 12));
                 stream += '0.05 0.45 0.25 rg\n';
                 stream += `BT /F2 ${priceFontSize} Tf ${priceX.toFixed(2)} ${priceY.toFixed(2)} Td (${escapePdfText(priceText)}) Tj ET\n`;
-
-                // Nama Produk kecil di baris paling bawah label A4 besar
-                const maxNameLen = layout === 'grid4x10' ? 24 : 30;
-                const truncatedName = product.name.length > maxNameLen
-                    ? product.name.substring(0, maxNameLen - 2) + '..'
-                    : product.name;
-                const nameFontSize = layout === 'grid4x10' ? 5.8 : 6.8;
-                const approxNameW = truncatedName.length * (nameFontSize * 0.5);
-                const nameX = Math.max(x + 4, x + (cellW - approxNameW) / 2);
-                stream += '0.3 0.3 0.3 rg\n';
-                stream += `BT /F1 ${nameFontSize} Tf ${nameX.toFixed(2)} ${(y + 4.5).toFixed(2)} Td (${escapePdfText(truncatedName)}) Tj ET\n`;
             }
 
             // Notifikasi progress per item

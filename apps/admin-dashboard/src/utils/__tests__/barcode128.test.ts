@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateBarcodePdf } from '../barcode128';
+import { formatBarcodeTitleWithCodePrefix, generateBarcodePdf } from '../barcode128';
 
 const readBlobAsText = (blob: Blob): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -10,42 +10,43 @@ const readBlobAsText = (blob: Blob): Promise<string> =>
     });
 
 describe('barcode128 PDF label layout', () => {
-    it('places product SKU above barcode bars and price below barcode bars on koala109', async () => {
+    it('formats product name with first 2 code characters in parentheses without truncating the code', () => {
+        expect(formatBarcodeTitleWithCodePrefix('Calculator CC 11A', 'IM-OMGA-012')).toBe('Calculator CC 11A (IM)');
+        expect(
+            formatBarcodeTitleWithCodePrefix('Calculator Citizen CT-512 Besar Original', 'SD-OMGA-014', 26)
+        ).toBe('Calculator Citizen.. (SD)');
+    });
+
+    it('places "Name (2-char code)" above barcode bars and price below barcode bars on koala109', async () => {
         const blob = await generateBarcodePdf(
             [{ id: '1', name: 'Calculator CC 11A', sku: 'IM-OMGA-012', price: 60000 }],
             { layout: 'koala109', copiesPerProduct: 1 }
         );
         const pdfText = await readBlobAsText(blob);
 
-        const skuMatch = pdfText.match(/Td \((IM-OMGA-012)\)/);
-        const priceMatch = pdfText.match(/Td \((Rp\s*60\.000)\)/);
-        expect(skuMatch).not.toBeNull();
-        expect(priceMatch).not.toBeNull();
-
-        // Extract Y positions to prove SKU Y > barcode Y > Price Y (PDF Y grows upwards)
-        const skuLine = pdfText.match(/([0-9.]+) ([0-9.]+) Td \(IM-OMGA-012\)/);
+        const titleLine = pdfText.match(/([0-9.]+) ([0-9.]+) Td \(Calculator CC 11A \\\(IM\\\)\)/);
         const priceLine = pdfText.match(/([0-9.]+) ([0-9.]+) Td \(Rp\s*60\.000\)/);
-        expect(skuLine).not.toBeNull();
+        expect(titleLine).not.toBeNull();
         expect(priceLine).not.toBeNull();
 
-        const skuY = parseFloat(skuLine![2]);
+        const titleY = parseFloat(titleLine![2]);
         const priceY = parseFloat(priceLine![2]);
-        expect(skuY).toBeGreaterThan(priceY);
-        expect(pdfText).not.toContain('Calculator CC 11A');
+        expect(titleY).toBeGreaterThan(priceY);
+        expect(pdfText).not.toContain('(IM-OMGA-012)');
     });
 
-    it('places product SKU above barcode bars and price below barcode bars on grid3x8', async () => {
+    it('places "Name (2-char code)" above barcode bars and price below barcode bars on grid3x8', async () => {
         const blob = await generateBarcodePdf(
             [{ id: '1', name: 'Calculator CC 40', sku: 'LO-OMGA-005', price: 55000 }],
             { layout: 'grid3x8', copiesPerProduct: 1 }
         );
         const pdfText = await readBlobAsText(blob);
 
-        const skuLine = pdfText.match(/([0-9.]+) ([0-9.]+) Td \(LO-OMGA-005\)/);
+        const titleLine = pdfText.match(/([0-9.]+) ([0-9.]+) Td \(Calculator CC 40 \\\(LO\\\)\)/);
         const priceLine = pdfText.match(/([0-9.]+) ([0-9.]+) Td \(Rp\s*55\.000\)/);
-        expect(skuLine).not.toBeNull();
+        expect(titleLine).not.toBeNull();
         expect(priceLine).not.toBeNull();
 
-        expect(parseFloat(skuLine![2])).toBeGreaterThan(parseFloat(priceLine![2]));
+        expect(parseFloat(titleLine![2])).toBeGreaterThan(parseFloat(priceLine![2]));
     });
 });

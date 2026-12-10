@@ -22,11 +22,15 @@ vi.mock('../../services/api', () => ({
     },
 }));
 
-vi.mock('../../utils/barcode128', () => ({
-    generateBarcodePdf: vi.fn(),
-    downloadBlob: vi.fn(),
-    openPdfBlob: vi.fn(),
-}));
+vi.mock('../../utils/barcode128', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../utils/barcode128')>();
+    return {
+        ...actual,
+        generateBarcodePdf: vi.fn(),
+        downloadBlob: vi.fn(),
+        openPdfBlob: vi.fn(),
+    };
+});
 
 vi.mock('../../components/BarcodePreview', () => ({
     BarcodePreview: ({ value }: { value: string }) => <div data-testid="barcode-preview">{value}</div>,
