@@ -13,8 +13,11 @@ echo -e "\033[1;36m========================================================\033[
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
-echo -e "\n\033[1;33m[1/5] Mengambil update terbaru dari GitHub...\033[0m"
+echo -e "\n\033[1;33m[1/5] Mengambil update & release tag terbaru dari GitHub...\033[0m"
+git fetch origin --tags --force
 git pull origin main
+APP_VER=$(cat "$ROOT_DIR/VERSION" 2>/dev/null || git describe --tags --abbrev=0 2>/dev/null || echo "unknown")
+echo -e "\033[32m✓ Versi kode saat ini: v${APP_VER}\033[0m"
 
 # Pastikan timezone sistem server disetel ke Asia/Jakarta (WIB)
 if command -v timedatectl &> /dev/null; then
@@ -70,6 +73,11 @@ if [ $BUILD_SUCCESS -eq 0 ]; then
     exit 1
 fi
 echo -e "\033[32m✓ Frontend berhasil di-compile ke folder dist/\033[0m"
+if [ -f "$ROOT_DIR/apps/admin-dashboard/dist/version.json" ]; then
+    echo -e "\033[36mℹ Manifest version.json aktif:\033[0m"
+    cat "$ROOT_DIR/apps/admin-dashboard/dist/version.json"
+    echo ""
+fi
 
 echo -e "\n\033[1;33m[3/5] Memeriksa dependensi Backend (PHP Composer)...\033[0m"
 cd "$ROOT_DIR/apps/api"

@@ -71,4 +71,46 @@ describe('UpdateContext controlled per-device update', () => {
 
         expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
     });
+
+    it('loads /releases.json history and detects update when remote version differs', async () => {
+        const fetchMock = vi.fn().mockImplementation((url: string) => {
+            if (url.startsWith('/releases.json')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => [
+                        {
+                            version: '1.16.0',
+                            tag: 'v1.16.0',
+                            date: '2026-12-12',
+                            title: 'Rilis Otomatis CI/CD',
+                            desc: 'Pengetesan riwayat rilis dinamis'
+                        }
+                    ]
+                });
+            }
+            return Promise.resolve({
+                ok: true,
+                json: async () => ({
+                    version: '1.16.0',
+                    tag: 'v1.16.0',
+                    buildId: '20261212-ff00aa',
+                    builtAt: '2026-12-12T08:00:00.000Z',
+                    notes: 'feat: auto release pipeline'
+                })
+            });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        const { result } = renderHook(() => useAppUpdate(), { wrapper });
+
+        let found = false;
+        await act(async () => {
+            found = await result.current.checkForUpdates(false);
+        });
+
+        expect(found).toBe(true);
+        expect(result.current.serverInfo?.version).toBe('1.16.0');
+        expect(result.current.releaseHistory).toHaveLength(1);
+        expect(result.current.releaseHistory[0].tag).toBe('v1.16.0');
+    });
 });

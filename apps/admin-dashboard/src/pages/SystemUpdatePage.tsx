@@ -6,7 +6,8 @@ import { formatDateTime } from '../utils/format';
 import ThemeToggle from '../components/ThemeToggle';
 import UserMenu from '../components/UserMenu';
 
-const RELEASE_HISTORY = [
+const FALLBACK_RELEASE_HISTORY = [
+    { version: '1.15.0', date: '11 Des 2026', title: 'Version Control, Release Tag & CI/CD + QRIS & HVS/Peci', desc: 'Pipeline CI/CD otomatis, release tag SemVer, alur QRIS Pending di kasir, sub-kas HVS/Peci, dan penguatan keamanan server.' },
     { version: '1.14.0', date: '28 Nov 2026', title: 'Sistem Update Terkontrol Per Perangkat', desc: 'Halaman khusus Update Sistem & penguncian versi PWA agar transaksi tidak terganggu saat server diupdate.' },
     { version: '1.13.0', date: '28 Nov 2026', title: 'Penyeragaman Pencarian Halaman Produk', desc: 'Live search instan 1+ karakter di Halaman Produk dengan logika pencarian yang sama dengan Halaman Kasir.' },
     { version: '1.12.0', date: '27 Nov 2026', title: 'Pengaturan Cetak 1 / 2 Lembar Struk', desc: 'Pilihan cetak 1 lembar (Pelanggan) atau 2 lembar (Arsip Toko & Pelanggan) dengan auto-cut per lembar.' },
@@ -29,6 +30,7 @@ const SystemUpdatePage: React.FC = () => {
     const {
         currentInfo,
         serverInfo,
+        releaseHistory,
         hasUpdate,
         isChecking,
         isUpdating,
@@ -39,6 +41,8 @@ const SystemUpdatePage: React.FC = () => {
         applyUpdate,
         forceCleanReload,
     } = useAppUpdate();
+
+    const displayedReleases = releaseHistory.length > 0 ? releaseHistory : FALLBACK_RELEASE_HISTORY;
 
     const getSwLabel = () => {
         switch (swStatus) {
@@ -195,6 +199,9 @@ const SystemUpdatePage: React.FC = () => {
                                         </h2>
                                         <p className="text-xs text-gray-500 dark:text-text-secondary mt-0.5">
                                             Versi aktif: <strong className="font-mono text-gray-800 dark:text-gray-200">v{currentInfo.version}</strong> • Build <span className="font-mono">{currentInfo.buildId}</span>
+                                            {currentInfo.branch && (
+                                                <> • Branch <span className="font-mono">{currentInfo.branch}</span></>
+                                            )}
                                         </p>
                                     </div>
                                 </div>
@@ -327,7 +334,7 @@ const SystemUpdatePage: React.FC = () => {
                         </div>
 
                         <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-                            {RELEASE_HISTORY.map((rel) => {
+                            {displayedReleases.map((rel) => {
                                 const isActiveVer = rel.version === currentInfo.version;
                                 return (
                                     <div

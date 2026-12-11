@@ -1,0 +1,112 @@
+name: CI - Test & Build
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+    paths-ignore:
+      - 'CHANGELOG.md'
+      - '*.md'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend Typecheck, Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin-dashboard
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Run core unit & integration tests
+        run: |
+          npx vitest run \
+            src/context/__tests__/UpdateContext.test.tsx \
+            src/pages/__tests__/DailySettlementPage.test.tsx \
+            src/pages/__tests__/POSTerminal.qris.test.tsx \
+            src/components/__tests__/PurchaseInvoiceScanner.test.tsx \
+            src/utils/__tests__/monthlyReportExport.test.ts \
+            src/utils/__tests__/productSearch.test.ts \
+            src/utils/__tests__/webUsbPrinter.test.ts
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Verify generated version.json, releases.json & sw.js
+        run: |
+          node -e '
+            const fs = require("fs");
+            const ver = JSON.parse(fs.readFileSync("dist/version.json", "utf8"));
+            const rel = JSON.parse(fs.readFileSync("dist/releases.json", "utf8"));
+            const sw = fs.readFileSync("dist/sw.js", "utf8");
+            if (!ver.version || !ver.buildId) throw new Error("version.json invalid");
+            if (!Array.isArray(rel) || rel.length === 0) throw new Error("releases.json invalid");
+            if (sw.includes("__CACHE_NAME__")) throw new Error("sw.js CACHE_NAME placeholder not replaced");
+            console.log("Verified build:", ver.tag, ver.buildId, "releases:", rel.length);
+          '
+
+      - name: Upload frontend build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-dashboard-dist
+          path: apps/admin-dashboard/dist
+          retention-days: 7
+
+  backend:
+    name: Backend PHP Syntax & Unit Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo, pdo_mysql, pdo_sqlite, json
+
+      - name: Ensure Composer dependencies
+        working-directory: apps/api
+        run: |
+          if [ ! -f vendor/autoload.php ]; then
+            composer install --no-dev --optimize-autoloader --no-interaction
+          fi
+
+      - name: PHP syntax lint across API
+        run: |
+          find apps/api/src apps/api/public apps/api/scripts -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Run security hardening & settlement split suites
+        run: |
+          php apps/api/scripts/test_security_hardening.php
+          php apps/api/scripts/test_settlement_split.php

@@ -1,0 +1,33 @@
+name: Auto Deploy (Self-Hosted Server Runner)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production-omega
+  cancel-in-progress: false
+
+jobs:
+  deploy-omega:
+    name: Deploy Release to Production Server (omega)
+    if: vars.ENABLE_SELF_HOSTED_DEPLOY == 'true'
+    runs-on: self-hosted
+    steps:
+      - name: Pull latest main & tags and run deploy.sh
+        env:
+          APP_DIR: ${{ vars.VPS_APP_DIR || '/home/fikri/Laksana-POS-APPS' }}
+        run: |
+          set -e
+          cd "$APP_DIR"
+          git fetch origin --tags --force
+          git checkout main
+          git pull --ff-only origin main
+          bash deploy.sh
+          if sudo -n true 2>/dev/null; then
+            sudo systemctl reload nginx || true
+            sudo systemctl reload php8.3-fpm || true
+          fi
+          curl -fsS http://127.0.0.1/api/health
+          echo ""

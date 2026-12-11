@@ -68,8 +68,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. API, version.json, & sw.js: Selalu Network-Only agar pengecekan update & data database akurat
-  if (url.pathname.startsWith('/api/') || url.pathname === '/version.json' || url.pathname === '/sw.js') {
+  // 2. API, version.json, releases.json, & sw.js: Selalu Network-Only agar pengecekan update & data database akurat
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/version.json' ||
+    url.pathname === '/releases.json' ||
+    url.pathname === '/sw.js'
+  ) {
     event.respondWith(
       fetch(request, { cache: 'no-store' }).catch(() => {
         if (url.pathname.startsWith('/api/')) {

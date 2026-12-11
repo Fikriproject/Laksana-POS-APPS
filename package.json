@@ -1,7 +1,7 @@
 {
   "name": "kasir-laksana",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.15.0",
   "scripts": {
     "dev": "concurrently -n \"FRONT,BACK\" -c \"cyan,magenta\" \"pnpm --filter admin-dashboard dev\" \"php -S 127.0.0.1:8000 -t apps\\api\\public\"",
     "build": "pnpm --filter admin-dashboard build",
@@ -9,7 +9,11 @@
     "migrate": "php apps/api/migrate.php",
     "migrate:seed": "php apps/api/migrate.php --seed",
     "migrate:fresh": "php apps/api/migrate.php --fresh",
-    "migrate:status": "php apps/api/migrate.php --status"
+    "migrate:status": "php apps/api/migrate.php --status",
+    "release:auto": "node scripts/release.mjs --bump auto",
+    "release:patch": "node scripts/release.mjs --bump patch",
+    "release:minor": "node scripts/release.mjs --bump minor",
+    "release:major": "node scripts/release.mjs --bump major"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

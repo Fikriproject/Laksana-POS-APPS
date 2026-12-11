@@ -1,0 +1,183 @@
+name: Release Tag & Auto Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      bump_type:
+        description: 'Jenis kenaikan versi SemVer (auto membaca Conventional Commits)'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Pre-Release Quality Gates
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (!startsWith(github.event.head_commit.message, 'chore(release):') &&
+       !contains(github.event.head_commit.message, '[skip release]') &&
+       !contains(github.event.head_commit.message, '[skip ci]'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm & Node.js
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript & core Vitest
+        working-directory: apps/admin-dashboard
+        run: |
+          npx tsc --noEmit
+          npx vitest run \
+            src/context/__tests__/UpdateContext.test.tsx \
+            src/pages/__tests__/DailySettlementPage.test.tsx \
+            src/pages/__tests__/POSTerminal.qris.test.tsx \
+            src/components/__tests__/PurchaseInvoiceScanner.test.tsx \
+            src/utils/__tests__/monthlyReportExport.test.ts \
+            src/utils/__tests__/productSearch.test.ts \
+            src/utils/__tests__/webUsbPrinter.test.ts
+
+      - name: Setup PHP 8.3 & run backend checks
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo, pdo_mysql, pdo_sqlite, json
+
+      - name: Run PHP lint & unit verification
+        run: |
+          find apps/api/src apps/api/public apps/api/scripts -name '*.php' -print0 | xargs -0 -n1 php -l
+          php apps/api/scripts/test_security_hardening.php
+          php apps/api/scripts/test_settlement_split.php
+
+  release:
+    name: Auto Version Bump, Git Tag & GitHub Release
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
+      version: ${{ steps.bump.outputs.next_version }}
+    steps:
+      - name: Checkout main with tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup pnpm & Node.js
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Configure git release identity
+        run: |
+          git config user.name "laksana-release-bot[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Check if HEAD is already tagged vs needs SemVer bump
+        id: bump
+        run: |
+          git fetch --tags --force
+          EXISTING_TAG=$(git describe --tags --exact-match --match "v[0-9]*.[0-9]*.[0-9]*" HEAD 2>/dev/null || true)
+          if [ -n "$EXISTING_TAG" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "already_tagged=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$EXISTING_TAG" >> "$GITHUB_OUTPUT"
+            echo "next_version=${EXISTING_TAG#v}" >> "$GITHUB_OUTPUT"
+            echo "HEAD already tagged at $EXISTING_TAG"
+          else
+            echo "already_tagged=false" >> "$GITHUB_OUTPUT"
+            node scripts/release.mjs --bump "${{ inputs.bump_type || 'auto' }}"
+          fi
+
+      - name: Commit version bump, tag & push to main
+        if: steps.bump.outputs.already_tagged != 'true'
+        run: |
+          TAG="${{ steps.bump.outputs.tag }}"
+          VER="${{ steps.bump.outputs.next_version }}"
+          git add VERSION package.json apps/admin-dashboard/package.json CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): ${TAG} [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi
+          if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+            git tag -a "$TAG" -m "Release ${TAG}"
+            git push origin "$TAG"
+          fi
+
+      - name: Build release frontend bundle
+        env:
+          VITE_APP_VERSION: ${{ steps.bump.outputs.next_version }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter admin-dashboard build
+          tar -czf "laksana-pos-frontend-${{ steps.bump.outputs.tag }}.tar.gz" -C apps/admin-dashboard/dist .
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.bump.outputs.tag }}
+          name: "Laksana POS ${{ steps.bump.outputs.tag }}"
+          generate_release_notes: true
+          files: laksana-pos-frontend-${{ steps.bump.outputs.tag }}.tar.gz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy-ssh:
+    name: Auto Deploy via SSH (Optional Secrets)
+    needs: release
+    if: vars.ENABLE_SSH_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to production server over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          TARGET_DIR: ${{ vars.VPS_APP_DIR || '/home/fikri/Laksana-POS-APPS' }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "SSH secrets (VPS_HOST/VPS_USER/VPS_SSH_KEY) belum diset; lewati SSH deploy."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          PORT="${VPS_PORT:-22}"
+          ssh-keyscan -p "$PORT" "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "$VPS_USER@$VPS_HOST" \
+            "cd '$TARGET_DIR' && git fetch origin --tags --force && git checkout main && git pull --ff-only origin main && sudo bash deploy.sh"

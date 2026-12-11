@@ -96,9 +96,11 @@ error_log("Router Debug - Path: " . $path . " Method: " . $method);
 
 // Health check endpoint
 if ($path === '/health' || $path === '/' || empty($path)) {
+    $versionFile = __DIR__ . '/../../../VERSION';
+    $appVersion = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '';
     Response::success([
         'status' => 'ok',
-        'version' => '1.0.0',
+        'version' => $appVersion !== '' ? $appVersion : '1.15.0',
         'timestamp' => date('c')
     ], 'POS API is running');
 }

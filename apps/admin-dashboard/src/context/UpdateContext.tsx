@@ -3,9 +3,20 @@ import toast from 'react-hot-toast';
 
 export interface AppVersionInfo {
     version: string;
+    tag?: string;
+    commit?: string;
+    branch?: string;
     buildId: string;
     builtAt: string;
     notes?: string;
+}
+
+export interface ReleaseHistoryItem {
+    version: string;
+    tag?: string;
+    date: string;
+    title: string;
+    desc: string;
 }
 
 export type SwStatus = 'active' | 'waiting' | 'installing' | 'unregistered' | 'unsupported';
@@ -13,6 +24,7 @@ export type SwStatus = 'active' | 'waiting' | 'installing' | 'unregistered' | 'u
 interface UpdateContextType {
     currentInfo: AppVersionInfo;
     serverInfo: AppVersionInfo | null;
+    releaseHistory: ReleaseHistoryItem[];
     hasUpdate: boolean;
     isChecking: boolean;
     isUpdating: boolean;
@@ -25,7 +37,10 @@ interface UpdateContextType {
 }
 
 const CURRENT_INFO: AppVersionInfo = {
-    version: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.14.0',
+    version: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.15.0',
+    tag: typeof __APP_TAG__ !== 'undefined' ? __APP_TAG__ : 'v1.15.0',
+    commit: typeof __APP_COMMIT__ !== 'undefined' ? __APP_COMMIT__ : 'local',
+    branch: typeof __APP_BRANCH__ !== 'undefined' ? __APP_BRANCH__ : 'main',
     buildId: typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : 'dev',
     builtAt: typeof __APP_BUILT_AT__ !== 'undefined' ? __APP_BUILT_AT__ : new Date().toISOString(),
     notes: typeof __APP_NOTES__ !== 'undefined' ? __APP_NOTES__ : 'Mode Pengembangan',
@@ -44,6 +59,7 @@ const isSwEnvironmentSupported = (): boolean => {
 
 export const UpdateProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [serverInfo, setServerInfo] = useState<AppVersionInfo | null>(null);
+    const [releaseHistory, setReleaseHistory] = useState<ReleaseHistoryItem[]>([]);
     const [hasUpdate, setHasUpdate] = useState(false);
     const [isChecking, setIsChecking] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
@@ -109,13 +125,38 @@ export const UpdateProvider: React.FC<{ children: ReactNode }> = ({ children }) 
             setServerInfo(remote);
             setLastCheckedAt(new Date());
 
-            const isNewBuild =
-                Boolean(remote?.buildId) &&
+            const isVersionChanged =
+                Boolean(remote?.version) &&
                 CURRENT_INFO.buildId !== 'dev' &&
-                remote.buildId !== CURRENT_INFO.buildId;
+                remote.version !== CURRENT_INFO.version;
+
+            const isNewBuild =
+                isVersionChanged ||
+                (Boolean(remote?.buildId) &&
+                    CURRENT_INFO.buildId !== 'dev' &&
+                    remote.buildId !== CURRENT_INFO.buildId);
 
             if (isNewBuild) {
                 foundUpdate = true;
+            }
+
+            // Muat riwayat rilis terbaru dari server secara ringan (tidak menggagalkan pengecekan update)
+            try {
+                const relRes = await fetch(`/releases.json?t=${Date.now()}`, {
+                    cache: 'no-store',
+                    headers: {
+                        'Cache-Control': 'no-cache, no-store, must-revalidate',
+                        Pragma: 'no-cache',
+                    },
+                });
+                if (relRes.ok) {
+                    const relData = await relRes.json();
+                    if (Array.isArray(relData)) {
+                        setReleaseHistory(relData);
+                    }
+                }
+            } catch {
+                // Abaikan jika releases.json belum tersedia (mode dev lama / offline)
             }
 
             // 2. Picu Service Worker mengunduh versi baru ke background ("waiting") jika tersedia,
@@ -228,11 +269,20 @@ export const UpdateProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 }
             }
 
-            // Fallback (jika mode HTTP LAN atau tidak ada SW waiting):
-            // Bersihkan cache aplikasi lama lalu muat ulang halaman
+            // Fallback (jika mode HTTP LAN atau SW tidak masuk status waiting):
+            // Bersihkan cache lama, lepaskan SW lama jika masih menempel, segarkan /index.html HTTP cache, lalu reload
             if ('caches' in window) {
                 const keys = await caches.keys();
                 await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+            if (isSwEnvironmentSupported() && 'getRegistrations' in navigator.serviceWorker) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(regs.map((r) => r.unregister()));
+            }
+            try {
+                await fetch('/index.html', { cache: 'reload' });
+            } catch {
+                // Abaikan jika offline saat fallback
             }
             reloadPage();
         } catch (err) {
@@ -252,7 +302,10 @@ export const UpdateProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 const keys = await caches.keys();
                 await Promise.all(keys.map((k) => caches.delete(k)));
             }
-            if (isSwEnvironmentSupported()) {
+            if (isSwEnvironmentSupported() && 'getRegistrations' in navigator.serviceWorker) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(regs.map((r) => r.unregister()));
+            } else if (isSwEnvironmentSupported()) {
                 const reg = await navigator.serviceWorker.getRegistration('/');
                 if (reg) {
                     await reg.update();
@@ -260,6 +313,11 @@ export const UpdateProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
                 }
+            }
+            try {
+                await fetch('/index.html', { cache: 'reload' });
+            } catch {
+                // Abaikan jika offline
             }
         } catch (err) {
             console.warn('[Update] Force clean warning:', err);
@@ -299,6 +357,7 @@ export const UpdateProvider: React.FC<{ children: ReactNode }> = ({ children }) 
             value={{
                 currentInfo: CURRENT_INFO,
                 serverInfo,
+                releaseHistory,
                 hasUpdate,
                 isChecking,
                 isUpdating,
