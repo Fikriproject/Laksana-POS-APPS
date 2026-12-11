@@ -44,6 +44,9 @@ class OrderService
         float $amountPaid = 0,
         float $taxAmount = 0
     ): array {
+        // Pastikan kolom orders.payment_method tidak terkunci oleh ENUM lama (harus di luar transaksi)
+        SettlementHelper::ensureOrderPaymentColumns($this->db);
+
         $this->db->beginTransaction();
         
         try {

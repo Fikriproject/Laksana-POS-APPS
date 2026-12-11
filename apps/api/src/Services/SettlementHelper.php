@@ -81,6 +81,47 @@ class SettlementHelper
         return "CASE {$nameFallback} ELSE 'utama' END";
     }
 
+    private static bool $orderPaymentColumnsChecked = false;
+
+    /**
+     * Memastikan kolom orders.payment_method dan orders.status tidak terkunci oleh ENUM lama
+     * sehingga nilai 'qris' dan 'pending'/'cancelled' dapat tersimpan aman di MySQL.
+     */
+    public static function ensureOrderPaymentColumns(PDO $db, bool $force = false): void
+    {
+        if (self::$orderPaymentColumnsChecked && !$force) {
+            return;
+        }
+
+        try {
+            $driver = strtolower((string) $db->getAttribute(PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'mysql') {
+                $stmt = $db->prepare(
+                    "SELECT column_name AS col_name, data_type AS col_type
+                     FROM information_schema.columns
+                     WHERE table_schema = DATABASE()
+                       AND table_name = 'orders'
+                       AND column_name IN ('payment_method', 'status')"
+                );
+                $stmt->execute();
+                $cols = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                foreach ($cols as $rawCol) {
+                    $col = array_change_key_case($rawCol, CASE_LOWER);
+                    $name = strtolower((string) ($col['col_name'] ?? ''));
+                    $type = strtolower((string) ($col['col_type'] ?? ''));
+                    if ($type === 'enum' && $name === 'payment_method') {
+                        $db->exec("ALTER TABLE orders MODIFY COLUMN payment_method VARCHAR(50) NOT NULL DEFAULT 'cash'");
+                    } elseif ($type === 'enum' && $name === 'status') {
+                        $db->exec("ALTER TABLE orders MODIFY COLUMN status VARCHAR(20) NOT NULL DEFAULT 'completed'");
+                    }
+                }
+            }
+            self::$orderPaymentColumnsChecked = true;
+        } catch (\Throwable $e) {
+            // Biarkan request berlanjut jika driver non-MySQL atau hak ALTER dibatasi
+        }
+    }
+
     public static function normalizeGroup(?string $group): string
     {
         $clean = strtolower(trim((string) $group));

@@ -980,6 +980,12 @@ if (tableExists($db, $driver, 'categories') && columnExists($db, $driver, 'categ
     } catch (\Exception $e) {}
 }
 
+// Upgrade kolom orders.payment_method & orders.status dari ENUM lama agar mendukung QRIS & status Pending
+if (tableExists($db, $driver, 'orders')) {
+    \App\Services\SettlementHelper::ensureOrderPaymentColumns($db, true);
+    echo " [✓] Kolom orders.payment_method & orders.status dipastikan mendukung QRIS & Pending.\n";
+}
+
 // Optional sample products if empty and requested or table has 0 products
 $productCount = (int) $db->query("SELECT COUNT(*) FROM products")->fetchColumn();
 if ($productCount === 0 && ($isSeed || $isFresh)) {
