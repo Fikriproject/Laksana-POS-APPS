@@ -25,6 +25,9 @@ return function ($method, $path, $shiftService, $user) {
         $data = json_decode(file_get_contents('php://input'), true) ?? [];
         
         $openingCash = isset($data['opening_cash']) ? (float) $data['opening_cash'] : 0;
+        if ($openingCash < 0) {
+            Response::error('Modal kas awal tidak boleh bernilai negatif', 400);
+        }
         
         try {
             $shift = $shiftService->openShift($user['id'], $openingCash);
@@ -34,6 +37,25 @@ return function ($method, $path, $shiftService, $user) {
         }
     }
     
+    $redactShiftSummaryIfUnauthorized = function (array $summary) use ($user): array {
+        if (RoleMiddleware::hasPermission($user, 'settlement.view_profit')) {
+            return $summary;
+        }
+        if (isset($summary['sales_summary'])) {
+            $summary['sales_summary']['total_cogs'] = null;
+            $summary['sales_summary']['gross_profit'] = null;
+            $summary['sales_summary']['net_profit'] = null;
+        }
+        foreach (['hvs', 'peci'] as $g) {
+            if (isset($summary['sub_ledgers'][$g])) {
+                $summary['sub_ledgers'][$g]['total_cogs'] = null;
+                $summary['sub_ledgers'][$g]['gross_profit'] = null;
+                $summary['sub_ledgers'][$g]['net_profit'] = null;
+            }
+        }
+        return $summary;
+    };
+
     // POST /api/shifts/close - Close current shift
     if ($method === 'POST' && $path === '/close') {
         $data = json_decode(file_get_contents('php://input'), true) ?? [];
@@ -42,14 +64,19 @@ return function ($method, $path, $shiftService, $user) {
         $validator->required('shift_id')->required('closing_cash')->numeric('closing_cash');
         $validator->validate();
         
+        $closingCash = (float) $data['closing_cash'];
+        if ($closingCash < 0) {
+            Response::error('Uang fisik tutup kasir tidak boleh bernilai negatif', 400);
+        }
+
         try {
             $summary = $shiftService->closeShift(
                 $data['shift_id'],
                 $user['id'],
-                (float) $data['closing_cash'],
+                $closingCash,
                 $user['role'] ?? 'cashier'
             );
-            Response::success($summary, 'Shift berhasil ditutup');
+            Response::success($redactShiftSummaryIfUnauthorized($summary), 'Shift berhasil ditutup');
         } catch (\Exception $e) {
             Response::error($e->getMessage(), 400);
         }
@@ -59,7 +86,7 @@ return function ($method, $path, $shiftService, $user) {
     if ($method === 'GET' && preg_match('/^\/([a-f0-9-]+)\/summary$/', $path, $matches)) {
         try {
             $summary = $shiftService->getShiftSummary($matches[1]);
-            Response::success($summary);
+            Response::success($redactShiftSummaryIfUnauthorized($summary));
         } catch (\Exception $e) {
             Response::error($e->getMessage(), 400);
         }
