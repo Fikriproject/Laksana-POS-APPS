@@ -26,39 +26,41 @@ function App() {
         <ConfirmProvider>
           <UpdateProvider>
             <Router>
-            <div className="min-h-screen bg-background-light dark:bg-background-dark text-gray-900 dark:text-white overflow-hidden font-sans transition-colors duration-200">
+            <div className="min-h-dvh bg-paper text-ink overflow-x-clip font-sans transition-colors duration-200">
               <Toaster
                 position="top-right"
                 toastOptions={{
                   duration: 4000,
                   style: {
-                    background: '#333',
-                    color: '#fff',
+                    background: 'var(--color-paper-2)',
+                    color: 'var(--color-ink)',
+                    border: '1px solid var(--color-rule)',
+                    borderRadius: 'var(--radius-inner)',
                   },
                   success: {
                     iconTheme: {
-                      primary: '#10B981',
-                      secondary: 'white',
+                      primary: 'var(--color-success)',
+                      secondary: 'var(--color-paper-2)',
                     },
                     style: {
-                      background: '#F0FDF4',
-                      color: '#065F46',
-                      border: '1px solid #BBF7D0',
-                      fontWeight: 600
-                    }
+                      background: 'var(--color-success-bg)',
+                      color: 'var(--color-success-ink)',
+                      border: '1px solid var(--color-success)',
+                      fontWeight: 500,
+                    },
                   },
                   error: {
                     iconTheme: {
-                      primary: '#EF4444',
-                      secondary: 'white',
+                      primary: 'var(--color-error)',
+                      secondary: 'var(--color-paper-2)',
                     },
                     style: {
-                      background: '#FEF2F2',
-                      color: '#991B1B',
-                      border: '1px solid #FECACA',
-                      fontWeight: 600
-                    }
-                  }
+                      background: 'var(--color-error-bg)',
+                      color: 'var(--color-error-ink)',
+                      border: '1px solid var(--color-error)',
+                      fontWeight: 500,
+                    },
+                  },
                 }}
               />
               <Routes>
@@ -143,4 +145,3 @@ function App() {
 }
 
 export default App;
-

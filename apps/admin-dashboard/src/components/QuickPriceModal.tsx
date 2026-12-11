@@ -87,22 +87,22 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in overflow-y-auto">
-            <div className="bg-white dark:bg-[#1a1a26] rounded-2xl border border-slate-200 dark:border-[#282839] shadow-2xl w-full max-w-lg overflow-hidden my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-shade/70 p-4 overflow-y-auto">
+            <div className="bg-paper-2 rounded-2xl border border-rule w-full max-w-lg overflow-hidden my-auto">
                 {/* Header Modal */}
-                <div className="p-5 border-b border-slate-100 dark:border-[#282839] flex items-center justify-between bg-slate-50/70 dark:bg-[#161622]">
+                <div className="p-5 border-b border-rule flex items-center justify-between bg-paper-3">
                     <div className="flex items-center gap-3">
-                        <div className="size-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
+                        <div className="size-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
                             <span className="material-symbols-outlined text-[22px]">price_change</span>
                         </div>
                         <div>
-                            <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                            <h3 className="font-display text-sm font-medium text-ink flex items-center gap-2">
                                 <span>Ubah Harga Jual Barang</span>
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
+                                <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-soft text-primary">
                                     Kasir / Staff
                                 </span>
                             </h3>
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-muted">
                                 Sesuaikan harga eceran, grosir, dan reseller barang ini
                             </p>
                         </div>
@@ -110,36 +110,35 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-gray-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                        className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-paper transition-colors"
                     >
                         <span className="material-symbols-outlined text-[20px]">close</span>
                     </button>
                 </div>
 
                 {/* Info Ringkas Produk */}
-                <div className="p-4 mx-5 mt-5 rounded-xl bg-slate-50 dark:bg-[#13131c] border border-slate-200/80 dark:border-[#282839]">
+                <div className="dusk-well p-4 mx-5 mt-5">
                     <div className="flex items-start justify-between gap-2">
                         <div>
-                            <h4 className="text-sm font-bold text-gray-900 dark:text-white leading-snug">
+                            <h4 className="text-sm font-semibold text-ink leading-snug">
                                 {product.name}
                             </h4>
-                            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 font-mono mt-1">
+                            <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted tabular-nums mt-1">
                                 <span>SKU: {product.sku || '-'}</span>
-                                <span>•</span>
+                                <span aria-hidden="true">/</span>
                                 <span>Satuan: {product.base_unit || 'pcs'}</span>
-                                <span>•</span>
-                                <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                                <span aria-hidden="true">/</span>
+                                <span className="text-success-ink font-semibold">
                                     Stok: {product.stock_quantity} {product.base_unit || 'pcs'}
                                 </span>
                             </div>
                         </div>
 
-                        {/* Pintasan ke Modal Stok jika berhak */}
                         {canUpdateStock && onSwitchToStock && (
                             <button
                                 type="button"
                                 onClick={() => onSwitchToStock(product)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white text-xs font-bold flex items-center gap-1 transition-all shrink-0"
+                                className="px-2.5 py-1 rounded-lg bg-success-bg text-success-ink border border-rule hover:bg-success hover:text-primary-ink text-xs font-semibold flex items-center gap-1 transition-colors shrink-0"
                                 title="Buka modal input stok fisik"
                             >
                                 <span className="material-symbols-outlined text-[14px]">inventory</span>
@@ -148,11 +147,10 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                         )}
                     </div>
 
-                    {/* Jika punya izin lihat modal toko */}
                     {canViewCost && cost > 0 && (
-                        <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-white/5 flex items-center justify-between text-xs">
-                            <span className="text-slate-500">Harga Modal Kulakan:</span>
-                            <span className="font-mono font-bold text-gray-700 dark:text-slate-300">
+                        <div className="mt-2.5 pt-2 border-t border-rule flex items-center justify-between text-xs">
+                            <span className="text-muted">Harga Modal Kulakan:</span>
+                            <span className="tabular-nums font-bold text-ink">
                                 {formatRupiah(cost)}
                             </span>
                         </div>
@@ -162,21 +160,21 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                 {/* Form Inputs Harga */}
                 <form onSubmit={handleSave} className="p-5 space-y-4">
                     {/* 1. Harga Eceran (Utama) */}
-                    <div className="p-3.5 rounded-xl border-2 border-primary/20 bg-primary/5 dark:bg-primary/[0.03]">
+                    <div className="p-3.5 rounded-xl border border-primary/40 bg-primary-soft/50">
                         <div className="flex items-center justify-between mb-1">
-                            <label className="text-xs font-bold text-gray-900 dark:text-white uppercase flex items-center gap-1.5">
-                                <span className="size-2 rounded-full bg-primary" />
+                            <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                                <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
                                 1. Harga Jual Eceran (Utama) *
                             </label>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-soft text-primary">
                                 Wajib
                             </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                        <p className="text-[11px] text-muted mb-2">
                             Harga umum per {product.base_unit || 'pcs'} untuk pelanggan eceran
                         </p>
                         <div className="relative">
-                            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">
+                            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">
                                 Rp
                             </span>
                             <input
@@ -187,44 +185,44 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                                 value={price}
                                 onChange={e => setPrice(e.target.value)}
                                 placeholder="0"
-                                className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl text-lg font-black text-gray-900 dark:text-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                                className="w-full pl-10 pr-4 py-2.5 bg-paper-2 border border-rule rounded-xl text-lg font-bold text-ink tabular-nums focus:outline-none focus:border-primary transition-colors"
                                 autoFocus
                             />
                         </div>
-                        <div className="flex items-center justify-between mt-1.5 text-xs">
+                        <div className="flex items-center justify-between mt-1.5 text-xs tabular-nums">
                             <span className="font-semibold text-primary">
                                 Preview: {formatRupiah(numPrice)} / {product.base_unit || 'pcs'}
                             </span>
                             {canViewCost && cost > 0 && numPrice > 0 && (
-                                <span className={`text-[11px] font-bold ${numPrice < cost ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                    {numPrice < cost ? `⚠️ Di bawah modal (Rugi Rp ${formatRupiah(cost - numPrice).replace(/^Rp\s?/, '')})` : `Margin: Rp ${formatRupiah(numPrice - cost).replace(/^Rp\s?/, '')}`}
+                                <span className={`text-[11px] font-semibold ${numPrice < cost ? 'text-danger-ink' : 'text-success-ink'}`}>
+                                    {numPrice < cost ? `Di bawah modal (Rugi Rp ${formatRupiah(cost - numPrice).replace(/^Rp\s?/, '')})` : `Margin: Rp ${formatRupiah(numPrice - cost).replace(/^Rp\s?/, '')}`}
                                 </span>
                             )}
                         </div>
                     </div>
 
                     {/* 2. Harga Grosir */}
-                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#282839] bg-white dark:bg-[#161622]">
+                    <div className="p-3.5 rounded-xl border border-rule bg-paper">
                         <div className="flex items-center justify-between mb-1">
-                            <label className="text-xs font-bold text-gray-800 dark:text-gray-200 uppercase flex items-center gap-1.5">
-                                <span className="size-2 rounded-full bg-purple-500" />
+                            <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                                <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
                                 2. Harga Grosir (Opsional)
                             </label>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300">
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-soft text-primary">
                                 Grosir
                             </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                        <p className="text-[11px] text-muted mb-2">
                             Harga khusus bagi pelanggan yang beli dalam jumlah minimal
                         </p>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
-                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                <label className="block text-[11px] font-semibold text-muted mb-1">
                                     Harga Grosir / {product.base_unit || 'pcs'}
                                 </label>
                                 <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted">
                                         Rp
                                     </span>
                                     <input
@@ -234,12 +232,12 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                                         value={wholesalePrice}
                                         onChange={e => setWholesalePrice(e.target.value)}
                                         placeholder="Kosongkan jika tdk ada"
-                                        className="w-full pl-9 pr-3 py-2 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                                        className="w-full pl-9 pr-3 py-2 bg-paper-2 border border-rule rounded-xl text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-primary"
                                     />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                <label className="block text-[11px] font-semibold text-muted mb-1">
                                     Min. Beli Grosir ({product.base_unit || 'pcs'})
                                 </label>
                                 <div className="relative">
@@ -248,9 +246,9 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                                         min="1"
                                         value={wholesaleMinQty}
                                         onChange={e => setWholesaleMinQty(Math.max(1, parseInt(e.target.value) || 1))}
-                                        className="w-full px-3 py-2 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+                                        className="w-full px-3 py-2 bg-paper-2 border border-rule rounded-xl text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-primary"
                                     />
-                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-semibold">
+                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted font-semibold">
                                         {product.base_unit || 'pcs'}
                                     </span>
                                 </div>
@@ -258,12 +256,12 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                         </div>
 
                         {numWs !== null && numWs > 0 && (
-                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-white/5 text-[11px]">
-                                <span className="font-semibold text-purple-600 dark:text-purple-400">
+                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-rule text-[11px] tabular-nums">
+                                <span className="font-semibold text-primary">
                                     {formatRupiah(numWs)} (Min {wholesaleMinQty} {product.base_unit || 'pcs'})
                                 </span>
                                 {numPrice > 0 && (
-                                    <span className="text-slate-500">
+                                    <span className="text-muted">
                                         Lebih hemat Rp {formatRupiah(Math.max(0, numPrice - numWs)).replace(/^Rp\s?/, '')} dari ecer
                                     </span>
                                 )}
@@ -272,21 +270,21 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                     </div>
 
                     {/* 3. Harga Reseller */}
-                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#282839] bg-white dark:bg-[#161622]">
+                    <div className="p-3.5 rounded-xl border border-rule bg-paper">
                         <div className="flex items-center justify-between mb-1">
-                            <label className="text-xs font-bold text-gray-800 dark:text-gray-200 uppercase flex items-center gap-1.5">
-                                <span className="size-2 rounded-full bg-amber-500" />
+                            <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                                <span className="size-2 rounded-full bg-apricot" aria-hidden="true" />
                                 3. Harga Reseller (Opsional)
                             </label>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-apricot-bg text-apricot-ink">
                                 Reseller
                             </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                        <p className="text-[11px] text-muted mb-2">
                             Harga spesial per {product.base_unit || 'pcs'} untuk mitra reseller atau member terdaftar
                         </p>
                         <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted">
                                 Rp
                             </span>
                             <input
@@ -296,16 +294,16 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                                 value={resellerPrice}
                                 onChange={e => setResellerPrice(e.target.value)}
                                 placeholder="Kosongkan jika tdk ada harga reseller"
-                                className="w-full pl-9 pr-3 py-2 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                                className="w-full pl-9 pr-3 py-2 bg-paper-2 border border-rule rounded-xl text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-primary"
                             />
                         </div>
                         {numRs !== null && numRs > 0 && (
-                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-white/5 text-[11px]">
-                                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-rule text-[11px] tabular-nums">
+                                <span className="font-semibold text-apricot-ink">
                                     Reseller: {formatRupiah(numRs)} / {product.base_unit || 'pcs'}
                                 </span>
                                 {numPrice > 0 && (
-                                    <span className="text-slate-500">
+                                    <span className="text-muted">
                                         Selisih Rp {formatRupiah(Math.max(0, numPrice - numRs)).replace(/^Rp\s?/, '')}
                                     </span>
                                 )}
@@ -318,19 +316,19 @@ export const QuickPriceModal: React.FC<QuickPriceModalProps> = ({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-[#282839] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
+                            className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-rule text-ink hover:bg-paper-3 transition-colors"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             disabled={isSaving}
-                            className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/25 transition-all flex items-center gap-1.5"
+                            className="dusk-btn-primary px-5 py-2.5 text-xs min-h-0"
                         >
                             {isSaving ? (
                                 <>
-                                    <div className="size-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                    <span>Menyimpan...</span>
+                                    <div className="size-3.5 border-2 border-primary-ink/30 border-t-primary-ink rounded-full animate-spin motion-reduce:animate-none" />
+                                    <span>Menyimpan…</span>
                                 </>
                             ) : (
                                 <>

@@ -48,36 +48,36 @@ const LowStockReportModal = ({ isOpen, onClose, products, userRole }: LowStockRe
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl transition-colors">
-                <div className="p-6 border-b border-slate-200 dark:border-[#282839] flex justify-between items-center">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-white">Laporan Stok Menipis</h2>
-                    <button onClick={onClose} className="text-gray-500 dark:text-text-secondary hover:text-gray-900 dark:hover:text-white text-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-shade/70">
+            <div className="bg-paper-2 border border-rule rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col transition-colors">
+                <div className="p-6 border-b border-rule flex justify-between items-center">
+                    <h2 className="font-display text-xl font-medium text-ink">Laporan Stok Menipis</h2>
+                    <button onClick={onClose} className="text-muted hover:text-ink text-sm">
                         <span className="material-symbols-outlined">close</span>
                     </button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6">
                     {products.length === 0 ? (
-                        <div className="text-center text-gray-500 dark:text-text-secondary py-8">
+                        <div className="text-center text-muted py-8">
                             Tidak ada produk dengan stok menipis saat ini.
                         </div>
                     ) : (
                         <div className="space-y-4">
                             {products.map(product => (
-                                <div key={product.id} className="flex items-center justify-between p-4 bg-gray-50 dark:bg-[#151520] rounded-lg border border-slate-200 dark:border-[#282839] transition-colors">
+                                <div key={product.id} className="flex items-center justify-between p-4 bg-paper rounded-xl border border-rule transition-colors">
                                     <div>
-                                        <h3 className="font-bold text-gray-900 dark:text-white">{product.name}</h3>
-                                        <p className="text-sm text-gray-500 dark:text-text-secondary">SKU: {product.sku}</p>
-                                        <div className="flex gap-4 mt-2 text-sm">
-                                            <span className="text-red-500 dark:text-red-400">Sisa: {product.stock_quantity}</span>
-                                            <span className="text-gray-500 dark:text-text-secondary">Min: {product.low_stock_threshold}</span>
+                                        <h3 className="font-semibold text-ink">{product.name}</h3>
+                                        <p className="text-sm text-muted tabular-nums">SKU: {product.sku}</p>
+                                        <div className="flex gap-4 mt-2 text-sm tabular-nums">
+                                            <span className="text-danger-ink font-medium">Sisa: {product.stock_quantity}</span>
+                                            <span className="text-muted">Min: {product.low_stock_threshold}</span>
                                         </div>
                                     </div>
                                     {userRole === 'admin' ? (
                                         <button
                                             onClick={() => handleRestock(product)}
-                                            className="px-4 py-2 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white rounded-lg transition-colors text-sm font-bold flex items-center gap-2"
+                                            className="px-4 py-2 bg-success-bg text-success-ink border border-rule hover:bg-success hover:text-primary-ink rounded-lg transition-colors text-sm font-semibold flex items-center gap-2"
                                         >
                                             <span className="material-symbols-outlined text-sm">add_box</span>
                                             Isi Stok
@@ -86,10 +86,10 @@ const LowStockReportModal = ({ isOpen, onClose, products, userRole }: LowStockRe
                                         <button
                                             onClick={() => handleReport(product)}
                                             disabled={reportingId === product.id}
-                                            className="px-4 py-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg transition-colors text-sm font-bold flex items-center gap-2"
+                                            className="px-4 py-2 bg-primary-soft text-primary border border-rule hover:bg-primary hover:text-primary-ink rounded-lg transition-colors text-sm font-semibold flex items-center gap-2"
                                         >
                                             {reportingId === product.id ? (
-                                                <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
+                                                <span className="material-symbols-outlined animate-spin motion-reduce:animate-none text-sm">refresh</span>
                                             ) : (
                                                 <span className="material-symbols-outlined text-sm">campaign</span>
                                             )}
@@ -102,10 +102,10 @@ const LowStockReportModal = ({ isOpen, onClose, products, userRole }: LowStockRe
                     )}
                 </div>
 
-                <div className="p-6 border-t border-slate-200 dark:border-[#282839] flex justify-end">
+                <div className="p-6 border-t border-rule flex justify-end">
                     <button
                         onClick={onClose}
-                        className="px-4 py-2 bg-slate-200 dark:bg-[#282839] text-gray-900 dark:text-white rounded-lg hover:bg-slate-300 dark:hover:bg-[#32324a] transition-colors font-medium"
+                        className="px-4 py-2 bg-paper-3 border border-rule text-ink rounded-lg hover:bg-paper transition-colors font-medium text-sm"
                     >
                         Tutup
                     </button>

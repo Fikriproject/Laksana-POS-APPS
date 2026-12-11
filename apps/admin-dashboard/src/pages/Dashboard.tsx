@@ -2,14 +2,12 @@ import { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import api from '../services/api';
 import Header from '../components/Header';
-import StatCard from '../components/StatCard';
 import { DashboardContextType } from '../layouts/DashboardLayout';
 import ChartSection from '../components/ChartSection';
 import TopSellingProducts from '../components/TopSellingProducts';
 import RecentTransactions from '../components/RecentTransactions';
 import LowStockReportModal from '../components/LowStockReportModal';
 import { formatRupiah } from '../utils/format';
-
 import { useAuth } from '../context/AuthContext';
 
 const formatLocalDate = (d: Date) => {
@@ -79,7 +77,6 @@ const Dashboard = () => {
 
                 setLowStockProducts(lowStockRes.data?.data || []);
 
-                // Process chart data jika berhak melihat pendapatan
                 if (chartRes && chartRes.data?.data) {
                     const salesData = chartRes.data.data;
                     const last7Days: string[] = [];
@@ -101,20 +98,19 @@ const Dashboard = () => {
                 }
 
                 let topProductsList = topProductsRes.data?.data || [];
-                // Fallback jika hari ini belum ada produk terjual, tampilkan all-time top selling
                 if (topProductsList.length === 0) {
                     try {
                         const fallbackRes = await api.get('/products/top-selling?limit=5');
                         topProductsList = fallbackRes.data?.data || [];
                     } catch {
-                        // ignore fallback error
+                        // Abaikan jika fallback gagal
                     }
                 }
                 setTopProducts(topProductsList);
                 setRecentTransactions(recentRes.data?.data?.orders || []);
 
             } catch (error) {
-                console.error("Failed to fetch dashboard stats", error);
+                console.error('Failed to fetch dashboard stats', error);
             } finally {
                 setLoading(false);
             }
@@ -124,80 +120,73 @@ const Dashboard = () => {
     }, [user?.role, canViewFinancials]);
 
     return (
-        <div className="flex flex-col gap-8 w-full p-8 max-w-7xl mx-auto">
-            {/* Header */}
+        <div className="flex flex-col gap-6 sm:gap-8 w-full p-4 sm:p-8 max-w-7xl mx-auto">
             <Header onMenuClick={toggleSidebar} />
 
-            {/* Kartu Ringkasan KPI Utama (Seragam dengan Rekap Harian) */}
-            <section className={`grid grid-cols-2 ${canViewFinancials ? 'lg:grid-cols-4' : 'lg:grid-cols-2'} gap-3 sm:gap-4`}>
-                {/* 1. Omset Penjualan Bersih */}
+            {/* Ruled KPI Tally */}
+            <section
+                aria-label="Ringkasan performa hari ini"
+                className={`bg-paper-2 border border-rule rounded-xl grid grid-cols-1 sm:grid-cols-2 ${canViewFinancials ? 'lg:grid-cols-4' : ''} divide-y sm:divide-y-0 sm:divide-x divide-rule overflow-hidden`}
+            >
                 {canViewFinancials && (
-                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
-                        <div className="flex items-center justify-between text-gray-500 mb-2">
-                            <span className="text-xs font-semibold">Penjualan Bersih (Omset)</span>
-                            <div className="size-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
-                                <span className="material-symbols-outlined text-[18px]">payments</span>
-                            </div>
+                    <div className="p-5 flex flex-col justify-between gap-2">
+                        <div className="flex items-center gap-2 text-muted text-sm font-medium">
+                            <span className="material-symbols-outlined text-[18px] text-primary">payments</span>
+                            <span>Penjualan Bersih</span>
                         </div>
-                        <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
-                            {loading ? "..." : formatRupiah(stats.revenue)}
+                        <p className="font-display text-xl sm:text-2xl font-medium text-ink num">
+                            {loading ? '…' : formatRupiah(stats.revenue)}
                         </p>
-                        <p className="text-[11px] text-gray-400 mt-1">
-                            {stats.transactions} Transaksi Hari Ini
+                        <p className="text-xs text-muted num">
+                            {stats.transactions} transaksi hari ini
                         </p>
                     </div>
                 )}
 
-                {/* 2. Total Transaksi */}
-                <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
-                    <div className="flex items-center justify-between text-gray-500 mb-2">
-                        <span className="text-xs font-semibold">Total Transaksi</span>
-                        <div className="size-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
-                            <span className="material-symbols-outlined text-[18px]">receipt_long</span>
-                        </div>
+                <div className="p-5 flex flex-col justify-between gap-2">
+                    <div className="flex items-center gap-2 text-muted text-sm font-medium">
+                        <span className="material-symbols-outlined text-[18px] text-primary">receipt_long</span>
+                        <span>Total Transaksi</span>
                     </div>
-                    <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
-                        {loading ? "..." : stats.transactions.toLocaleString('id-ID')}
+                    <p className="font-display text-xl sm:text-2xl font-medium text-ink num">
+                        {loading ? '…' : stats.transactions.toLocaleString('id-ID')}
                     </p>
-                    <p className="text-[11px] text-gray-400 mt-1">
+                    <p className="text-xs text-muted">
                         Aktivitas kasir hari ini
                     </p>
                 </div>
 
-                {/* 3. Stok Tipis & Habis */}
-                <div
+                <button
+                    type="button"
                     onClick={() => setIsStockModalOpen(true)}
-                    className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between cursor-pointer hover:border-amber-400 dark:hover:border-amber-500 transition-all group"
+                    className="p-5 flex flex-col justify-between gap-2 text-left hover:bg-paper-3 transition-colors"
                 >
-                    <div className="flex items-center justify-between text-gray-500 mb-2">
-                        <span className="text-xs font-semibold">Stok Tipis & Habis</span>
-                        <div className="size-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <span className="material-symbols-outlined text-[18px]">warning</span>
-                        </div>
+                    <div className="flex items-center justify-between gap-2 text-muted text-sm font-medium w-full">
+                        <span className="flex items-center gap-2">
+                            <span className="material-symbols-outlined text-[18px] text-apricot">warning</span>
+                            <span>Stok Tipis &amp; Habis</span>
+                        </span>
+                        <span className="material-symbols-outlined text-[16px] text-muted">arrow_forward</span>
                     </div>
-                    <p className="text-lg sm:text-2xl font-black text-amber-600 dark:text-amber-400">
-                        {loading ? "..." : `${stats.lowStock} Barang`}
+                    <p className="font-display text-xl sm:text-2xl font-medium text-apricot-ink num">
+                        {loading ? '…' : `${stats.lowStock} Barang`}
                     </p>
-                    <p className="text-[11px] text-gray-400 mt-1 flex items-center gap-1">
-                        <span>{stats.lowStock > 0 ? "Perlu restock segera" : "Semua stok aman"}</span>
-                        <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                    <p className="text-xs text-muted">
+                        {stats.lowStock > 0 ? 'Perlu restock segera' : 'Semua stok aman'}
                     </p>
-                </div>
+                </button>
 
-                {/* 4. LABA BERSIH (Hero Card Hijau Kontras) */}
                 {canViewFinancials && (
-                    <div className="bg-emerald-600 dark:bg-emerald-600 rounded-2xl p-4 sm:p-5 text-white shadow-lg shadow-emerald-600/25 relative overflow-hidden flex flex-col justify-between">
-                        <div className="flex items-center justify-between text-emerald-100 mb-2">
-                            <span className="text-xs font-bold uppercase tracking-wider">LABA BERSIH HARI INI</span>
-                            <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center">
-                                <span className="material-symbols-outlined text-[18px]">trending_up</span>
-                            </div>
+                    <div className="p-5 flex flex-col justify-between gap-2 bg-success-bg/50">
+                        <div className="flex items-center gap-2 text-success-ink text-sm font-medium">
+                            <span className="material-symbols-outlined text-[18px]">trending_up</span>
+                            <span>Laba Bersih Hari Ini</span>
                         </div>
-                        <p className="text-lg sm:text-2xl font-black text-white">
-                            {loading ? "..." : formatRupiah(stats.netProfit)}
+                        <p className="font-display text-xl sm:text-2xl font-medium text-success-ink num">
+                            {loading ? '…' : formatRupiah(stats.netProfit)}
                         </p>
-                        <p className="text-[11px] text-emerald-100 mt-1">
-                            Keuntungan riil masuk kantong
+                        <p className="text-xs text-success-ink/80">
+                            Keuntungan bersih masuk kas
                         </p>
                     </div>
                 )}
@@ -210,12 +199,10 @@ const Dashboard = () => {
                 userRole={user?.role}
             />
 
-            {/* Chart Section (Hanya untuk Admin / Manager) */}
             {canViewFinancials && (
                 <ChartSection data={chartData} />
             )}
 
-            {/* Bottom Section */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-8">
                 <TopSellingProducts products={topProducts} />
                 <RecentTransactions transactions={recentTransactions} />
@@ -225,4 +212,3 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
-

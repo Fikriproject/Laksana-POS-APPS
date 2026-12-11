@@ -116,9 +116,9 @@ const EmployeeTransactionsModal: React.FC<EmployeeTransactionsModalProps> = ({
 
         if (shouldUseUsb) {
             try {
-                toast.loading('Mencetak struk via USB OTG...', { id: 'reprint-job' });
+                toast.loading('Mencetak struk via USB OTG…', { id: 'reprint-job' });
                 await printReceiptUsb(orderData, printerConfig);
-                toast.success('Struk berhasil dicetak via USB OTG!', { id: 'reprint-job', icon: '🖨️' });
+                toast.success('Struk berhasil dicetak via USB OTG!', { id: 'reprint-job' });
                 return;
             } catch (usbErr: any) {
                 console.error('Gagal cetak via USB OTG:', usbErr);
@@ -134,104 +134,104 @@ const EmployeeTransactionsModal: React.FC<EmployeeTransactionsModalProps> = ({
     if (!isOpen) return null;
 
     return createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-surface-dark rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-shade/70">
+            <div className="bg-paper-2 border border-rule rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-[#282839]">
+                <div className="flex items-center justify-between p-6 border-b border-rule">
                     <div>
-                        <h2 className="text-xl font-bold text-gray-900 dark:text-white">Riwayat Transaksi</h2>
-                        <p className="text-sm text-gray-500 dark:text-text-secondary">
+                        <h2 className="font-display text-xl font-medium text-ink">Riwayat Transaksi</h2>
+                        <p className="text-sm text-muted">
                             Karyawan: <span className="font-medium text-primary">{employeeName}</span>
                         </p>
                     </div>
                     <button
                         onClick={onClose}
-                        className="p-2 text-gray-500 hover:text-gray-700 dark:text-text-secondary dark:hover:text-white transition-colors rounded-lg hover:bg-slate-100 dark:hover:bg-white/5"
+                        className="p-2 text-muted hover:text-ink transition-colors rounded-lg hover:bg-paper-3"
                     >
                         <span className="material-symbols-outlined">close</span>
                     </button>
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 overflow-y-auto p-6 bg-slate-50 dark:bg-[#16161f]/50">
+                <div className="flex-1 overflow-y-auto p-6 bg-paper">
                     {loading ? (
                         <div className="flex items-center justify-center py-12">
-                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                            <span className="ml-3 text-gray-500">Memuat data...</span>
+                            <div className="animate-spin motion-reduce:animate-none rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                            <span className="ml-3 text-muted">Memuat data…</span>
                         </div>
                     ) : error ? (
-                        <div className="text-center py-12 text-red-500">
+                        <div className="text-center py-12 text-danger">
                             <span className="material-symbols-outlined text-4xl mb-2">error</span>
                             <p>{error}</p>
                         </div>
                     ) : transactions.length === 0 ? (
-                        <div className="text-center py-12 text-gray-500 dark:text-text-secondary">
-                            <span className="material-symbols-outlined text-4xl mb-2 text-gray-400">receipt_long</span>
+                        <div className="text-center py-12 text-muted">
+                            <span className="material-symbols-outlined text-4xl mb-2 opacity-60">receipt_long</span>
                             <p>Tidak ada riwayat transaksi ditemukan untuk periode ini.</p>
                         </div>
                     ) : (
                         <div className="space-y-4">
                             {transactions.map((trx) => (
-                                <div key={trx.id} className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-                                    <div className="flex flex-col md:flex-row justify-between gap-4 mb-4 border-b border-slate-100 dark:border-[#282839] pb-4">
+                                <div key={trx.id} className="dusk-surface p-4">
+                                    <div className="flex flex-col md:flex-row justify-between gap-4 mb-4 border-b border-rule pb-4">
                                         <div>
                                             <div className="flex items-center gap-2 mb-1">
-                                                <span className="font-mono font-bold text-gray-900 dark:text-white">{trx.order_number}</span>
-                                                <span className="px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400 rounded-full">
+                                                <span className="tabular-nums font-bold text-ink">{trx.order_number}</span>
+                                                <span className="px-2 py-0.5 text-xs font-medium bg-success-bg text-success-ink rounded-full">
                                                     Selesai
                                                 </span>
                                             </div>
-                                            <p className="text-xs text-gray-500 dark:text-text-secondary">{new Date(trx.transaction_date).toLocaleString('id-ID')}</p>
+                                            <p className="text-xs text-muted tabular-nums">{new Date(trx.transaction_date).toLocaleString('id-ID')}</p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-sm text-gray-500 dark:text-text-secondary">Total</p>
-                                            <p className="text-lg font-bold text-primary">{formatRupiah(Number(trx.total_amount))}</p>
+                                            <p className="text-sm text-muted">Total</p>
+                                            <p className="text-lg font-bold text-primary tabular-nums">{formatRupiah(Number(trx.total_amount))}</p>
                                         </div>
                                     </div>
 
                                     {/* Items */}
                                     <div className="mb-4">
-                                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Item Terjual</p>
+                                        <p className="text-xs font-semibold text-muted mb-2">Item Terjual</p>
                                         <div className="space-y-2">
                                             {trx.items && trx.items.map((item, idx) => (
                                                 <div key={idx} className="flex justify-between text-sm">
                                                     <div className="flex gap-2">
-                                                        <span className="text-gray-900 dark:text-white font-medium">{item.product_name}</span>
-                                                        <span className="text-gray-500 dark:text-text-secondary">x{item.quantity}</span>
+                                                        <span className="text-ink font-medium">{item.product_name}</span>
+                                                        <span className="text-muted tabular-nums">x{item.quantity}</span>
                                                     </div>
-                                                    <span className="text-gray-900 dark:text-white">{formatRupiah(Number(item.subtotal))}</span>
+                                                    <span className="text-ink tabular-nums">{formatRupiah(Number(item.subtotal))}</span>
                                                 </div>
                                             ))}
                                         </div>
                                     </div>
 
                                     {/* Footer Details */}
-                                    <div className="flex flex-wrap gap-4 text-xs text-gray-500 dark:text-text-secondary bg-gray-50 dark:bg-black/20 rounded p-3">
+                                    <div className="flex flex-wrap gap-4 text-xs text-muted bg-paper-3 rounded-lg p-3 tabular-nums">
                                         <div className="flex gap-1">
                                             <span>Bayar:</span>
-                                            <span className="font-medium text-gray-900 dark:text-white">{formatRupiah(Number(trx.payment_amount))}</span>
+                                            <span className="font-medium text-ink">{formatRupiah(Number(trx.payment_amount))}</span>
                                         </div>
                                         <div className="flex gap-1">
                                             <span>Kembali:</span>
-                                            <span className="font-medium text-gray-900 dark:text-white">{formatRupiah(Number(trx.change_amount))}</span>
+                                            <span className="font-medium text-ink">{formatRupiah(Number(trx.change_amount))}</span>
                                         </div>
                                         {Number(trx.discount_amount) > 0 && (
                                             <div className="flex gap-1">
                                                 <span>Diskon:</span>
-                                                <span className="font-medium text-red-500">-{formatRupiah(Number(trx.discount_amount))}</span>
+                                                <span className="font-medium text-danger-ink">-{formatRupiah(Number(trx.discount_amount))}</span>
                                             </div>
                                         )}
                                         <div className="flex gap-1 ml-auto">
                                             <span>Metode:</span>
-                                            <span className="font-medium text-gray-900 dark:text-white capitalize">{trx.payment_method || 'Tunai'}</span>
+                                            <span className="font-medium text-ink capitalize">{trx.payment_method || 'Tunai'}</span>
                                         </div>
                                     </div>
 
                                     {/* View Receipt Button */}
-                                    <div className="flex justify-end mt-3 pt-3 border-t border-slate-100 dark:border-[#282839]">
+                                    <div className="flex justify-end mt-3 pt-3 border-t border-rule">
                                         <button
                                             onClick={() => setViewingReceipt(trx)}
-                                            className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/10 rounded-lg transition-colors"
+                                            className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary-soft rounded-lg transition-colors"
                                         >
                                             <span className="material-symbols-outlined text-[18px]">receipt_long</span>
                                             Lihat Nota
@@ -247,35 +247,34 @@ const EmployeeTransactionsModal: React.FC<EmployeeTransactionsModalProps> = ({
             {/* Receipt Preview Modal */}
             {
                 viewingReceipt && (
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setViewingReceipt(null)}>
-                        <div className="bg-white rounded-lg shadow-2xl max-h-[90vh] overflow-y-auto w-full max-w-md relative flex flex-col" onClick={e => e.stopPropagation()}>
-                            <div className="flex justify-between items-center p-4 border-b hide-print bg-gray-50 sticky top-0 z-10">
-                                <h3 className="font-bold text-lg text-gray-900">Nota Preview</h3>
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-shade/80" onClick={() => setViewingReceipt(null)}>
+                        <div className="bg-paper-2 border border-rule rounded-xl max-h-[90vh] overflow-y-auto w-full max-w-md relative flex flex-col" onClick={e => e.stopPropagation()}>
+                            <div className="flex justify-between items-center p-4 border-b border-rule hide-print bg-paper-3 sticky top-0 z-10">
+                                <h3 className="font-display font-medium text-lg text-ink">Nota Preview</h3>
                                 <div className="flex gap-2">
                                     <button
                                         onClick={handlePrintReceipt}
-                                        className="flex items-center gap-1 bg-primary text-white px-3 py-1.5 rounded-lg text-sm font-bold hover:bg-primary/90 transition-colors shadow-sm"
+                                        className="dusk-btn-primary px-3 py-1.5 min-h-0 text-sm"
                                     >
                                         <span className="material-symbols-outlined text-[18px]">print</span>
                                         Print Nota
                                     </button>
                                     <button
                                         onClick={() => setViewingReceipt(null)}
-                                        className="p-1.5 text-gray-500 hover:text-red-500 transition-colors"
+                                        className="p-1.5 text-muted hover:text-danger transition-colors"
                                     >
                                         <span className="material-symbols-outlined">close</span>
                                     </button>
                                 </div>
                             </div>
-                            <div className="p-4 bg-gray-200/50 flex justify-center min-h-[400px]">
+                            <div className="p-4 bg-paper flex justify-center min-h-[400px]">
                                 <PrintableReceipt
                                     order={{
                                         ...viewingReceipt,
                                         created_at: viewingReceipt.transaction_date,
                                         amount_paid: viewingReceipt.payment_amount,
-                                        // Map other fields as necessary if names differ
                                     }}
-                                    className="!block shadow-lg w-full max-w-[80mm] mx-auto min-h-0"
+                                    className="!block border border-rule w-full max-w-[80mm] mx-auto min-h-0"
                                 />
                             </div>
                         </div>

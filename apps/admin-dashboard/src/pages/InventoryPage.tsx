@@ -256,31 +256,31 @@ const InventoryPage = () => {
     };
 
     return (
-        <div className="flex h-screen w-full overflow-hidden bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-white">
+        <div className="flex h-screen w-full overflow-hidden bg-paper font-sans text-ink">
 
             <main className="flex-1 flex flex-col h-full overflow-hidden relative">
                 {/* Header */}
-                <header className="flex-shrink-0 px-4 md:px-8 py-4 md:py-6 flex flex-col gap-4 border-b border-slate-200 dark:border-[#282839] bg-white dark:bg-[#111118] transition-colors">
+                <header className="flex-shrink-0 px-4 md:px-8 py-4 md:py-5 flex flex-col gap-3 border-b border-rule bg-paper-2 transition-colors">
                     <div className="flex items-center gap-2 text-sm">
                         <button
                             onClick={toggleSidebar}
-                            className="p-1.5 mr-2 text-gray-500 dark:text-text-secondary hover:text-primary transition-colors rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 shrink-0" title="Buka Menu"
+                            className="p-1.5 mr-2 text-muted hover:text-primary transition-colors rounded-lg hover:bg-paper-3 shrink-0" title="Buka Menu"
                         >
                             <span className="material-symbols-outlined">menu</span>
                         </button>
-                        <span className="text-gray-500 dark:text-[#9d9db9]">Beranda</span>
-                        <span className="text-gray-400 dark:text-[#585870]">/</span>
-                        <span className="text-gray-900 dark:text-white font-medium">Inventaris</span>
+                        <span className="text-muted">Beranda</span>
+                        <span className="text-rule">/</span>
+                        <span className="text-ink font-medium">Inventaris</span>
                     </div>
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
                         <div className="flex flex-col gap-1">
-                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Manajemen Inventaris</h1>
-                            <p className="text-gray-500 dark:text-[#9d9db9] text-sm max-w-2xl">Kelola stok, kategori, dan lihat riwayat trasaksi barang.</p>
+                            <h1 className="font-display text-2xl md:text-3xl font-medium tracking-tight text-ink">Manajemen Inventaris</h1>
+                            <p className="text-muted text-sm max-w-2xl">Kelola stok, kategori, dan lihat riwayat transaksi barang.</p>
                         </div>
                         <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto justify-end">
                             <button
                                 onClick={handleExportCSV}
-                                className="flex items-center justify-center gap-1.5 rounded-xl h-10 px-4 bg-white dark:bg-[#282839] border border-slate-200 dark:border-[#3b3c54] text-gray-900 dark:text-white text-xs sm:text-sm font-semibold hover:bg-gray-50 dark:hover:bg-[#323246] transition-colors"
+                                className="flex items-center justify-center gap-1.5 rounded-xl h-10 px-4 bg-paper border border-rule text-ink text-xs sm:text-sm font-semibold hover:bg-paper-3 transition-colors"
                             >
                                 <span className="material-symbols-outlined text-[18px]">file_download</span>
                                 <span>Ekspor CSV</span>
@@ -291,50 +291,50 @@ const InventoryPage = () => {
                     </div>
                 </header>
 
-                <div className="flex-1 overflow-y-auto px-8 pb-8 pt-6">
+                <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-8 pt-6">
                     <div className="max-w-[1400px] w-full mx-auto flex flex-col gap-6">
                         {/* Main Tabs Card */}
-                        <div className="flex flex-col bg-white dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-[#3b3c54] overflow-visible transition-colors">
-                            <div className="border-b border-slate-200 dark:border-[#3b3c54] px-6 overflow-x-auto no-scrollbar">
-                                <nav className="flex gap-8 -mb-px whitespace-nowrap">
-                                    <button onClick={() => setActiveTab('purchase')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-bold text-sm transition-all ${activeTab === 'purchase' ? 'border-emerald-500 text-emerald-500' : 'border-transparent text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white'}`}>
+                        <div className="dusk-surface flex flex-col overflow-visible transition-colors">
+                            <div className="border-b border-rule px-6 overflow-x-auto no-scrollbar">
+                                <nav className="flex gap-7 -mb-px whitespace-nowrap">
+                                    <button onClick={() => setActiveTab('purchase')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-semibold text-sm transition-colors ${activeTab === 'purchase' ? 'border-success text-success-ink' : 'border-transparent text-muted hover:text-ink'}`}>
                                         <span className="material-symbols-outlined">document_scanner</span> Scan / Input Nota
                                     </button>
-                                    <button onClick={() => setActiveTab('in')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-bold text-sm transition-all ${activeTab === 'in' ? 'border-primary text-primary' : 'border-transparent text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white'}`}>
+                                    <button onClick={() => setActiveTab('in')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-semibold text-sm transition-colors ${activeTab === 'in' ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-ink'}`}>
                                         <span className="material-symbols-outlined">download</span> Masuk Stok
                                     </button>
-                                    <button onClick={() => setActiveTab('out')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-bold text-sm transition-all ${activeTab === 'out' ? 'border-red-500 text-red-500' : 'border-transparent text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white'}`}>
+                                    <button onClick={() => setActiveTab('out')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-semibold text-sm transition-colors ${activeTab === 'out' ? 'border-danger text-danger' : 'border-transparent text-muted hover:text-ink'}`}>
                                         <span className="material-symbols-outlined">upload</span> Keluar Stok
                                     </button>
-                                    <button onClick={() => setActiveTab('opname')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-bold text-sm transition-all ${activeTab === 'opname' ? 'border-amber-500 text-amber-500' : 'border-transparent text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white'}`}>
+                                    <button onClick={() => setActiveTab('opname')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-semibold text-sm transition-colors ${activeTab === 'opname' ? 'border-apricot text-apricot-ink' : 'border-transparent text-muted hover:text-ink'}`}>
                                         <span className="material-symbols-outlined">fact_check</span> Opname Stok
                                     </button>
-                                    <button onClick={() => setActiveTab('categories')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-bold text-sm transition-all ${activeTab === 'categories' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white'}`}>
+                                    <button onClick={() => setActiveTab('categories')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-semibold text-sm transition-colors ${activeTab === 'categories' ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-ink'}`}>
                                         <span className="material-symbols-outlined">category</span> Kategori
                                     </button>
-                                    <button onClick={() => setActiveTab('reports')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-bold text-sm transition-all ${activeTab === 'reports' ? 'border-purple-500 text-purple-500' : 'border-transparent text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white'}`}>
+                                    <button onClick={() => setActiveTab('reports')} className={`flex items-center gap-2 py-4 px-1 border-b-[3px] font-semibold text-sm transition-colors ${activeTab === 'reports' ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-ink'}`}>
                                         <span className="material-symbols-outlined">campaign</span> Laporan Stok
                                     </button>
                                 </nav>
                             </div>
 
-                            <div className="p-6 bg-gray-50 dark:bg-[#16161f] transition-colors">
+                            <div className="p-6 bg-paper transition-colors">
                                 {activeTab === 'purchase' ? (
                                     <PurchaseInvoiceScanner onCommitted={fetchLogs} />
                                 ) : activeTab === 'categories' ? (
                                     <div className="flex flex-col gap-4">
                                         <div className="flex justify-between items-center">
-                                            <h3 className="text-gray-900 dark:text-white font-bold">Kategori Produk</h3>
+                                            <h3 className="font-display text-ink font-medium text-base">Kategori Produk</h3>
                                             <button
                                                 onClick={() => setIsCategoryModalOpen(true)}
-                                                className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 transition-colors flex items-center gap-2"
+                                                className="dusk-btn-primary px-4 py-2 text-sm min-h-0"
                                             >
                                                 <span className="material-symbols-outlined text-[18px]">add</span> Tambah Kategori
                                             </button>
                                         </div>
-                                        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-[#3b3c54]">
-                                            <table className="w-full text-left text-sm text-gray-500 dark:text-[#9d9db9]">
-                                                <thead className="bg-gray-100 dark:bg-[#1c1c27] text-gray-900 dark:text-white uppercase text-xs font-semibold">
+                                        <div className="overflow-x-auto rounded-lg border border-rule bg-paper-2">
+                                            <table className="w-full text-left text-sm text-muted">
+                                                <thead className="bg-paper-3 text-ink text-xs font-semibold border-b border-rule">
                                                     <tr>
                                                         <th className="px-6 py-3">ID</th>
                                                         <th className="px-6 py-3">Nama</th>
@@ -342,13 +342,13 @@ const InventoryPage = () => {
                                                         <th className="px-6 py-3 text-right">Produk</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-slate-200 dark:divide-[#3b3c54]">
+                                                <tbody className="divide-y divide-rule">
                                                     {categories.map(cat => (
-                                                        <tr key={cat.id} className="hover:bg-gray-100 dark:hover:bg-[#1c1c27] transition-colors">
-                                                            <td className="px-6 py-4">{cat.id}</td>
-                                                            <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{cat.name}</td>
+                                                        <tr key={cat.id} className="hover:bg-paper transition-colors">
+                                                            <td className="px-6 py-4 tabular-nums">{cat.id}</td>
+                                                            <td className="px-6 py-4 font-medium text-ink">{cat.name}</td>
                                                             <td className="px-6 py-4">{cat.slug}</td>
-                                                            <td className="px-6 py-4 text-right">{cat.product_count}</td>
+                                                            <td className="px-6 py-4 text-right tabular-nums">{cat.product_count}</td>
                                                         </tr>
                                                     ))}
                                                 </tbody>
@@ -357,13 +357,13 @@ const InventoryPage = () => {
                                     </div>
                                 ) : activeTab === 'reports' ? (
                                     <div className="flex flex-col gap-4">
-                                        <h3 className="text-gray-900 dark:text-white font-bold flex items-center gap-2">
-                                            <span className="material-symbols-outlined text-purple-500">campaign</span>
+                                        <h3 className="font-display text-ink font-medium text-base flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-primary">campaign</span>
                                             Laporan Stok Menipis (Pending)
                                         </h3>
-                                        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-[#3b3c54]">
-                                            <table className="w-full text-left text-sm text-gray-500 dark:text-[#9d9db9]">
-                                                <thead className="bg-gray-100 dark:bg-[#1c1c27] text-gray-900 dark:text-white uppercase text-xs font-semibold">
+                                        <div className="overflow-x-auto rounded-lg border border-rule bg-paper-2">
+                                            <table className="w-full text-left text-sm text-muted">
+                                                <thead className="bg-paper-3 text-ink text-xs font-semibold border-b border-rule">
                                                     <tr>
                                                         <th className="px-6 py-3">Waktu</th>
                                                         <th className="px-6 py-3">Produk</th>
@@ -373,14 +373,14 @@ const InventoryPage = () => {
                                                         <th className="px-6 py-3 text-right">Aksi</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-slate-200 dark:divide-[#3b3c54]">
+                                                <tbody className="divide-y divide-rule">
                                                     {stockReports.length === 0 ? (
                                                         <tr><td colSpan={6} className="p-6 text-center">Tidak ada laporan pending.</td></tr>
                                                     ) : stockReports.map(report => (
-                                                        <tr key={report.id} className="hover:bg-gray-100 dark:hover:bg-[#1c1c27] transition-colors">
-                                                            <td className="px-6 py-4">{new Date(report.created_at).toLocaleString('id-ID')}</td>
-                                                            <td className="px-6 py-4 font-bold text-gray-900 dark:text-white">{report.product_name}</td>
-                                                            <td className="px-6 py-4 font-mono">{report.sku}</td>
+                                                        <tr key={report.id} className="hover:bg-paper transition-colors">
+                                                            <td className="px-6 py-4 tabular-nums">{new Date(report.created_at).toLocaleString('id-ID')}</td>
+                                                            <td className="px-6 py-4 font-semibold text-ink">{report.product_name}</td>
+                                                            <td className="px-6 py-4 tabular-nums">{report.sku}</td>
                                                             <td className="px-6 py-4">{report.reporter_name}</td>
                                                             <td className="px-6 py-4 italic">{report.notes}</td>
                                                             <td className="px-6 py-4 text-right flex justify-end gap-2">
@@ -394,14 +394,14 @@ const InventoryPage = () => {
                                                                             if (found) handleProductSelect(found);
                                                                         });
                                                                     }}
-                                                                    className="text-primary hover:text-white font-bold text-xs border border-primary/50 hover:border-primary hover:bg-primary px-3 py-1 rounded-full transition-colors flex items-center gap-1"
+                                                                    className="text-primary hover:bg-primary hover:text-primary-ink font-semibold text-xs border border-rule px-3 py-1 rounded-full transition-colors flex items-center gap-1"
                                                                 >
                                                                     <span className="material-symbols-outlined text-[16px]">add_box</span>
                                                                     Isi Stok
                                                                 </button>
                                                                 <button
                                                                     onClick={() => handleResolveReport(report.id)}
-                                                                    className="text-emerald-500 hover:text-white font-bold text-xs border border-emerald-500/50 hover:border-emerald-500 hover:bg-emerald-500 px-3 py-1 rounded-full transition-colors flex items-center gap-1"
+                                                                    className="text-success-ink bg-success-bg hover:bg-success hover:text-primary-ink font-semibold text-xs border border-rule px-3 py-1 rounded-full transition-colors flex items-center gap-1"
                                                                 >
                                                                     <span className="material-symbols-outlined text-[16px]">check</span>
                                                                     Selesai
@@ -416,8 +416,8 @@ const InventoryPage = () => {
                                 ) : (
                                     /* Stock Action Form */
                                     <div className="flex flex-col gap-6">
-                                        <h3 className="text-sm uppercase tracking-wider font-bold text-gray-500 dark:text-[#9d9db9] flex items-center gap-2">
-                                            <span className="material-symbols-outlined text-lg">
+                                        <h3 className="text-sm font-semibold text-ink-2 flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-lg text-primary">
                                                 {activeTab === 'in' ? 'add_circle' : activeTab === 'out' ? 'remove_circle' : 'edit_square'}
                                             </span>
                                             {activeTab === 'in' ? 'Terima Barang Masuk' : activeTab === 'out' ? 'Proses Barang Keluar' : 'Sesuaikan Stok (Opname)'}
@@ -426,7 +426,7 @@ const InventoryPage = () => {
                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                                             {/* Product Search */}
                                             <div className="lg:col-span-2 relative">
-                                                <label className="block text-xs font-medium text-gray-500 dark:text-[#9d9db9] mb-1.5 uppercase">Cari Produk</label>
+                                                <label className="block text-xs font-semibold text-muted mb-1.5">Cari Produk</label>
                                                 <div className="relative">
                                                     <input
                                                         type="text"
@@ -435,13 +435,13 @@ const InventoryPage = () => {
                                                             setSearchQuery(e.target.value);
                                                             setSelectedProduct(null);
                                                         }}
-                                                        placeholder="Ketik nama produk atau SKU..."
-                                                        className="w-full bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary placeholder-gray-400 dark:placeholder-[#585870] transition-colors"
+                                                        placeholder="Ketik nama produk atau SKU…"
+                                                        className="dusk-input pr-9"
                                                     />
                                                     {selectedProduct && (
                                                         <button
                                                             onClick={() => { setSelectedProduct(null); setSearchQuery(''); }}
-                                                            className="absolute right-2 top-2.5 text-gray-400 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white"
+                                                            className="absolute right-2 top-2.5 text-muted hover:text-ink"
                                                         >
                                                             <span className="material-symbols-outlined text-[20px]">close</span>
                                                         </button>
@@ -449,20 +449,26 @@ const InventoryPage = () => {
                                                 </div>
                                                 {/* Search Results Dropdown */}
                                                 {!selectedProduct && searchResults.length > 0 && (
-                                                    <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-lg shadow-xl max-h-60 overflow-y-auto transition-colors">
+                                                    <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-paper-2 border border-rule rounded-lg max-h-60 overflow-y-auto transition-colors">
                                                         {searchResults.map(product => (
                                                             <button
                                                                 key={product.id}
                                                                 onClick={() => handleProductSelect(product)}
-                                                                className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-[#282839] border-b border-slate-100 dark:border-[#282839] last:border-0 flex items-center gap-3 transition-colors"
+                                                                className="w-full text-left px-4 py-3 hover:bg-paper-3 border-b border-rule last:border-0 flex items-center gap-3 transition-colors"
                                                             >
-                                                                <div
-                                                                    className="size-8 rounded bg-gray-100 dark:bg-[#282839] bg-cover bg-center shrink-0"
-                                                                    style={{ backgroundImage: `url("${product.image_url || 'https://via.placeholder.com/150'}")` }}
-                                                                />
+                                                                {product.image_url ? (
+                                                                    <div
+                                                                        className="size-8 rounded bg-paper-3 bg-cover bg-center shrink-0"
+                                                                        style={{ backgroundImage: `url("${product.image_url}")` }}
+                                                                    />
+                                                                ) : (
+                                                                    <div className="size-8 rounded bg-paper-3 border border-rule text-muted flex items-center justify-center shrink-0">
+                                                                        <span className="material-symbols-outlined text-[16px]">inventory_2</span>
+                                                                    </div>
+                                                                )}
                                                                 <div>
-                                                                    <div className="text-gray-900 dark:text-white font-medium text-sm">{product.name}</div>
-                                                                    <div className="text-gray-500 dark:text-[#9d9db9] text-xs">SKU: {product.sku} | Stok: {product.stock_quantity}</div>
+                                                                    <div className="text-ink font-medium text-sm">{product.name}</div>
+                                                                    <div className="text-muted text-xs tabular-nums">SKU: {product.sku} | Stok: {product.stock_quantity}</div>
                                                                 </div>
                                                             </button>
                                                         ))}
@@ -473,7 +479,7 @@ const InventoryPage = () => {
                                             {/* Input Fields */}
                                             <div className="flex gap-4">
                                                 <div className="flex-1">
-                                                    <label className="block text-xs font-medium text-gray-500 dark:text-[#9d9db9] mb-1.5 uppercase">
+                                                    <label className="block text-xs font-semibold text-muted mb-1.5">
                                                         {activeTab === 'opname' ? 'Jumlah Baru' : 'Jumlah'}
                                                     </label>
                                                     <input
@@ -481,18 +487,18 @@ const InventoryPage = () => {
                                                         min="0"
                                                         value={quantity}
                                                         onChange={e => setQuantity(parseInt(e.target.value) || 0)}
-                                                        className="w-full bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary font-mono transition-colors"
+                                                        className="dusk-input tabular-nums font-semibold"
                                                     />
                                                 </div>
                                                 {activeTab === 'in' && (
                                                     <div className="flex-1">
-                                                        <label className="block text-xs font-medium text-gray-500 dark:text-[#9d9db9] mb-1.5 uppercase">Pemasok</label>
+                                                        <label className="block text-xs font-semibold text-muted mb-1.5">Pemasok</label>
                                                         <input
                                                             type="text"
                                                             placeholder="Opsional"
                                                             value={supplier}
                                                             onChange={e => setSupplier(e.target.value)}
-                                                            className="w-full bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
+                                                            className="dusk-input"
                                                         />
                                                     </div>
                                                 )}
@@ -500,34 +506,34 @@ const InventoryPage = () => {
 
                                             <div className="flex gap-4 items-end">
                                                 <div className="flex-1">
-                                                    <label className="block text-xs font-medium text-gray-500 dark:text-[#9d9db9] mb-1.5 uppercase">Catatan</label>
+                                                    <label className="block text-xs font-semibold text-muted mb-1.5">Catatan</label>
                                                     <input
                                                         type="text"
-                                                        placeholder="Alasan atau ref..."
+                                                        placeholder="Alasan atau ref…"
                                                         value={notes}
                                                         onChange={e => setNotes(e.target.value)}
-                                                        className="w-full bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
+                                                        className="dusk-input"
                                                     />
                                                 </div>
                                                 <button
                                                     onClick={handleSubmit}
                                                     disabled={!selectedProduct || submitting}
-                                                    className={`h-[42px] px-6 rounded-lg font-bold text-white shadow-lg transition-all flex items-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed
-                                                        ${activeTab === 'in' ? 'bg-primary hover:bg-primary/90 shadow-primary/25' :
-                                                            activeTab === 'out' ? 'bg-red-500 hover:bg-red-600 shadow-red-500/25' :
-                                                                'bg-amber-500 hover:bg-amber-600 shadow-amber-500/25'}`}
+                                                    className={`h-[42px] px-6 rounded-xl font-semibold text-primary-ink transition-colors flex items-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed
+                                                        ${activeTab === 'in' ? 'bg-primary hover:bg-primary-hi' :
+                                                            activeTab === 'out' ? 'bg-danger hover:opacity-90' :
+                                                                'bg-apricot hover:opacity-90'}`}
                                                 >
-                                                    {submitting ? 'Menyimpan...' : 'Konfirmasi'}
+                                                    {submitting ? 'Menyimpan…' : 'Konfirmasi'}
                                                 </button>
                                             </div>
                                         </div>
 
                                         {selectedProduct && (
-                                            <div className="mt-2 p-3 rounded-lg bg-gray-50 dark:bg-[#282839]/50 border border-slate-200 dark:border-[#3b3c54] flex items-center justify-between transition-colors">
+                                            <div className="dusk-well mt-2 p-3 flex items-center justify-between transition-colors">
                                                 <div className="flex items-center gap-4">
-                                                    <div className="text-sm text-gray-500 dark:text-[#9d9db9]">Stok Saat Ini: <span className="text-gray-900 dark:text-white font-mono font-bold text-lg">{selectedProduct.stock_quantity}</span></div>
-                                                    <div className="h-4 w-px bg-slate-300 dark:bg-[#3b3c54]" />
-                                                    <div className="text-sm text-gray-500 dark:text-[#9d9db9]">Kategori: <span className="text-gray-900 dark:text-white">{selectedProduct.category_name}</span></div>
+                                                    <div className="text-sm text-muted">Stok Saat Ini: <span className="text-ink tabular-nums font-bold text-lg">{selectedProduct.stock_quantity}</span></div>
+                                                    <div className="h-4 w-px bg-rule" />
+                                                    <div className="text-sm text-muted">Kategori: <span className="text-ink">{selectedProduct.category_name}</span></div>
                                                 </div>
                                             </div>
                                         )}
@@ -537,16 +543,16 @@ const InventoryPage = () => {
                         </div>
 
                         {/* Inventory Logs / History */}
-                        <div className="flex flex-col bg-white dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-[#3b3c54] overflow-hidden transition-colors">
-                            <div className="px-6 py-5 border-b border-slate-200 dark:border-[#3b3c54] flex justify-between items-center bg-white dark:bg-inherit">
-                                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Riwayat Inventaris Terbaru</h2>
-                                <button onClick={fetchLogs} className="text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white">
+                        <div className="dusk-surface flex flex-col overflow-hidden transition-colors">
+                            <div className="px-6 py-5 border-b border-rule flex justify-between items-center bg-paper-2">
+                                <h2 className="font-display text-lg font-medium text-ink">Riwayat Inventaris Terbaru</h2>
+                                <button onClick={fetchLogs} className="text-muted hover:text-ink">
                                     <span className="material-symbols-outlined">refresh</span>
                                 </button>
                             </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">
-                                    <thead className="bg-gray-50 dark:bg-[#16161f] text-gray-500 dark:text-[#9d9db9] uppercase text-xs font-semibold">
+                                    <thead className="bg-paper-3 text-muted text-xs font-semibold border-b border-rule">
                                         <tr>
                                             <th className="px-6 py-3">Waktu</th>
                                             <th className="px-6 py-3">Tipe</th>
@@ -556,31 +562,31 @@ const InventoryPage = () => {
                                             <th className="px-6 py-3">Catatan</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-slate-200 dark:divide-[#3b3c54]">
+                                    <tbody className="divide-y divide-rule">
                                         {loadingLogs ? (
-                                            <tr><td colSpan={6} className="p-6 text-center text-gray-500 dark:text-[#9d9db9]">Memuat...</td></tr>
+                                            <tr><td colSpan={6} className="p-6 text-center text-muted">Memuat…</td></tr>
                                         ) : logs.length === 0 ? (
-                                            <tr><td colSpan={6} className="p-6 text-center text-gray-500 dark:text-[#9d9db9]">Tidak ada riwayat.</td></tr>
+                                            <tr><td colSpan={6} className="p-6 text-center text-muted">Tidak ada riwayat.</td></tr>
                                         ) : logs.map(log => (
-                                            <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-[#1c1c27] transition-colors">
-                                                <td className="px-6 py-4 text-gray-500 dark:text-[#9d9db9] whitespace-nowrap">{new Date(log.created_at).toLocaleString('id-ID')}</td>
+                                            <tr key={log.id} className="hover:bg-paper transition-colors">
+                                                <td className="px-6 py-4 text-muted whitespace-nowrap tabular-nums">{new Date(log.created_at).toLocaleString('id-ID')}</td>
                                                 <td className="px-6 py-4">
-                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold uppercase
-                                                        ${log.type === 'in' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' :
-                                                            log.type === 'out' ? 'bg-red-500/10 text-red-600 dark:text-red-500' :
-                                                                'bg-amber-500/10 text-amber-600 dark:text-amber-500'}`}>
+                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold capitalize
+                                                        ${log.type === 'in' ? 'bg-success-bg text-success-ink' :
+                                                            log.type === 'out' ? 'bg-danger-bg text-danger-ink' :
+                                                                'bg-apricot-bg text-apricot-ink'}`}>
                                                         {log.type}
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">
+                                                <td className="px-6 py-4 font-medium text-ink">
                                                     <div>{log.product_name}</div>
-                                                    <div className="text-xs text-gray-500 dark:text-[#585870] font-mono">{log.sku}</div>
+                                                    <div className="text-xs text-muted tabular-nums">{log.sku}</div>
                                                 </td>
-                                                <td className={`px-6 py-4 text-right font-bold font-mono ${log.type === 'in' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                                                <td className={`px-6 py-4 text-right font-bold tabular-nums ${log.type === 'in' ? 'text-success-ink' : 'text-danger-ink'}`}>
                                                     {log.type === 'out' ? '-' : '+'}{log.quantity}
                                                 </td>
-                                                <td className="px-6 py-4 text-gray-500 dark:text-[#9d9db9]">{log.user_name}</td>
-                                                <td className="px-6 py-4 text-gray-500 dark:text-[#9d9db9] italic">{log.notes || '-'}</td>
+                                                <td className="px-6 py-4 text-muted">{log.user_name}</td>
+                                                <td className="px-6 py-4 text-muted italic">{log.notes || '-'}</td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -592,32 +598,32 @@ const InventoryPage = () => {
 
                 {/* Add Category Modal */}
                 {isCategoryModalOpen && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                        <div className="bg-white dark:bg-[#1c1c27] rounded-xl border border-slate-200 dark:border-[#282839] shadow-2xl w-full max-w-sm p-6 transition-colors">
-                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Tambah Kategori Baru</h3>
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-shade/70 p-4">
+                        <div className="bg-paper-2 rounded-2xl border border-rule w-full max-w-sm p-6 transition-colors">
+                            <h3 className="font-display text-lg font-medium text-ink mb-4">Tambah Kategori Baru</h3>
                             <form onSubmit={handleCreateCategory} className="flex flex-col gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-500 dark:text-[#9d9db9] mb-1">Nama Kategori</label>
+                                    <label className="block text-sm font-medium text-ink-2 mb-1">Nama Kategori</label>
                                     <input
                                         type="text"
                                         required
                                         value={newCategoryName}
                                         onChange={e => setNewCategoryName(e.target.value)}
-                                        className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
+                                        className="dusk-input"
                                     />
                                 </div>
                                 <div className="flex justify-end gap-3 mt-2">
                                     <button
                                         type="button"
                                         onClick={() => setIsCategoryModalOpen(false)}
-                                        className="px-4 py-2 rounded-lg text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white"
+                                        className="px-4 py-2 rounded-xl border border-rule text-ink hover:bg-paper-3 text-sm font-medium"
                                     >
                                         Batal
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={submitting}
-                                        className="px-4 py-2 rounded-lg bg-primary text-white font-bold hover:bg-primary/90"
+                                        className="dusk-btn-primary px-4 py-2 text-sm min-h-0"
                                     >
                                         Buat
                                     </button>

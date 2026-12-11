@@ -354,17 +354,17 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-shade/70">
+            <div className="bg-paper-2 border border-rule rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
                 {/* Header */}
-                <div className="px-5 py-4 border-b border-slate-200 dark:border-[#282839] flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-white/[0.02]">
+                <div className="px-5 py-4 border-b border-rule flex items-center justify-between shrink-0 bg-paper-3">
                     <div className="flex items-center gap-3">
-                        <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+                        <div className="size-10 rounded-xl bg-success-bg text-success-ink flex items-center justify-center">
                             <span className="material-symbols-outlined text-[24px]">upload_file</span>
                         </div>
                         <div>
-                            <h3 className="font-bold text-gray-900 dark:text-white text-base">Import Produk Massal (Excel / CSV)</h3>
-                            <p className="text-xs text-gray-500">Mendukung file .xlsx, .xls, .csv dengan kalkulasi otomatis kode & margin</p>
+                            <h3 className="font-display font-medium text-ink text-base">Import Produk Massal (Excel / CSV)</h3>
+                            <p className="text-xs text-muted">Mendukung file .xlsx, .xls, .csv dengan kalkulasi otomatis kode & margin</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -374,7 +374,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                                 downloadProductImportTemplate();
                                 toast.success('Template Excel (.xlsx) berhasil diunduh!');
                             }}
-                            className="px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                            className="px-3 py-1.5 rounded-lg border border-rule bg-success-bg text-success-ink hover:bg-paper-2 text-xs font-semibold flex items-center gap-1.5 transition-colors"
                         >
                             <span className="material-symbols-outlined text-[16px]">download</span>
                             <span>Download Template (.xlsx)</span>
@@ -382,7 +382,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                         <button
                             onClick={onClose}
                             disabled={importing}
-                            className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10"
+                            className="text-muted hover:text-ink p-1 rounded-lg hover:bg-paper-2"
                         >
                             <span className="material-symbols-outlined text-[20px]">close</span>
                         </button>
@@ -394,10 +394,10 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                     {/* Area Upload File */}
                     <div
                         onClick={() => fileInputRef.current?.click()}
-                        className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+                        className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-colors ${
                             file
-                                ? 'border-emerald-500/50 bg-emerald-50/20 dark:bg-emerald-950/10'
-                                : 'border-slate-300 dark:border-[#282839] hover:border-primary bg-slate-50/40 dark:bg-[#111118]/50'
+                                ? 'border-success bg-success-bg/40'
+                                : 'border-rule hover:border-primary bg-paper'
                         }`}
                     >
                         <input
@@ -407,22 +407,22 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                             onChange={handleFileChange}
                             className="hidden"
                         />
-                        <div className="size-12 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-2 shadow-sm">
+                        <div className="size-12 rounded-full bg-success-bg text-success-ink border border-rule flex items-center justify-center mx-auto mb-2">
                             <span className="material-symbols-outlined text-[26px]">table_view</span>
                         </div>
                         {file ? (
                             <div>
-                                <p className="font-bold text-sm text-gray-900 dark:text-white">{fileName}</p>
-                                <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                <p className="font-semibold text-sm text-ink">{fileName}</p>
+                                <p className="text-xs text-success-ink mt-0.5 tabular-nums">
                                     {parsedRows.length} produk siap diproses. Klik untuk mengganti file.
                                 </p>
                             </div>
                         ) : (
                             <div>
-                                <p className="font-bold text-sm text-gray-800 dark:text-gray-200">
+                                <p className="font-semibold text-sm text-ink">
                                     Klik atau seret file Excel/CSV ke sini
                                 </p>
-                                <p className="text-xs text-gray-400 mt-1">
+                                <p className="text-xs text-muted mt-1">
                                     Kolom template optimal: <strong>Kode / SKU, Nama Barang, Kategori, Satuan, Stok, Harga Beli, Harga Jual, Harga Grosir, Min Qty Grosir, Harga Reseller</strong>
                                 </p>
                             </div>
@@ -431,20 +431,19 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
 
                     {/* Pengaturan Format Kode & Persentase Margin Otomatis */}
                     {parsedRows.length > 0 && (
-                        <div className="p-4 bg-slate-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-xl space-y-3">
-                            <p className="text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <div className="dusk-well p-4 space-y-3">
+                            <p className="text-xs font-semibold text-ink flex items-center gap-1.5">
                                 <span className="material-symbols-outlined text-[16px] text-primary">tune</span>
                                 Pengaturan Rumus Otomatis & Format Barcode
                             </p>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                                {/* Format Kode Barcode */}
                                 <div>
-                                    <label className="text-gray-500 mb-1 block font-medium">Format Kode / SKU</label>
+                                    <label className="text-muted mb-1 block font-medium">Format Kode / SKU</label>
                                     <select
                                         value={codeFormat}
                                         onChange={(e) => handleSettingChange(wholesalePercent, resellerPercent, wholesaleMinQty, e.target.value as CodeFormatMode, prefixText)}
-                                        className="w-full h-8 px-2 rounded-lg bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white font-semibold text-xs"
+                                        className="dusk-input h-8 px-2 text-xs font-semibold"
                                     >
                                         <option value="original">Kode Asli Excel (Disarankan)</option>
                                         <option value="joined">Sambung (e.g. DMLKS001)</option>
@@ -452,49 +451,46 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                                     </select>
                                 </div>
 
-                                {/* Kata Sisipan */}
                                 <div>
-                                    <label className="text-gray-500 mb-1 block font-medium">Kata Tengah</label>
+                                    <label className="text-muted mb-1 block font-medium">Kata Tengah</label>
                                     <input
                                         type="text"
                                         value={prefixText}
                                         onChange={(e) => handleSettingChange(wholesalePercent, resellerPercent, wholesaleMinQty, codeFormat, e.target.value)}
-                                        className="w-full h-8 px-2 rounded-lg bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white font-bold text-xs uppercase"
+                                        className="dusk-input h-8 px-2 text-xs font-semibold"
                                     />
                                 </div>
 
-                                {/* Margin Grosir */}
                                 <div>
-                                    <label className="text-gray-500 mb-1 block font-medium">Margin Grosir (%)</label>
+                                    <label className="text-muted mb-1 block font-medium">Margin Grosir (%)</label>
                                     <div className="flex items-center gap-1">
                                         <input
                                             type="number"
                                             value={wholesalePercent}
                                             onChange={(e) => handleSettingChange(Number(e.target.value), resellerPercent, wholesaleMinQty, codeFormat, prefixText)}
-                                            className="w-full h-8 px-2 rounded-lg bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white font-bold text-xs"
+                                            className="dusk-input h-8 px-2 text-xs font-bold tabular-nums"
                                         />
-                                        <span className="text-gray-400 font-bold">%</span>
+                                        <span className="text-muted font-bold">%</span>
                                     </div>
                                 </div>
 
-                                {/* Margin Reseller */}
                                 <div>
-                                    <label className="text-gray-500 mb-1 block font-medium">Margin Reseller (%)</label>
+                                    <label className="text-muted mb-1 block font-medium">Margin Reseller (%)</label>
                                     <div className="flex items-center gap-1">
                                         <input
                                             type="number"
                                             value={resellerPercent}
                                             onChange={(e) => handleSettingChange(wholesalePercent, Number(e.target.value), wholesaleMinQty, codeFormat, prefixText)}
-                                            className="w-full h-8 px-2 rounded-lg bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#282839] text-gray-900 dark:text-white font-bold text-xs"
+                                            className="dusk-input h-8 px-2 text-xs font-bold tabular-nums"
                                         />
-                                        <span className="text-gray-400 font-bold">%</span>
+                                        <span className="text-muted font-bold">%</span>
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="flex items-center justify-between pt-1 text-[11px] text-gray-500">
+                            <div className="flex items-center justify-between pt-1 text-[11px] text-muted">
                                 <span>Rumus: <em>[2 Digit Kode Asli] + {prefixText} + [Urutan Produk]</em></span>
-                                <label className="flex items-center gap-1.5 cursor-pointer text-gray-700 dark:text-gray-300 font-medium">
+                                <label className="flex items-center gap-1.5 cursor-pointer text-ink-2 font-medium">
                                     <input
                                         type="checkbox"
                                         checked={updateExisting}
@@ -511,57 +507,57 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                     {parsedRows.length > 0 && (
                         <div className="space-y-2">
                             <div className="flex justify-between items-center">
-                                <h4 className="font-bold text-xs text-gray-800 dark:text-gray-200 uppercase tracking-wider">
+                                <h4 className="font-semibold text-xs text-ink-2 tabular-nums">
                                     Pratinjau Hasil Konversi (Menampilkan 5 dari {parsedRows.length} produk)
                                 </h4>
-                                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                <span className="text-xs font-semibold text-success-ink tabular-nums">
                                     ✓ {parsedRows.length} Produk Valid
                                 </span>
                             </div>
 
-                            <div className="rounded-xl border border-slate-200 dark:border-[#282839] overflow-hidden">
+                            <div className="rounded-xl border border-rule overflow-hidden bg-paper">
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-[11px] text-left">
-                                        <thead className="bg-gray-100 dark:bg-[#1c1c27] text-gray-600 dark:text-gray-300 font-bold uppercase border-b border-slate-200 dark:border-[#282839]">
+                                        <thead className="bg-paper-3 text-ink font-semibold border-b border-rule">
                                             <tr>
                                                 <th className="py-2 px-3">Kode SKU</th>
                                                 <th className="py-2 px-3">Nama Barang</th>
                                                 <th className="py-2 px-3">Kategori</th>
                                                 <th className="py-2 px-3 text-right">Modal</th>
                                                 <th className="py-2 px-3 text-right">Ecer</th>
-                                                <th className="py-2 px-3 text-right text-purple-600">Grosir (+{wholesalePercent}%)</th>
-                                                <th className="py-2 px-3 text-right text-amber-600">Reseller (+{resellerPercent}%)</th>
+                                                <th className="py-2 px-3 text-right text-primary">Grosir (+{wholesalePercent}%)</th>
+                                                <th className="py-2 px-3 text-right text-apricot-ink">Reseller (+{resellerPercent}%)</th>
                                                 <th className="py-2 px-3 text-center">Stok</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 dark:divide-[#282839]/60">
+                                        <tbody className="divide-y divide-rule">
                                             {parsedRows.slice(0, 5).map((row, idx) => (
-                                                <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-white/[0.02]">
-                                                    <td className="py-2 px-3 font-mono font-bold text-primary dark:text-indigo-400">
+                                                <tr key={idx} className="hover:bg-paper-2 transition-colors">
+                                                    <td className="py-2 px-3 tabular-nums font-semibold text-primary">
                                                         {row.finalSku}
                                                     </td>
-                                                    <td className="py-2 px-3 font-semibold text-gray-900 dark:text-white max-w-[200px] truncate">
+                                                    <td className="py-2 px-3 font-medium text-ink max-w-[200px] truncate">
                                                         {row.name}
                                                     </td>
-                                                    <td className="py-2 px-3 text-gray-500">
-                                                        <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-white/5 font-medium">
+                                                    <td className="py-2 px-3 text-muted">
+                                                        <span className="px-1.5 py-0.5 rounded bg-paper-3 font-medium">
                                                             {row.categoryName}
                                                         </span>
                                                     </td>
-                                                    <td className="py-2 px-3 text-right font-medium text-gray-600 dark:text-gray-400">
+                                                    <td className="py-2 px-3 text-right font-medium text-muted tabular-nums">
                                                         {formatRupiah(row.purchasePrice)}
                                                     </td>
-                                                    <td className="py-2 px-3 text-right font-bold text-gray-900 dark:text-white">
+                                                    <td className="py-2 px-3 text-right font-bold text-ink tabular-nums">
                                                         {formatRupiah(row.retailPrice)}
                                                     </td>
-                                                    <td className="py-2 px-3 text-right font-bold text-purple-600 dark:text-purple-400">
+                                                    <td className="py-2 px-3 text-right font-bold text-primary tabular-nums">
                                                         {formatRupiah(row.wholesalePrice)}
                                                     </td>
-                                                    <td className="py-2 px-3 text-right font-bold text-amber-600 dark:text-amber-400">
+                                                    <td className="py-2 px-3 text-right font-bold text-apricot-ink tabular-nums">
                                                         {formatRupiah(row.resellerPrice)}
                                                     </td>
-                                                    <td className="py-2 px-3 text-center font-bold">
-                                                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                    <td className="py-2 px-3 text-center font-semibold tabular-nums">
+                                                        <span className="px-2 py-0.5 rounded-full bg-success-bg text-success-ink">
                                                             {row.stock} {row.baseUnit}
                                                         </span>
                                                     </td>
@@ -576,15 +572,15 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
 
                     {/* Progress Bar saat Import */}
                     {importing && (
-                        <div className="space-y-1.5 p-4 bg-primary/5 rounded-xl border border-primary/20">
-                            <div className="flex justify-between text-xs font-bold text-primary">
-                                <span>Mengimpor produk ke sistem kasir...</span>
+                        <div className="space-y-1.5 p-4 bg-primary-soft rounded-xl border border-rule">
+                            <div className="flex justify-between text-xs font-semibold text-primary tabular-nums">
+                                <span>Mengimpor produk ke sistem kasir…</span>
                                 <span>{progress}%</span>
                             </div>
-                            <div className="w-full h-2 bg-gray-200 dark:bg-[#282839] rounded-full overflow-hidden">
+                            <div className="w-full h-2 bg-paper-3 rounded-full overflow-hidden">
                                 <div
-                                    className="h-full bg-primary transition-all duration-300"
-                                    style={{ width: `${progress}%` }}
+                                    className="w-full h-full bg-primary transition-transform duration-300 origin-left motion-reduce:transition-none"
+                                    style={{ transform: `scaleX(${Math.max(0, Math.min(100, progress)) / 100})` }}
                                 />
                             </div>
                         </div>
@@ -592,10 +588,10 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                 </div>
 
                 {/* Footer Buttons */}
-                <div className="px-5 py-4 border-t border-slate-200 dark:border-[#282839] flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-white/[0.02]">
-                    <div className="text-xs text-gray-500">
+                <div className="px-5 py-4 border-t border-rule flex items-center justify-between shrink-0 bg-paper-3">
+                    <div className="text-xs text-muted tabular-nums">
                         {parsedRows.length > 0 ? (
-                            <span>Total siap simpan: <strong>{parsedRows.length} produk</strong></span>
+                            <span>Total siap simpan: <strong className="text-ink">{parsedRows.length} produk</strong></span>
                         ) : (
                             <span>Pilih file Excel/CSV untuk melihat pratinjau</span>
                         )}
@@ -605,7 +601,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                             type="button"
                             onClick={onClose}
                             disabled={importing}
-                            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-[#282839] text-gray-600 dark:text-gray-300 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-white/5 disabled:opacity-50"
+                            className="px-4 py-2 rounded-xl border border-rule text-ink text-xs font-semibold hover:bg-paper disabled:opacity-50"
                         >
                             Batal
                         </button>
@@ -613,12 +609,12 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ isOpen, onCl
                             type="button"
                             onClick={handleStartImport}
                             disabled={parsedRows.length === 0 || importing || loading}
-                            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/25 flex items-center gap-1.5 disabled:opacity-50 transition-all"
+                            className="px-5 py-2 rounded-xl bg-success hover:opacity-90 text-primary-ink text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 transition-opacity"
                         >
                             {importing ? (
                                 <>
-                                    <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
-                                    <span>Sedang Mengimpor...</span>
+                                    <span className="material-symbols-outlined text-[16px] animate-spin motion-reduce:animate-none">progress_activity</span>
+                                    <span>Sedang Mengimpor…</span>
                                 </>
                             ) : (
                                 <>

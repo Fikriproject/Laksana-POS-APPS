@@ -223,21 +223,22 @@ export const BarcodePage = () => {
     return (
         <div className="flex flex-col gap-6 w-full p-4 sm:p-8 max-w-7xl mx-auto">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-rule">
                 <div className="flex items-center gap-3">
                     <button
+                        type="button"
                         onClick={toggleSidebar}
-                        className="p-2 -ml-2 rounded-lg text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                        className="inline-flex items-center justify-center size-10 -ml-1 rounded-lg text-muted hover:text-ink hover:bg-paper-3 transition-colors"
                         title="Buka Menu"
                     >
-                        <span className="material-symbols-outlined text-[24px]">menu</span>
+                        <span className="material-symbols-outlined text-[22px]">menu</span>
                     </button>
                     <div>
-                        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                            <span className="material-symbols-outlined text-primary text-[28px]">barcode_scanner</span>
-                            Cetak & Generator Barcode
+                        <h1 className="font-display text-xl sm:text-2xl font-medium text-ink flex items-center gap-2">
+                            <span className="material-symbols-outlined text-primary text-[26px]">barcode_scanner</span>
+                            <span>Cetak &amp; Generator Barcode</span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-gray-500 dark:text-text-secondary mt-0.5">
+                        <p className="text-xs sm:text-sm text-muted mt-0.5">
                             Generate barcode garis (Code 128) akurat untuk seluruh produk dan simpan sebagai file PDF.
                         </p>
                     </div>
@@ -246,9 +247,10 @@ export const BarcodePage = () => {
                 {/* Primary Action Button & User Controls */}
                 <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
                     <button
+                        type="button"
                         onClick={handleBuildPdf}
                         disabled={loading || selectedCount === 0 || isBuilding}
-                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/25 hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                        className="dusk-btn-primary w-full sm:w-auto h-10 px-4 text-xs sm:text-sm whitespace-nowrap"
                     >
                         <span className="material-symbols-outlined text-[18px]">picture_as_pdf</span>
                         <span>Mulai Unduh PDF ({selectedCount})</span>
@@ -259,30 +261,30 @@ export const BarcodePage = () => {
             </div>
 
             {/* Panel Pengaturan & Filter */}
-            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-5 shadow-sm flex flex-col gap-5">
+            <div className="bg-paper-2 border border-rule rounded-xl p-5 flex flex-col gap-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* Pencarian */}
                     <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-semibold text-gray-600 dark:text-text-secondary">Cari Produk / SKU</label>
+                        <label className="text-xs font-medium text-muted">Cari Produk / SKU</label>
                         <div className="relative">
-                            <span className="material-symbols-outlined absolute left-3 top-2.5 text-gray-400 text-[18px]">search</span>
+                            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted text-[18px] pointer-events-none">search</span>
                             <input
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Cari nama barang atau SKU..."
-                                className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-[#282839] bg-transparent text-gray-900 dark:text-white focus:outline-none focus:border-primary"
+                                placeholder="Cari nama barang atau SKU…"
+                                className="dusk-input h-10 pl-9 pr-3 text-xs sm:text-sm"
                             />
                         </div>
                     </div>
 
                     {/* Kategori */}
                     <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-semibold text-gray-600 dark:text-text-secondary">Kategori</label>
+                        <label className="text-xs font-medium text-muted">Kategori</label>
                         <select
                             value={selectedCategory}
                             onChange={(e) => setSelectedCategory(e.target.value)}
-                            className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-[#282839] bg-white dark:bg-[#1a1a24] text-gray-900 dark:text-white focus:outline-none focus:border-primary"
+                            className="dusk-input h-10 px-3 text-xs sm:text-sm"
                         >
                             <option value="all">Semua Kategori ({products.length})</option>
                             {categories.map((c) => (
@@ -293,23 +295,23 @@ export const BarcodePage = () => {
 
                     {/* Ukuran / Layout Halaman */}
                     <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-semibold text-gray-600 dark:text-text-secondary">Tata Letak (Layout)</label>
+                        <label className="text-xs font-medium text-muted">Tata Letak (Layout)</label>
                         <select
                             value={layout}
                             onChange={(e) => setLayout(e.target.value as BarcodePageLayout)}
-                            className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-[#282839] bg-white dark:bg-[#1a1a24] text-gray-900 dark:text-white focus:outline-none focus:border-primary font-medium"
+                            className="dusk-input h-10 px-3 text-xs sm:text-sm font-medium"
                         >
-                            <option value="koala109">🏷️ Koala / Tom & Jerry No. 109 (55 Label/Lembar - 13x38 mm)</option>
-                            <option value="grid3x8">A4 Grid 3x8 (24 Label/Lembar - Buku & Kitab Standar)</option>
-                            <option value="grid3x7">A4 Blueprint GL-A46 (21 Label/Lembar - Ukuran 66x40 mm)</option>
-                            <option value="grid4x10">A4 Grid 4x10 (40 Label/Lembar - Stiker Kecil / Polos A4)</option>
+                            <option value="koala109">Koala / Tom &amp; Jerry No. 109 (55 Label/Lembar, 13x38 mm)</option>
+                            <option value="grid3x8">A4 Grid 3x8 (24 Label/Lembar, Buku &amp; Kitab Standar)</option>
+                            <option value="grid3x7">A4 Blueprint GL-A46 (21 Label/Lembar, Ukuran 66x40 mm)</option>
+                            <option value="grid4x10">A4 Grid 4x10 (40 Label/Lembar, Stiker Kecil / Polos A4)</option>
                             <option value="single">Stiker Satuan (1 Label per Lembar)</option>
                         </select>
                     </div>
 
                     {/* Jumlah Lembar per Produk */}
                     <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-semibold text-gray-600 dark:text-text-secondary">Salinan per Produk</label>
+                        <label className="text-xs font-medium text-muted">Salinan per Produk</label>
                         <div className="flex items-center gap-2">
                             <input
                                 type="number"
@@ -317,9 +319,9 @@ export const BarcodePage = () => {
                                 max={50}
                                 value={copiesPerProduct}
                                 onChange={(e) => setCopiesPerProduct(Math.max(1, parseInt(e.target.value) || 1))}
-                                className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-[#282839] bg-transparent text-gray-900 dark:text-white focus:outline-none focus:border-primary"
+                                className="dusk-input h-10 px-3 text-xs sm:text-sm num"
                             />
-                            <span className="text-xs text-gray-500 whitespace-nowrap">label / item</span>
+                            <span className="text-xs text-muted whitespace-nowrap">label / item</span>
                         </div>
                     </div>
                 </div>
@@ -327,89 +329,83 @@ export const BarcodePage = () => {
                 {/* Banner Info Khusus Koala 109 & Panel Pengaturan Terkunci */}
                 {layout === 'koala109' && (
                     <div className="flex flex-col gap-3">
-                        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 text-emerald-900 dark:text-emerald-300 text-xs">
-                            <span className="material-symbols-outlined text-[20px] text-emerald-600 dark:text-emerald-400 shrink-0">check_circle</span>
+                        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-success-bg border border-success/35 text-success-ink text-xs">
+                            <span className="material-symbols-outlined text-[20px] shrink-0">check_circle</span>
                             <div>
-                                <span className="font-bold">Pengaturan Presisi Koala 109 Terkunci (Sesuai Pilihan Anda):</span>
-                                <p className="mt-0.5 text-[11px] text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+                                <span className="font-medium">Pengaturan Presisi Koala 109 Terkunci (Sesuai Pilihan Anda):</span>
+                                <p className="mt-0.5 text-xs text-success-ink/90 leading-relaxed">
                                     Settingan cetak telah dikunci permanen: <strong>Lebar Barcode 30mm (Pas)</strong>, <strong>Jarak Baris 15.0 mm</strong>, <strong>Geser Vertikal -4.5 mm</strong>, dan <strong>Format Kertas A4</strong>. Label langsung siap dicetak pas dan presisi di lembar stiker Anda.
                                 </p>
                             </div>
                         </div>
 
-                        {/* Panel Pengaturan Default Terpilih (Tanpa Opsi Lain) */}
-                        <div className="bg-slate-50 dark:bg-[#1a1a24] border border-slate-200 dark:border-[#282839] rounded-xl p-3.5 flex flex-col gap-3">
-                            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#282839] pb-2">
+                        <div className="bg-paper-3 border border-rule rounded-xl p-3.5 flex flex-col gap-3">
+                            <div className="flex items-center justify-between border-b border-rule pb-2">
                                 <div className="flex items-center gap-2">
                                     <span className="material-symbols-outlined text-primary text-[18px]">verified</span>
-                                    <span className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                                    <span className="text-xs font-medium text-ink">
                                         Kalibrasi Presisi &amp; Format Terkunci
                                     </span>
                                 </div>
-                                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                                    <span className="size-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                                <span className="text-xs font-medium text-success-ink flex items-center gap-1.5">
                                     Default Aktif
                                 </span>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                                {/* 1. Lebar Barcode */}
-                                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839]">
-                                    <label className="text-[11px] font-semibold text-gray-700 dark:text-gray-300 flex items-center justify-between">
+                                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-paper-2 border border-rule">
+                                    <span className="text-xs font-medium text-ink-2 flex items-center justify-between">
                                         <span>Lebar Barcode Garis</span>
-                                        <span className="font-bold text-primary">30 mm</span>
-                                    </label>
-                                    <div className="py-1 px-3 text-xs font-bold text-center rounded-lg bg-primary text-white shadow-sm">
+                                        <span className="font-medium text-primary num">30 mm</span>
+                                    </span>
+                                    <div className="py-1 px-3 text-xs font-medium text-center rounded-md bg-primary text-primary-ink num">
                                         30mm (Pas)
                                     </div>
-                                    <span className="text-[10px] text-gray-400">
-                                        30 mm pas di stiker 38 mm dengan sisa batas aman 4 mm di kiri &amp; kanan.
+                                    <span className="text-xs text-muted">
+                                        30 mm pas di stiker 38 mm dengan batas aman 4 mm kiri &amp; kanan.
                                     </span>
                                 </div>
 
-                                {/* 2. Jarak Baris (Pitch) */}
-                                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839]">
-                                    <label className="text-[11px] font-semibold text-gray-700 dark:text-gray-300 flex items-center justify-between">
+                                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-paper-2 border border-rule">
+                                    <span className="text-xs font-medium text-ink-2 flex items-center justify-between">
                                         <span>Jarak Baris (Pitch)</span>
-                                        <span className="font-bold text-primary">15.0 mm</span>
-                                    </label>
-                                    <div className="py-1 px-3 text-xs font-bold text-center rounded-lg bg-primary text-white shadow-sm">
+                                        <span className="font-medium text-primary num">15.0 mm</span>
+                                    </span>
+                                    <div className="py-1 px-3 text-xs font-medium text-center rounded-md bg-primary text-primary-ink num">
                                         15 (Std)
                                     </div>
-                                    <span className="text-[10px] text-gray-400">
+                                    <span className="text-xs text-muted">
                                         Standar konsisten dari baris atas sampai baris bawah.
                                     </span>
                                 </div>
 
-                                {/* 3. Geser Posisi Keseluruhan */}
-                                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839]">
-                                    <label className="text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-paper-2 border border-rule">
+                                    <span className="text-xs font-medium text-ink-2">
                                         Geser Posisi Keseluruhan
-                                    </label>
+                                    </span>
                                     <div className="grid grid-cols-2 gap-1.5 py-0.5">
-                                        <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800 rounded px-2 py-1 text-xs">
-                                            <span className="text-[10px] text-gray-500">Kiri/Kanan:</span>
-                                            <span className="font-mono font-bold text-gray-900 dark:text-white">0</span>
+                                        <div className="flex items-center justify-between bg-paper-3 rounded px-2 py-1 text-xs">
+                                            <span className="text-muted">X</span>
+                                            <span className="font-mono font-medium text-ink num">0</span>
                                         </div>
-                                        <div className="flex items-center justify-between bg-primary/10 rounded px-2 py-1 text-xs">
-                                            <span className="text-[10px] text-primary">Atas/Bwh:</span>
-                                            <span className="font-mono font-bold text-primary">-4.5</span>
+                                        <div className="flex items-center justify-between bg-primary-soft rounded px-2 py-1 text-xs">
+                                            <span className="text-primary">Y</span>
+                                            <span className="font-mono font-medium text-primary num">-4.5</span>
                                         </div>
                                     </div>
-                                    <span className="text-[10px] text-gray-400">
-                                        Posisi vertikal otomatis digeser -4.5 mm agar tepat pas di pisau stiker.
+                                    <span className="text-xs text-muted">
+                                        Posisi vertikal otomatis digeser -4.5 mm agar tepat pas di stiker.
                                     </span>
                                 </div>
 
-                                {/* 4. Ukuran Lembar PDF */}
-                                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839]">
-                                    <label className="text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                                <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-paper-2 border border-rule">
+                                    <span className="text-xs font-medium text-ink-2">
                                         Ukuran Lembar PDF
-                                    </label>
-                                    <div className="py-1 px-2.5 text-xs font-bold rounded-lg bg-slate-100 dark:bg-slate-800 text-gray-900 dark:text-white border border-slate-200 dark:border-[#282839] truncate">
-                                        Format Kertas A4 (210 x 297 mm - Posisi Atas)
+                                    </span>
+                                    <div className="py-1 px-2.5 text-xs font-medium rounded-md bg-paper-3 text-ink border border-rule truncate num">
+                                        Format Kertas A4 (210 x 297 mm)
                                     </div>
-                                    <span className="text-[10px] text-gray-400">
+                                    <span className="text-xs text-muted">
                                         Langsung cetak menggunakan kertas A4 pada printer.
                                     </span>
                                 </div>
@@ -419,25 +415,25 @@ export const BarcodePage = () => {
                 )}
 
                 {/* Switch Opsi Tampilan & Ringkasan */}
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100 dark:border-[#282839]/60">
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-rule">
                     <div className="flex flex-wrap items-center gap-4">
-                        <label className={`flex items-center gap-2 text-xs sm:text-sm ${layout === 'koala109' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer text-gray-700 dark:text-gray-300'}`}>
+                        <label className={`flex items-center gap-2 text-xs sm:text-sm ${layout === 'koala109' ? 'opacity-50 cursor-not-allowed text-muted' : 'cursor-pointer text-ink-2'}`}>
                             <input
                                 type="checkbox"
                                 checked={layout === 'koala109' ? false : showStoreName}
                                 disabled={layout === 'koala109'}
                                 onChange={(e) => setShowStoreName(e.target.checked)}
-                                className="rounded text-primary focus:ring-primary size-4"
+                                className="rounded accent-primary size-4"
                             />
                             <span>Tampilkan Nama Toko {layout === 'koala109' && '(Off)'}</span>
                         </label>
-                        <label className={`flex items-center gap-2 text-xs sm:text-sm ${layout === 'koala109' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer text-gray-700 dark:text-gray-300'}`}>
+                        <label className={`flex items-center gap-2 text-xs sm:text-sm ${layout === 'koala109' ? 'opacity-50 cursor-not-allowed text-muted' : 'cursor-pointer text-ink-2'}`}>
                             <input
                                 type="checkbox"
                                 checked={layout === 'koala109' ? false : showPrice}
                                 disabled={layout === 'koala109'}
                                 onChange={(e) => setShowPrice(e.target.checked)}
-                                className="rounded text-primary focus:ring-primary size-4"
+                                className="rounded accent-primary size-4"
                             />
                             <span>Tampilkan Harga Jual {layout === 'koala109' && '(Off)'}</span>
                         </label>
@@ -446,8 +442,8 @@ export const BarcodePage = () => {
                                 type="text"
                                 value={storeName}
                                 onChange={(e) => setStoreName(e.target.value)}
-                                placeholder="Nama Toko..."
-                                className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-[#282839] bg-transparent text-gray-900 dark:text-white"
+                                placeholder="Nama Toko…"
+                                className="dusk-input h-8 px-2.5 text-xs w-44"
                             />
                         )}
                     </div>
@@ -457,14 +453,14 @@ export const BarcodePage = () => {
                         <button
                             type="button"
                             onClick={handleSelectAll}
-                            className="text-xs font-semibold text-primary hover:underline"
+                            className="text-xs font-medium text-primary hover:underline"
                         >
                             {allFilteredSelected ? 'Batal Pilih Semua' : 'Pilih Semua'}
                         </button>
-                        <span className="text-xs text-gray-400">|</span>
-                        <div className="text-xs text-gray-500 dark:text-text-secondary">
-                            Terpilih: <strong className="text-gray-900 dark:text-white">{selectedCount}</strong> produk
-                            {' '}(Total <strong>{selectedCount * copiesPerProduct}</strong> label &bull; Estimasi <strong>{estimatedPages}</strong> {paperLabelName})
+                        <span className="text-xs text-rule">|</span>
+                        <div className="text-xs text-muted num">
+                            Terpilih: <strong className="text-ink">{selectedCount}</strong> produk
+                            {' '}(Total <strong className="text-ink">{selectedCount * copiesPerProduct}</strong> label, Estimasi <strong className="text-ink">{estimatedPages}</strong> {paperLabelName})
                         </div>
                     </div>
                 </div>
@@ -472,29 +468,28 @@ export const BarcodePage = () => {
 
             {/* Modal Progress Build Barcode */}
             {isBuilding && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl flex flex-col items-center text-center gap-5">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-shade/70 motion-safe:animate-fade-in motion-reduce:animate-none">
+                    <div className="bg-paper-2 border border-rule rounded-xl p-6 sm:p-8 max-w-md w-full flex flex-col items-center text-center gap-5">
                         {!isBuildComplete ? (
                             <>
-                                <div className="size-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary animate-pulse">
-                                    <span className="material-symbols-outlined text-[36px]">print</span>
+                                <div className="size-14 rounded-xl bg-primary-soft flex items-center justify-center text-primary">
+                                    <span className="material-symbols-outlined text-[32px]">print</span>
                                 </div>
                                 <div>
-                                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">Membangun Barcode Produk...</h3>
-                                    <p className="text-xs text-gray-500 dark:text-text-secondary mt-1">
-                                        Memproses kode batang garis secara presisi & akurat. Mohon tunggu sebentar.
+                                    <h3 className="font-display text-lg font-medium text-ink">Membangun Barcode Produk…</h3>
+                                    <p className="text-xs text-muted mt-1">
+                                        Memproses kode batang garis secara presisi &amp; akurat. Mohon tunggu sebentar.
                                     </p>
                                 </div>
 
-                                {/* Progress Bar */}
                                 <div className="w-full flex flex-col gap-1.5">
-                                    <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-3 overflow-hidden">
+                                    <div className="w-full bg-paper-3 rounded-full h-3 overflow-hidden">
                                         <div
-                                            className="bg-primary h-full transition-all duration-150 ease-out rounded-full"
-                                            style={{ width: `${buildProgress}%` }}
+                                            className="bg-primary w-full h-full transition-transform duration-150 ease-out origin-left motion-reduce:transition-none rounded-full"
+                                            style={{ transform: `scaleX(${Math.max(0, Math.min(100, buildProgress)) / 100})` }}
                                         />
                                     </div>
-                                    <div className="flex justify-between text-xs text-gray-500 font-medium">
+                                    <div className="flex justify-between text-xs text-muted font-medium num">
                                         <span>{buildProgress}% selesai</span>
                                         <span className="truncate max-w-[200px]">{currentProcessingItem}</span>
                                     </div>
@@ -502,12 +497,12 @@ export const BarcodePage = () => {
                             </>
                         ) : (
                             <>
-                                <div className="size-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-                                    <span className="material-symbols-outlined text-[36px]">check_circle</span>
+                                <div className="size-14 rounded-xl bg-success-bg flex items-center justify-center text-success-ink">
+                                    <span className="material-symbols-outlined text-[32px]">check_circle</span>
                                 </div>
                                 <div>
-                                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">File PDF Barcode Selesai!</h3>
-                                    <p className="text-xs text-gray-500 dark:text-text-secondary mt-1">
+                                    <h3 className="font-display text-lg font-medium text-ink">File PDF Barcode Selesai</h3>
+                                    <p className="text-xs text-muted mt-1">
                                         File PDF telah otomatis diunduh ke perangkat Anda. Anda dapat langsung membuka atau mencetaknya.
                                     </p>
                                 </div>
@@ -515,16 +510,18 @@ export const BarcodePage = () => {
                                 <div className="flex flex-col sm:flex-row gap-2 w-full mt-2">
                                     {generatedPdfBlob && (
                                         <button
+                                            type="button"
                                             onClick={() => openPdfBlob(generatedPdfBlob)}
-                                            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary-hover transition-colors"
+                                            className="dusk-btn-primary flex-1 h-10 text-sm whitespace-nowrap"
                                         >
                                             <span className="material-symbols-outlined text-[18px]">open_in_new</span>
-                                            Buka di Tab Baru
+                                            <span>Buka di Tab Baru</span>
                                         </button>
                                     )}
                                     <button
+                                        type="button"
                                         onClick={() => setIsBuilding(false)}
-                                        className="flex-1 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 text-sm font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                                        className="flex-1 h-10 px-4 rounded-lg bg-paper-3 border border-rule text-ink text-sm font-medium hover:bg-paper transition-colors"
                                     >
                                         Tutup
                                     </button>
@@ -537,13 +534,13 @@ export const BarcodePage = () => {
 
             {/* Daftar Grid Preview Produk & Barcode */}
             {loading ? (
-                <div className="p-12 text-center text-gray-500">
-                    <span className="material-symbols-outlined animate-spin text-[36px] text-primary">progress_activity</span>
-                    <p className="text-sm mt-2">Memuat daftar produk & barcode...</p>
+                <div className="p-12 text-center text-muted">
+                    <span className="material-symbols-outlined animate-spin text-[34px] text-primary">progress_activity</span>
+                    <p className="text-sm mt-2">Memuat daftar produk &amp; barcode…</p>
                 </div>
             ) : filteredProducts.length === 0 ? (
-                <div className="p-12 text-center text-gray-500 bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-[#282839]">
-                    <span className="material-symbols-outlined text-[48px] text-gray-400">search_off</span>
+                <div className="p-12 text-center text-muted bg-paper-2 rounded-xl border border-rule">
+                    <span className="material-symbols-outlined text-[42px] text-muted">search_off</span>
                     <p className="text-sm mt-2 font-medium">Tidak ada produk yang sesuai dengan filter.</p>
                 </div>
             ) : (
@@ -554,10 +551,11 @@ export const BarcodePage = () => {
                             <div
                                 key={p.id}
                                 onClick={() => handleToggleProduct(p.id)}
-                                className={`group relative bg-white dark:bg-surface-dark rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer ${isSelected
-                                    ? 'border-primary ring-2 ring-primary/20 shadow-sm'
-                                    : 'border-slate-200 dark:border-[#282839] opacity-70 hover:opacity-100'
-                                    }`}
+                                className={`group relative bg-paper-2 rounded-xl border p-3 flex flex-col justify-between transition-colors cursor-pointer ${
+                                    isSelected
+                                        ? 'border-primary ring-2 ring-primary/25'
+                                        : 'border-rule opacity-75 hover:opacity-100'
+                                }`}
                             >
                                 {/* Checkbox Pilihan & SKU Lengkap */}
                                 <div className="flex items-center justify-between mb-1.5">
@@ -566,17 +564,17 @@ export const BarcodePage = () => {
                                         checked={isSelected}
                                         onChange={() => handleToggleProduct(p.id)}
                                         onClick={(e) => e.stopPropagation()}
-                                        className="rounded text-primary focus:ring-primary size-4"
+                                        className="rounded accent-primary size-4"
                                     />
-                                    <span className="text-[10px] font-mono text-gray-400 dark:text-gray-500 truncate ml-2" title={p.sku}>
+                                    <span className="text-[11px] font-mono text-muted truncate ml-2" title={p.sku}>
                                         {p.sku}
                                     </span>
                                 </div>
 
                                 {/* Preview Label Barcode: Nama Produk (2 digit kode) di atas, Batang Barcode di tengah, Harga di bawah */}
-                                <div className="my-1 p-2 rounded-lg bg-white border border-slate-200 dark:border-slate-700 text-center">
+                                <div className="my-1 p-2 rounded-lg bg-paper border border-rule text-center">
                                     <div
-                                        className="text-[11px] font-bold text-gray-900 mb-1 truncate"
+                                        className="text-xs font-medium text-ink mb-1 truncate"
                                         title={`${p.name} (${p.sku})`}
                                     >
                                         {formatBarcodeTitleWithCodePrefix(p.name, p.sku, 26)}
@@ -585,9 +583,9 @@ export const BarcodePage = () => {
                                         sku={p.sku}
                                         height={34}
                                         showText={false}
-                                        className="border-0 p-0 rounded-none"
+                                        className="border-0 p-0 rounded-none bg-transparent"
                                     />
-                                    <div className="text-xs font-bold text-gray-900 mt-1">
+                                    <div className="text-xs font-medium text-ink mt-1 num">
                                         {formatRupiah(p.price)}
                                     </div>
                                 </div>
@@ -596,7 +594,7 @@ export const BarcodePage = () => {
                                 <button
                                     type="button"
                                     onClick={(e) => handlePrintSingleProduct(p, e)}
-                                    className="mt-2.5 w-full flex items-center justify-center gap-1 py-1 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 text-[11px] font-medium hover:bg-primary hover:text-white transition-colors"
+                                    className="mt-2.5 w-full flex items-center justify-center gap-1 h-8 px-2 rounded-lg bg-paper-3 border border-rule text-ink-2 text-xs font-medium hover:bg-primary hover:text-primary-ink hover:border-primary transition-colors"
                                     title={`Unduh 1 lembar (${itemsPerPage} label) khusus untuk produk ini`}
                                 >
                                     <span className="material-symbols-outlined text-[14px]">print</span>

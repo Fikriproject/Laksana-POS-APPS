@@ -80,7 +80,7 @@ const PrinterSettingsPage: React.FC = () => {
             };
             setConfig(updated);
             localStorage.setItem('pos_printer_settings', JSON.stringify(updated));
-            toast.success(`Berhasil terhubung ke ${dev.productName || 'Thermal Printer USB'}!`, { icon: '🖨️', duration: 4000 });
+            toast.success(`Berhasil terhubung ke ${dev.productName || 'Thermal Printer USB'}!`, { duration: 4000 });
         } catch (err: any) {
             if (err.name !== 'NotFoundError') {
                 toast.error(err.message || 'Gagal menyambungkan printer USB', { duration: 6000 });
@@ -102,7 +102,6 @@ const PrinterSettingsPage: React.FC = () => {
         try {
             localStorage.setItem('pos_printer_settings', JSON.stringify(config));
             toast.success('Pengaturan printer berhasil disimpan!', {
-                icon: '🖨️',
                 duration: 3000
             });
         } catch (e) {
@@ -126,24 +125,24 @@ const PrinterSettingsPage: React.FC = () => {
 
         if (config.connectionType === 'usb') {
             if (!isWebUsbSupported()) {
-                toast.error('Browser ini tidak mendukung WebUSB. Mengalihkan ke jendela cetak sistem...');
+                toast.error('Browser ini tidak mendukung WebUSB. Mengalihkan ke jendela cetak sistem…');
                 setTimeout(() => window.print(), 300);
                 return;
             }
 
-            toast.loading('Mencetak struk uji coba via USB OTG...', { id: 'test-print' });
+            toast.loading('Mencetak struk uji coba via USB OTG…', { id: 'test-print' });
             try {
                 await printTestReceiptUsb(config);
-                toast.success('Struk uji coba berhasil dicetak via kabel USB OTG!', { id: 'test-print', icon: '🖨️' });
+                toast.success('Struk uji coba berhasil dicetak via kabel USB OTG!', { id: 'test-print' });
             } catch (err: any) {
                 console.error(err);
                 toast.error(
-                    `${err.message || 'Printer USB belum terhubung'}. Pastikan kabel OTG tercolok lalu klik tombol "Sambungkan Printer USB".`,
+                    `${err.message || 'Printer USB belum terhubung'}. Pastikan kabel OTG tercolok lalu klik tombol Sambungkan Printer USB.`,
                     { id: 'test-print', duration: 5000 }
                 );
             }
         } else {
-            toast.loading('Menyiapkan struk uji coba...', { id: 'test-print', duration: 1500 });
+            toast.loading('Menyiapkan struk uji coba…', { id: 'test-print', duration: 1500 });
             setTimeout(() => {
                 window.print();
                 toast.success('Perintah cetak uji coba terkirim!', { id: 'test-print' });
@@ -172,7 +171,7 @@ const PrinterSettingsPage: React.FC = () => {
             // Jika backend offline atau cloud tidak bisa jangkau IP lokal, beri tahu dengan ramah
             toast(
                 `Catatan: Direct socket backend tidak dapat menjangkau ${config.ipAddress} jika server berada di cloud. Cetak dari tablet tetap berjalan via driver sistem POS-80.`,
-                { icon: 'ℹ️', duration: 5000 }
+                { duration: 5000 }
             );
         } finally {
             setIsTestingSocket(false);
@@ -180,23 +179,23 @@ const PrinterSettingsPage: React.FC = () => {
     };
 
     return (
-        <div className="flex flex-col h-full w-full bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-white print:hidden">
+        <div className="flex flex-col h-full w-full bg-paper font-sans text-ink print:hidden">
             {/* Header */}
-            <header className="flex-shrink-0 px-4 md:px-8 py-4 md:py-6 border-b border-slate-200 dark:border-[#282839] bg-white dark:bg-surface-dark transition-colors flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <header className="flex-shrink-0 px-4 md:px-8 py-4 md:py-5 border-b border-rule bg-paper-2 transition-colors flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div className="flex items-center gap-3">
                     <button
                         onClick={toggleSidebar}
-                        className="p-2 -ml-2 text-gray-500 dark:text-text-secondary hover:text-primary transition-colors rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 shrink-0"
+                        className="p-2 -ml-2 text-muted hover:text-primary transition-colors rounded-lg hover:bg-paper-3 shrink-0"
                         title="Buka Menu"
                     >
                         <span className="material-symbols-outlined text-[24px]">menu</span>
                     </button>
                     <div>
-                        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white flex items-center gap-2">
-                            <span className="material-symbols-outlined text-primary text-[26px]">print</span>
+                        <h1 className="font-display text-xl sm:text-2xl font-medium tracking-tight text-ink flex items-center gap-2">
+                            <span className="material-symbols-outlined text-primary text-[24px]">print</span>
                             Pengaturan Printer
                         </h1>
-                        <p className="text-gray-500 dark:text-text-secondary text-xs mt-0.5">
+                        <p className="text-muted text-xs mt-0.5">
                             Konfigurasi printer thermal LAN, WiFi, dan Bluetooth untuk mencetak nota dari tablet, HP, dan PC.
                         </p>
                     </div>
@@ -212,28 +211,28 @@ const PrinterSettingsPage: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
                 <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-                    {/* Left Column: Form Pengaturan (7 Cols) */}
+                    {/* Left Column: Form Pengaturan */}
                     <div className="lg:col-span-7 flex flex-col gap-6">
                         {/* Card 1: Konfigurasi Jaringan & Perangkat */}
-                        <div className="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-[#282839] p-5 sm:p-6 shadow-sm space-y-5">
-                            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-[#282839]">
+                        <div className="dusk-surface p-5 sm:p-6 space-y-5">
+                            <div className="flex items-center justify-between pb-3 border-b border-rule">
                                 <div className="flex items-center gap-2.5">
-                                    <div className="size-9 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center">
+                                    <div className="size-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
                                         <span className="material-symbols-outlined text-[20px]">router</span>
                                     </div>
                                     <div>
-                                        <h2 className="font-bold text-base text-gray-900 dark:text-white">Koneksi & Perangkat Printer</h2>
-                                        <p className="text-xs text-gray-500 dark:text-text-secondary">Pilih tipe koneksi dan alamat IP printer</p>
+                                        <h2 className="font-display font-medium text-base text-ink">Koneksi & Perangkat Printer</h2>
+                                        <p className="text-xs text-muted">Pilih tipe koneksi dan alamat IP printer</p>
                                     </div>
                                 </div>
-                                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-success-bg text-success-ink border border-rule">
                                     Aktif
                                 </span>
                             </div>
 
                             {/* Nama Printer */}
                             <div className="space-y-1.5">
-                                <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                <label className="text-xs sm:text-sm font-semibold text-ink-2">
                                     Nama Printer / Device Label
                                 </label>
                                 <input
@@ -241,13 +240,13 @@ const PrinterSettingsPage: React.FC = () => {
                                     value={config.name}
                                     onChange={(e) => setConfig({ ...config, name: e.target.value })}
                                     placeholder="Contoh: Printer Kasir Utama (POS-80)"
-                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#282839] bg-gray-50 dark:bg-[#111118] text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-all font-medium"
+                                    className="dusk-input"
                                 />
                             </div>
 
                             {/* Jenis Koneksi / Interface */}
                             <div className="space-y-1.5">
-                                <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                <label className="text-xs sm:text-sm font-semibold text-ink-2">
                                     Jenis Koneksi / Interface
                                 </label>
                                 <select
@@ -258,9 +257,9 @@ const PrinterSettingsPage: React.FC = () => {
                                         setConfig(updated);
                                         localStorage.setItem('pos_printer_settings', JSON.stringify(updated));
                                     }}
-                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#282839] bg-gray-50 dark:bg-[#111118] text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-all font-medium"
+                                    className="dusk-input"
                                 >
-                                    <option value="usb">Kabel USB OTG Direct (Rekomendasi Utama - Cepat, 100% Bebas Kuota)</option>
+                                    <option value="usb">Kabel USB OTG Direct (Rekomendasi Utama, Cepat & Bebas Kuota)</option>
                                     <option value="tcp">LAN, WiFi, Ethernet, atau TCP/IP (Jaringan Lokal Toko)</option>
                                     <option value="bluetooth">Bluetooth Thermal Printer</option>
                                     <option value="system">Driver Sistem / Dialog Cetak Standar (window.print)</option>
@@ -269,40 +268,41 @@ const PrinterSettingsPage: React.FC = () => {
 
                             {/* Section Khusus USB OTG */}
                             {config.connectionType === 'usb' && (
-                                <div className="p-4 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-950/20 space-y-3">
+                                <div className="p-4 rounded-xl border border-rule bg-paper space-y-3">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
-                                            <span className="material-symbols-outlined text-teal-600 dark:text-teal-400 text-[22px]">
+                                            <span className="material-symbols-outlined text-primary text-[22px]">
                                                 usb
                                             </span>
                                             <div>
-                                                <h3 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
+                                                <h3 className="text-xs sm:text-sm font-semibold text-ink">
                                                     Status Koneksi USB OTG
                                                 </h3>
-                                                <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                                                    Direct WebUSB - Tanpa RawBT, Unlimited & Instan
+                                                <p className="text-[11px] text-muted">
+                                                    Direct WebUSB, Tanpa RawBT & Instan
                                                 </p>
                                             </div>
                                         </div>
                                         <span
-                                            className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+                                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-rule ${
                                                 usbDevice
-                                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                                                    : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                                                    ? 'bg-success-bg text-success-ink'
+                                                    : 'bg-apricot-bg text-apricot-ink'
                                             }`}
                                         >
-                                            {usbDevice ? '● Terhubung' : '○ Belum Terhubung'}
+                                            <span className={`size-1.5 rounded-full ${usbDevice ? 'bg-success' : 'bg-apricot'}`} aria-hidden="true" />
+                                            {usbDevice ? 'Terhubung' : 'Belum Terhubung'}
                                         </span>
                                     </div>
 
                                     {usbDevice ? (
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-white dark:bg-surface-dark rounded-xl border border-teal-100 dark:border-teal-900/40">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-paper-2 rounded-xl border border-rule">
                                             <div className="text-xs">
-                                                <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                                                    <span className="material-symbols-outlined text-[16px] text-teal-600">print</span>
+                                                <div className="font-semibold text-ink flex items-center gap-1.5">
+                                                    <span className="material-symbols-outlined text-[16px] text-primary">print</span>
                                                     {usbDevice.productName || config.name || 'Thermal Printer USB'}
                                                 </div>
-                                                <div className="text-[10px] text-gray-500">
+                                                <div className="text-[11px] text-muted tabular-nums">
                                                     Vendor ID: 0x{usbDevice.vendorId.toString(16)} | Product ID: 0x{usbDevice.productId.toString(16)}
                                                 </div>
                                             </div>
@@ -311,14 +311,14 @@ const PrinterSettingsPage: React.FC = () => {
                                                     type="button"
                                                     onClick={handleConnectUsb}
                                                     disabled={isConnectingUsb}
-                                                    className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all"
+                                                    className="dusk-btn-primary px-3 py-1.5 min-h-0 text-xs"
                                                 >
                                                     Ganti Printer
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={handleDisconnectUsb}
-                                                    className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 text-xs font-bold transition-all"
+                                                    className="px-3 py-1.5 rounded-lg border border-rule bg-danger-bg text-danger-ink hover:bg-paper-3 text-xs font-semibold transition-colors"
                                                 >
                                                     Putuskan
                                                 </button>
@@ -330,12 +330,12 @@ const PrinterSettingsPage: React.FC = () => {
                                                 type="button"
                                                 onClick={handleConnectUsb}
                                                 disabled={isConnectingUsb}
-                                                className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 transition-all disabled:opacity-50"
+                                                className="dusk-btn-primary w-full py-2.5 px-4 text-xs sm:text-sm"
                                             >
                                                 {isConnectingUsb ? (
                                                     <>
-                                                        <span className="material-symbols-outlined text-[18px] animate-spin">refresh</span>
-                                                        <span>Menghubungkan ke USB...</span>
+                                                        <span className="material-symbols-outlined text-[18px] animate-spin motion-reduce:animate-none">refresh</span>
+                                                        <span>Menghubungkan ke USB…</span>
                                                     </>
                                                 ) : (
                                                     <>
@@ -344,7 +344,7 @@ const PrinterSettingsPage: React.FC = () => {
                                                     </>
                                                 )}
                                             </button>
-                                            <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-relaxed">
+                                            <p className="text-[11px] text-muted leading-relaxed">
                                                 <strong>Petunjuk:</strong> Tancapkan kabel USB printer ke tablet/HP lewat adapter OTG. Klik tombol di atas, lalu pada jendela pop-up Chrome, pilih printer Anda dan klik <em>Sambungkan (Connect)</em>.
                                             </p>
                                         </div>
@@ -352,11 +352,11 @@ const PrinterSettingsPage: React.FC = () => {
                                 </div>
                             )}
 
-                            {/* IP Address & Port (Hanya Tampil jika Koneksi TCP / Network) */}
+                            {/* IP Address & Port */}
                             {config.connectionType === 'tcp' && (
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <div className="sm:col-span-2 space-y-1.5">
-                                        <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                        <label className="text-xs sm:text-sm font-semibold text-ink-2">
                                             Alamat IP (IP Address)
                                         </label>
                                         <div className="relative">
@@ -365,19 +365,19 @@ const PrinterSettingsPage: React.FC = () => {
                                                 value={config.ipAddress}
                                                 onChange={(e) => setConfig({ ...config, ipAddress: e.target.value.trim() })}
                                                 placeholder="192.168.1.200"
-                                                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-[#282839] bg-gray-50 dark:bg-[#111118] font-mono text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-all font-bold"
+                                                className="dusk-input pl-9 font-semibold tabular-nums"
                                             />
-                                            <span className="material-symbols-outlined absolute left-3 top-2.5 text-gray-400 text-[18px]">
+                                            <span className="material-symbols-outlined absolute left-3 top-2.5 text-muted text-[18px]">
                                                 lan
                                             </span>
                                         </div>
-                                        <p className="text-[11px] text-gray-500 dark:text-text-secondary">
+                                        <p className="text-[11px] text-muted">
                                             IP static printer thermal di jaringan lokal toko Anda.
                                         </p>
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                        <label className="text-xs sm:text-sm font-semibold text-ink-2">
                                             Port (Default: 9100)
                                         </label>
                                         <input
@@ -385,9 +385,9 @@ const PrinterSettingsPage: React.FC = () => {
                                             value={config.port}
                                             onChange={(e) => setConfig({ ...config, port: parseInt(e.target.value) || 9100 })}
                                             placeholder="9100"
-                                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-[#282839] bg-gray-50 dark:bg-[#111118] font-mono text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-all font-bold"
+                                            className="dusk-input font-semibold tabular-nums"
                                         />
-                                        <p className="text-[11px] text-gray-500 dark:text-text-secondary">
+                                        <p className="text-[11px] text-muted">
                                             Standard RAW port
                                         </p>
                                     </div>
@@ -396,24 +396,24 @@ const PrinterSettingsPage: React.FC = () => {
 
                             {/* Ukuran Kertas */}
                             <div className="space-y-2">
-                                <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                <label className="text-xs sm:text-sm font-semibold text-ink-2">
                                     Ukuran Kertas (Paper Width)
                                 </label>
                                 <div className="grid grid-cols-2 gap-3">
                                     <button
                                         type="button"
                                         onClick={() => setConfig({ ...config, paperWidth: '80mm' })}
-                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
+                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-colors ${
                                             config.paperWidth === '80mm'
-                                                ? 'border-primary bg-primary/10 text-primary dark:text-indigo-400 font-bold shadow-sm'
-                                                : 'border-slate-200 dark:border-[#282839] hover:bg-gray-50 dark:hover:bg-[#1c1c27] text-gray-700 dark:text-gray-300'
+                                                ? 'border-primary bg-primary-soft text-primary font-semibold'
+                                                : 'border-rule hover:bg-paper-3 text-ink-2'
                                         }`}
                                     >
                                         <div className="flex items-center gap-2.5">
                                             <span className="material-symbols-outlined text-[20px]">receipt_long</span>
                                             <div>
-                                                <div className="text-sm font-bold">80mm (Standar POS-80)</div>
-                                                <div className="text-[11px] opacity-75">Lebar, jelas, pas untuk driver POS-80</div>
+                                                <div className="text-sm font-semibold">80mm (Standar POS-80)</div>
+                                                <div className="text-[11px] text-muted">Lebar, jelas, pas untuk driver POS-80</div>
                                             </div>
                                         </div>
                                         {config.paperWidth === '80mm' && (
@@ -424,17 +424,17 @@ const PrinterSettingsPage: React.FC = () => {
                                     <button
                                         type="button"
                                         onClick={() => setConfig({ ...config, paperWidth: '58mm' })}
-                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
+                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-colors ${
                                             config.paperWidth === '58mm'
-                                                ? 'border-primary bg-primary/10 text-primary dark:text-indigo-400 font-bold shadow-sm'
-                                                : 'border-slate-200 dark:border-[#282839] hover:bg-gray-50 dark:hover:bg-[#1c1c27] text-gray-700 dark:text-gray-300'
+                                                ? 'border-primary bg-primary-soft text-primary font-semibold'
+                                                : 'border-rule hover:bg-paper-3 text-ink-2'
                                         }`}
                                     >
                                         <div className="flex items-center gap-2.5">
                                             <span className="material-symbols-outlined text-[20px]">receipt</span>
                                             <div>
-                                                <div className="text-sm font-bold">58mm (Ringkas / Mini)</div>
-                                                <div className="text-[11px] opacity-75">Format sempit untuk printer mobile</div>
+                                                <div className="text-sm font-semibold">58mm (Ringkas / Mini)</div>
+                                                <div className="text-[11px] text-muted">Format sempit untuk printer mobile</div>
                                             </div>
                                         </div>
                                         {config.paperWidth === '58mm' && (
@@ -446,7 +446,7 @@ const PrinterSettingsPage: React.FC = () => {
 
                             {/* Jumlah Lembar Cetak Struk */}
                             <div className="space-y-2">
-                                <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                <label className="text-xs sm:text-sm font-semibold text-ink-2">
                                     Jumlah Lembar Cetak Struk (Copies)
                                 </label>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -457,17 +457,17 @@ const PrinterSettingsPage: React.FC = () => {
                                             setConfig(updated);
                                             localStorage.setItem('pos_printer_settings', JSON.stringify(updated));
                                         }}
-                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
+                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-colors ${
                                             (config.receiptCopies ?? 1) === 1
-                                                ? 'border-primary bg-primary/10 text-primary dark:text-indigo-400 font-bold shadow-sm'
-                                                : 'border-slate-200 dark:border-[#282839] hover:bg-gray-50 dark:hover:bg-[#1c1c27] text-gray-700 dark:text-gray-300'
+                                                ? 'border-primary bg-primary-soft text-primary font-semibold'
+                                                : 'border-rule hover:bg-paper-3 text-ink-2'
                                         }`}
                                     >
                                         <div className="flex items-center gap-2.5">
                                             <span className="material-symbols-outlined text-[20px]">receipt</span>
                                             <div>
-                                                <div className="text-sm font-bold">1 Lembar (Pelanggan)</div>
-                                                <div className="text-[11px] opacity-75">Hanya mencetak 1 lembar untuk pelanggan</div>
+                                                <div className="text-sm font-semibold">1 Lembar (Pelanggan)</div>
+                                                <div className="text-[11px] text-muted">Hanya mencetak 1 lembar untuk pelanggan</div>
                                             </div>
                                         </div>
                                         {(config.receiptCopies ?? 1) === 1 && (
@@ -482,17 +482,17 @@ const PrinterSettingsPage: React.FC = () => {
                                             setConfig(updated);
                                             localStorage.setItem('pos_printer_settings', JSON.stringify(updated));
                                         }}
-                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
+                                        className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-colors ${
                                             config.receiptCopies === 2
-                                                ? 'border-primary bg-primary/10 text-primary dark:text-indigo-400 font-bold shadow-sm'
-                                                : 'border-slate-200 dark:border-[#282839] hover:bg-gray-50 dark:hover:bg-[#1c1c27] text-gray-700 dark:text-gray-300'
+                                                ? 'border-primary bg-primary-soft text-primary font-semibold'
+                                                : 'border-rule hover:bg-paper-3 text-ink-2'
                                         }`}
                                     >
                                         <div className="flex items-center gap-2.5">
                                             <span className="material-symbols-outlined text-[20px]">content_copy</span>
                                             <div>
-                                                <div className="text-sm font-bold">2 Lembar (Toko & Pelanggan)</div>
-                                                <div className="text-[11px] opacity-75">Cetak 2 lembar & auto-cut setiap 1 lembar</div>
+                                                <div className="text-sm font-semibold">2 Lembar (Toko & Pelanggan)</div>
+                                                <div className="text-[11px] text-muted">Cetak 2 lembar & auto-cut setiap 1 lembar</div>
                                             </div>
                                         </div>
                                         {config.receiptCopies === 2 && (
@@ -501,8 +501,8 @@ const PrinterSettingsPage: React.FC = () => {
                                     </button>
                                 </div>
                                 {config.receiptCopies === 2 && (
-                                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/50 text-[11px] text-indigo-700 dark:text-indigo-300">
-                                        <span className="material-symbols-outlined text-[16px] shrink-0">content_cut</span>
+                                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary-soft border border-rule text-[11px] text-ink-2">
+                                        <span className="material-symbols-outlined text-[16px] text-primary shrink-0">content_cut</span>
                                         <span>
                                             Printer akan mencetak <strong>2 lembar terpisah</strong> (Arsip Toko &amp; Untuk Pelanggan) dan otomatis melakukan <strong>auto-cut setiap 1 lembar</strong>.
                                         </span>
@@ -512,84 +512,84 @@ const PrinterSettingsPage: React.FC = () => {
 
                             {/* Fitur Hardware: Auto Cut & Cash Drawer */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                                <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-[#282839] cursor-pointer hover:bg-gray-50 dark:hover:bg-[#151520] transition-colors">
+                                <label className="flex items-center gap-3 p-3 rounded-xl border border-rule cursor-pointer hover:bg-paper-3 transition-colors">
                                     <input
                                         type="checkbox"
                                         checked={config.autoCut}
                                         onChange={(e) => setConfig({ ...config, autoCut: e.target.checked })}
-                                        className="size-4.5 rounded text-primary focus:ring-primary dark:bg-[#111118]"
+                                        className="size-4 rounded text-primary focus:ring-primary bg-paper"
                                     />
                                     <div>
-                                        <div className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">Auto-Cut Paper</div>
-                                        <div className="text-[11px] text-gray-500">Potong kertas otomatis setelah struk selesai</div>
+                                        <div className="text-xs sm:text-sm font-semibold text-ink">Auto-Cut Paper</div>
+                                        <div className="text-[11px] text-muted">Potong kertas otomatis setelah struk selesai</div>
                                     </div>
                                 </label>
 
-                                <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-[#282839] cursor-pointer hover:bg-gray-50 dark:hover:bg-[#151520] transition-colors">
+                                <label className="flex items-center gap-3 p-3 rounded-xl border border-rule cursor-pointer hover:bg-paper-3 transition-colors">
                                     <input
                                         type="checkbox"
                                         checked={config.openCashDrawer}
                                         onChange={(e) => setConfig({ ...config, openCashDrawer: e.target.checked })}
-                                        className="size-4.5 rounded text-primary focus:ring-primary dark:bg-[#111118]"
+                                        className="size-4 rounded text-primary focus:ring-primary bg-paper"
                                     />
                                     <div>
-                                        <div className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">Buka Laci Uang (RJ11)</div>
-                                        <div className="text-[11px] text-gray-500">Kirim sinyal buka cash drawer saat mencetak</div>
+                                        <div className="text-xs sm:text-sm font-semibold text-ink">Buka Laci Uang (RJ11)</div>
+                                        <div className="text-[11px] text-muted">Kirim sinyal buka cash drawer saat mencetak</div>
                                     </div>
                                 </label>
                             </div>
                         </div>
 
                         {/* Card 2: Header & Footer Struk */}
-                        <div className="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-[#282839] p-5 sm:p-6 shadow-sm space-y-4">
-                            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-[#282839]">
-                                <div className="size-9 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center">
+                        <div className="dusk-surface p-5 sm:p-6 space-y-4">
+                            <div className="flex items-center gap-2.5 pb-3 border-b border-rule">
+                                <div className="size-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
                                     <span className="material-symbols-outlined text-[20px]">badge</span>
                                 </div>
                                 <div>
-                                    <h2 className="font-bold text-base text-gray-900 dark:text-white">Informasi Struk / Nota</h2>
-                                    <p className="text-xs text-gray-500 dark:text-text-secondary">Identitas toko yang tercetak di atas dan bawah nota</p>
+                                    <h2 className="font-display font-medium text-base text-ink">Informasi Struk / Nota</h2>
+                                    <p className="text-xs text-muted">Identitas toko yang tercetak di atas dan bawah nota</p>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
-                                    <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">Nama Toko</label>
+                                    <label className="text-xs sm:text-sm font-semibold text-ink-2">Nama Toko</label>
                                     <input
                                         type="text"
                                         value={config.storeName}
                                         onChange={(e) => setConfig({ ...config, storeName: e.target.value })}
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#282839] bg-gray-50 dark:bg-[#111118] text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-all font-semibold"
+                                        className="dusk-input font-semibold"
                                     />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">No. Telepon Toko</label>
+                                    <label className="text-xs sm:text-sm font-semibold text-ink-2">No. Telepon Toko</label>
                                     <input
                                         type="text"
                                         value={config.storePhone}
                                         onChange={(e) => setConfig({ ...config, storePhone: e.target.value })}
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#282839] bg-gray-50 dark:bg-[#111118] text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-all"
+                                        className="dusk-input tabular-nums"
                                     />
                                 </div>
                             </div>
 
                             <div className="space-y-1.5">
-                                <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">Alamat Toko</label>
+                                <label className="text-xs sm:text-sm font-semibold text-ink-2">Alamat Toko</label>
                                 <input
                                     type="text"
                                     value={config.storeAddress}
                                     onChange={(e) => setConfig({ ...config, storeAddress: e.target.value })}
-                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#282839] bg-gray-50 dark:bg-[#111118] text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-all"
+                                    className="dusk-input"
                                 />
                             </div>
 
                             <div className="space-y-1.5">
-                                <label className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">Pesan Penutup Struk (Footer)</label>
+                                <label className="text-xs sm:text-sm font-semibold text-ink-2">Pesan Penutup Struk (Footer)</label>
                                 <textarea
                                     rows={2}
                                     value={config.receiptFooter}
                                     onChange={(e) => setConfig({ ...config, receiptFooter: e.target.value })}
-                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#282839] bg-gray-50 dark:bg-[#111118] text-sm text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-all resize-none"
+                                    className="dusk-input resize-none"
                                 />
                             </div>
                         </div>
@@ -599,7 +599,7 @@ const PrinterSettingsPage: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={handleSave}
-                                className="flex-1 h-12 bg-primary hover:bg-primary/90 text-white font-bold rounded-xl shadow-lg shadow-primary/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2 text-sm sm:text-base"
+                                className="dusk-btn-primary flex-1 h-12 text-sm sm:text-base"
                             >
                                 <span className="material-symbols-outlined text-[20px]">save</span>
                                 <span>Simpan Pengaturan</span>
@@ -607,7 +607,7 @@ const PrinterSettingsPage: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={handleReset}
-                                className="h-12 px-5 border border-slate-200 dark:border-[#282839] bg-white dark:bg-surface-dark text-gray-700 dark:text-gray-300 font-semibold rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 transition-colors text-sm"
+                                className="h-12 px-5 border border-rule bg-paper-2 text-ink font-semibold rounded-xl hover:bg-paper-3 transition-colors text-sm"
                                 title="Kembalikan ke default"
                             >
                                 Reset
@@ -615,19 +615,19 @@ const PrinterSettingsPage: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Right Column: Live Struk Preview & Testing (5 Cols) */}
+                    {/* Right Column: Live Struk Preview & Testing */}
                     <div className="lg:col-span-5 flex flex-col gap-6">
 
                         {/* Verification / Test Print Card */}
-                        <div className="bg-gradient-to-br from-primary/10 via-white to-indigo-50 dark:from-primary/15 dark:via-surface-dark dark:to-surface-dark rounded-2xl border border-primary/30 p-5 sm:p-6 shadow-sm space-y-4">
+                        <div className="dusk-surface p-5 sm:p-6 space-y-4">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                     <span className="material-symbols-outlined text-primary text-[24px]">verified</span>
-                                    <h3 className="font-bold text-base text-gray-900 dark:text-white">Uji Coba Cetak (Test Print)</h3>
+                                    <h3 className="font-display font-medium text-base text-ink">Uji Coba Cetak (Test Print)</h3>
                                 </div>
                             </div>
 
-                            <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                            <p className="text-xs text-muted leading-relaxed">
                                 {config.connectionType === 'usb' ? (
                                     <>
                                         Pastikan kabel USB printer tercolok ke tablet/HP via OTG. Klik tombol di bawah untuk mencetak struk uji coba langsung ke printer:
@@ -643,9 +643,9 @@ const PrinterSettingsPage: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={handleTestPrint}
-                                className="w-full h-13 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm sm:text-base rounded-xl shadow-lg shadow-emerald-600/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2.5"
+                                className="w-full h-12 bg-success hover:opacity-90 text-primary-ink font-semibold text-sm sm:text-base rounded-xl transition-opacity flex items-center justify-center gap-2.5"
                             >
-                                <span className="material-symbols-outlined text-[22px]">print</span>
+                                <span className="material-symbols-outlined text-[20px]">print</span>
                                 <span>
                                     {config.connectionType === 'usb'
                                         ? 'Test Print USB OTG (Direct ESC/POS)'
@@ -655,9 +655,9 @@ const PrinterSettingsPage: React.FC = () => {
 
                             {/* Opsi Ping / Socket Test */}
                             {config.connectionType === 'tcp' ? (
-                                <div className="pt-2 border-t border-slate-200/80 dark:border-white/10 flex items-center justify-between text-xs">
-                                    <span className="text-gray-500 dark:text-[#9d9db9]">
-                                        Target Socket: <code className="font-bold text-gray-900 dark:text-white">{config.ipAddress}:{config.port}</code>
+                                <div className="pt-2 border-t border-rule flex items-center justify-between text-xs">
+                                    <span className="text-muted">
+                                        Target Socket: <code className="font-bold text-ink tabular-nums">{config.ipAddress}:{config.port}</code>
                                     </span>
                                     <button
                                         type="button"
@@ -667,8 +667,8 @@ const PrinterSettingsPage: React.FC = () => {
                                     >
                                         {isTestingSocket ? (
                                             <>
-                                                <span className="material-symbols-outlined text-[14px] animate-spin">refresh</span>
-                                                <span>Mengecek...</span>
+                                                <span className="material-symbols-outlined text-[14px] animate-spin motion-reduce:animate-none">refresh</span>
+                                                <span>Mengecek…</span>
                                             </>
                                         ) : (
                                             <>
@@ -679,98 +679,98 @@ const PrinterSettingsPage: React.FC = () => {
                                     </button>
                                 </div>
                             ) : config.connectionType === 'usb' ? (
-                                <div className="pt-2 border-t border-slate-200/80 dark:border-white/10 flex items-center justify-between text-xs text-teal-700 dark:text-teal-400 font-medium">
+                                <div className="pt-2 border-t border-rule flex items-center justify-between text-xs text-success-ink font-medium">
                                     <span className="flex items-center gap-1">
                                         <span className="material-symbols-outlined text-[16px]">verified</span>
                                         Direct WebUSB OTG Aktif
                                     </span>
-                                    <span className="text-gray-500 dark:text-gray-400">100% Bebas Kuota & Cepat</span>
+                                    <span className="text-muted">100% Bebas Kuota & Cepat</span>
                                 </div>
                             ) : null}
                         </div>
 
                         {/* Struk Thermal Mockup / Live Preview */}
-                        <div className="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-[#282839] p-5 shadow-sm space-y-3">
+                        <div className="dusk-surface p-5 space-y-3">
                             <div className="flex items-center justify-between gap-2">
-                                <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-1.5">
-                                    <span className="material-symbols-outlined text-[18px] text-gray-400">preview</span>
+                                <h3 className="font-display font-medium text-sm text-ink flex items-center gap-1.5">
+                                    <span className="material-symbols-outlined text-[18px] text-muted">preview</span>
                                     Preview Tampilan Nota ({config.paperWidth})
                                 </h3>
                                 <div className="flex items-center gap-1.5">
-                                    <span className="text-[10px] font-mono bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded font-semibold">
+                                    <span className="text-[11px] tabular-nums bg-primary-soft text-primary px-2 py-0.5 rounded font-semibold">
                                         {config.receiptCopies === 2 ? '2 Lembar (Auto-Cut/Lembar)' : '1 Lembar'}
                                     </span>
-                                    <span className="text-[10px] font-mono bg-gray-100 dark:bg-background-dark text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded font-semibold">
+                                    <span className="text-[11px] tabular-nums bg-paper-3 text-ink-2 px-2 py-0.5 rounded font-semibold">
                                         {config.paperWidth === '80mm' ? 'Lebar 80mm / 48 char' : 'Lebar 58mm / 32 char'}
                                     </span>
                                 </div>
                             </div>
 
                             {/* Kertas Struk Simulasi */}
-                            <div className="bg-amber-50/50 dark:bg-[#111118] border-2 border-dashed border-slate-300 dark:border-[#282839] rounded-xl p-4 font-mono text-[11px] text-gray-900 dark:text-gray-200 space-y-2 select-none shadow-inner max-w-[340px] mx-auto">
+                            <div className="bg-paper border-2 border-dashed border-rule rounded-xl p-4 tabular-nums text-[11px] text-ink space-y-2 select-none max-w-[340px] mx-auto">
                                 <div className="text-center">
-                                    <div className="font-extrabold text-sm uppercase">{config.storeName || 'KASIR LAKSANA'}</div>
-                                    <div className="text-[10px] text-gray-500">{config.storeAddress || 'Alamat Toko'}</div>
-                                    <div className="text-[10px] text-gray-500">Telp: {config.storePhone || '-'}</div>
+                                    <div className="font-bold text-sm">{config.storeName || 'Kasir Laksana'}</div>
+                                    <div className="text-[11px] text-muted">{config.storeAddress || 'Alamat Toko'}</div>
+                                    <div className="text-[11px] text-muted tabular-nums">Telp: {config.storePhone || '-'}</div>
                                     {config.receiptCopies === 2 && (
-                                        <div className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">
-                                            [ ARSIP TOKO / UNTUK PELANGGAN ]
+                                        <div className="text-[11px] font-semibold text-primary mt-0.5">
+                                            [ Arsip Toko / Untuk Pelanggan ]
                                         </div>
                                     )}
                                 </div>
-                                <div className="border-b border-dashed border-gray-400 my-1"></div>
-                                <div className="text-[10px] flex justify-between">
+                                <div className="border-b border-dashed border-rule my-1"></div>
+                                <div className="text-[11px] flex justify-between tabular-nums">
                                     <span>Tgl: {new Date().toLocaleDateString('id-ID')}</span>
                                     <span>Kasir: Kasir 1</span>
                                 </div>
-                                <div className="border-b border-dashed border-gray-400 my-1"></div>
+                                <div className="border-b border-dashed border-rule my-1"></div>
                                 <div className="space-y-1">
                                     <div>
                                         <div className="font-semibold">Buku Catatan A5</div>
-                                        <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                                        <div className="flex justify-between text-muted tabular-nums">
                                             <span>2 x Rp 15.000</span>
                                             <span>Rp 30.000</span>
                                         </div>
                                     </div>
                                     <div>
                                         <div className="font-semibold">Pulpen Gel 0.5mm</div>
-                                        <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                                        <div className="flex justify-between text-muted tabular-nums">
                                             <span>1 x Rp 5.000</span>
                                             <span>Rp 5.000</span>
                                         </div>
                                     </div>
                                 </div>
-                                <div className="border-b border-dashed border-gray-400 my-1"></div>
-                                <div className="space-y-0.5">
+                                <div className="border-b border-dashed border-rule my-1"></div>
+                                <div className="space-y-0.5 tabular-nums">
                                     <div className="flex justify-between font-bold text-xs">
-                                        <span>TOTAL</span>
+                                        <span>Total</span>
                                         <span>Rp 35.000</span>
                                     </div>
-                                    <div className="flex justify-between text-[10px]">
-                                        <span>TUNAI</span>
+                                    <div className="flex justify-between text-[11px]">
+                                        <span>Tunai</span>
                                         <span>Rp 50.000</span>
                                     </div>
-                                    <div className="flex justify-between text-[10px]">
-                                        <span>KEMBALI</span>
+                                    <div className="flex justify-between text-[11px]">
+                                        <span>Kembali</span>
                                         <span>Rp 15.000</span>
                                     </div>
                                 </div>
-                                <div className="border-b border-dashed border-gray-400 my-2"></div>
-                                <div className="text-center text-[10px] text-gray-500">
+                                <div className="border-b border-dashed border-rule my-2"></div>
+                                <div className="text-center text-[11px] text-muted">
                                     <div>{config.receiptFooter || 'Terima kasih atas kunjungan Anda'}</div>
                                 </div>
                             </div>
                         </div>
 
                         {/* Petunjuk Koneksi Singkat */}
-                        <div className="bg-slate-50 dark:bg-background-dark rounded-2xl border border-slate-200 dark:border-[#282839] p-4 text-xs space-y-2 text-gray-600 dark:text-text-secondary">
-                            <h4 className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                                <span className="material-symbols-outlined text-[16px] text-amber-500">lightbulb</span>
+                        <div className="dusk-well p-4 text-xs space-y-2 text-ink-2">
+                            <h4 className="font-semibold text-ink flex items-center gap-1.5">
+                                <span className="material-symbols-outlined text-[16px] text-apricot-ink">lightbulb</span>
                                 Tips Cetak Praktis & Bebas Biaya:
                             </h4>
                             <ul className="list-disc pl-4 space-y-1.5">
                                 <li>
-                                    <strong>Koneksi Kabel USB OTG (Paling Direkomendasikan):</strong> Sambungkan kabel USB printer ke tablet/HP lewat adapter OTG. Klik tombol <em>"Pilih & Sambungkan Printer USB OTG"</em> di atas dan klik Sambungkan pada Chrome. Struk akan langsung keluar seketika tanpa perlu aplikasi RawBT lagi (100% Bebas Kuota & Gratis).
+                                    <strong>Koneksi Kabel USB OTG (Paling Direkomendasikan):</strong> Sambungkan kabel USB printer ke tablet/HP lewat adapter OTG. Klik tombol <em>“Pilih & Sambungkan Printer USB OTG”</em> di atas dan klik Sambungkan pada Chrome. Struk akan langsung keluar seketika tanpa perlu aplikasi RawBT lagi (100% Bebas Kuota & Gratis).
                                 </li>
                                 <li>
                                     <strong>Cetak dari PC / Laptop:</strong> Jika kasir menggunakan PC Windows, cukup gunakan driver bawaan printer POS-80 untuk cetak langsung tanpa batas.

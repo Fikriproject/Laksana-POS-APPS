@@ -514,11 +514,11 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
             {/* Mode Switcher & Info */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                    <h3 className="font-display text-lg font-medium text-ink flex items-center gap-2">
                         <span className="material-symbols-outlined text-primary">document_scanner</span>
                         Scan &amp; Review Nota Pembelian Supplier
                     </h3>
-                    <p className="text-xs sm:text-sm text-gray-500 dark:text-[#9d9db9] mt-0.5">
+                    <p className="text-xs sm:text-sm text-muted mt-0.5">
                         Nama barang di nota dicocokkan otomatis ke produk POS. Sekali Anda cocokkan, kamus alias mengingat untuk belanja berikutnya.
                     </p>
                 </div>
@@ -526,10 +526,10 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                     <button
                         type="button"
                         onClick={() => setInputMode('image')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                             inputMode === 'image'
-                                ? 'bg-primary text-white'
-                                : 'bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] text-gray-700 dark:text-[#9d9db9]'
+                                ? 'bg-primary text-primary-ink'
+                                : 'bg-paper-2 border border-rule text-muted hover:text-ink'
                         }`}
                     >
                         <span className="material-symbols-outlined text-[16px]">photo_camera</span>
@@ -538,10 +538,10 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                     <button
                         type="button"
                         onClick={() => setInputMode('text')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                             inputMode === 'text'
-                                ? 'bg-primary text-white'
-                                : 'bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] text-gray-700 dark:text-[#9d9db9]'
+                                ? 'bg-primary text-primary-ink'
+                                : 'bg-paper-2 border border-rule text-muted hover:text-ink'
                         }`}
                     >
                         <span className="material-symbols-outlined text-[16px]">article</span>
@@ -553,10 +553,10 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                             setInputMode('manual');
                             if (rows.length === 0) handleAddManualRow();
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                             inputMode === 'manual'
-                                ? 'bg-primary text-white'
-                                : 'bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] text-gray-700 dark:text-[#9d9db9]'
+                                ? 'bg-primary text-primary-ink'
+                                : 'bg-paper-2 border border-rule text-muted hover:text-ink'
                         }`}
                     >
                         <span className="material-symbols-outlined text-[16px]">playlist_add</span>
@@ -567,14 +567,14 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
 
             {/* Input Panel */}
             {inputMode === 'image' && (
-                <div className="bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+                <div className="dusk-surface p-4 sm:p-5 flex flex-col gap-4">
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
-                        <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 dark:border-[#3b3c54] rounded-xl p-6 cursor-pointer hover:border-primary transition-colors text-center">
+                        <label className="flex flex-col items-center justify-center border-2 border-dashed border-rule rounded-xl p-6 cursor-pointer hover:border-primary transition-colors text-center bg-paper">
                             <span className="material-symbols-outlined text-4xl text-primary mb-2">add_a_photo</span>
-                            <span className="text-sm font-bold text-gray-900 dark:text-white">
+                            <span className="text-sm font-semibold text-ink">
                                 Ambil Foto / Pilih Gambar Nota
                             </span>
-                            <span className="text-xs text-gray-500 dark:text-[#9d9db9] mt-1">
+                            <span className="text-xs text-muted mt-1">
                                 Pastikan 1 nota utuh hingga Nett Total terlihat jelas
                             </span>
                             <input
@@ -587,7 +587,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                         </label>
 
                         {imagePreview ? (
-                            <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b3c54] bg-black/5 max-h-56 flex items-center justify-center">
+                            <div className="relative rounded-xl overflow-hidden border border-rule bg-paper max-h-56 flex items-center justify-center">
                                 <img src={imagePreview} alt="Preview Nota" className="max-h-56 object-contain" />
                                 <button
                                     type="button"
@@ -595,15 +595,15 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                         setImagePreview(null);
                                         setImageBase64(null);
                                     }}
-                                    className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-1 hover:bg-black/80"
+                                    className="absolute top-2 right-2 bg-shade/70 text-light rounded-full p-1 hover:bg-shade"
                                     title="Hapus foto"
                                 >
                                     <span className="material-symbols-outlined text-[16px]">close</span>
                                 </button>
                             </div>
                         ) : (
-                            <div className="text-xs text-gray-500 dark:text-[#9d9db9] bg-gray-50 dark:bg-[#16161f] rounded-xl p-4 border border-slate-200 dark:border-[#3b3c54]">
-                                <div className="font-bold text-gray-800 dark:text-white mb-1">Tips Foto Akurat:</div>
+                            <div className="dusk-well text-xs text-muted p-4">
+                                <div className="font-semibold text-ink mb-1">Tips Foto Akurat:</div>
                                 <ul className="list-disc pl-4 space-y-1">
                                     <li>Foto 1 nota per proses agar Nett Total terbaca untuk validasi otomatis.</li>
                                     <li>Hindari lipatan tepat di atas angka harga/jumlah.</li>
@@ -621,14 +621,14 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                         <div className="flex-1">
                             {serverApiStatus.has_api_key ? (
                                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success-bg text-success-ink font-semibold">
                                         <span className="material-symbols-outlined text-[14px]">check_circle</span>
                                         API Key Gemini Aktif ({serverApiStatus.masked_key})
                                     </span>
                                     <button
                                         type="button"
                                         onClick={() => setShowApiConfig(!showApiConfig)}
-                                        className="text-gray-500 dark:text-[#9d9db9] hover:text-primary underline"
+                                        className="text-muted hover:text-primary underline"
                                     >
                                         {showApiConfig ? 'Batal' : 'Ganti Key'}
                                     </button>
@@ -649,16 +649,16 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                         type="password"
                                         value={customGeminiKey}
                                         onChange={(e) => setCustomGeminiKey(e.target.value)}
-                                        placeholder="Tempel Gemini API Key (AQ... atau AIza...)"
-                                        className="w-full max-w-sm bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-1.5 text-xs text-gray-900 dark:text-white font-mono"
+                                        placeholder="Tempel Gemini API Key (AQ… atau AIza…)"
+                                        className="dusk-input w-full max-w-sm py-1.5 text-xs tabular-nums"
                                     />
                                     <button
                                         type="button"
                                         disabled={savingApiKey || !customGeminiKey.trim()}
                                         onClick={handleSaveApiKey}
-                                        className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
+                                        className="px-3 py-1.5 rounded-lg bg-success text-primary-ink text-xs font-semibold hover:opacity-90 disabled:opacity-50"
                                     >
-                                        {savingApiKey ? 'Menyimpan...' : 'Simpan Permanen'}
+                                        {savingApiKey ? 'Menyimpan…' : 'Simpan Permanen'}
                                     </button>
                                 </div>
                             )}
@@ -667,19 +667,19 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                             type="button"
                             disabled={!imageBase64 || scanning}
                             onClick={() => handleScan()}
-                            className="px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2 shrink-0 self-end sm:self-auto"
+                            className="dusk-btn-primary px-5 py-2.5 min-h-0 text-sm shrink-0 self-end sm:self-auto"
                         >
                             <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
-                            {scanning ? 'Memindai & Mencocokkan...' : 'Scan Foto Nota Sekarang'}
+                            {scanning ? 'Memindai & Mencocokkan…' : 'Scan Foto Nota Sekarang'}
                         </button>
                     </div>
                 </div>
             )}
 
             {inputMode === 'text' && (
-                <div className="bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-xl p-4 sm:p-5 flex flex-col gap-3">
+                <div className="dusk-surface p-4 sm:p-5 flex flex-col gap-3">
                     <div className="flex flex-wrap gap-2 items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-600 dark:text-[#9d9db9] uppercase">
+                        <span className="text-xs font-semibold text-ink-2">
                             Tempel Teks Nota / Uji Contoh Langsung
                         </span>
                         <div className="flex flex-wrap gap-2">
@@ -691,7 +691,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                         setRawText(sample.text);
                                         handleScan(sample.text);
                                     }}
-                                    className="px-3 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-xs font-bold hover:bg-emerald-500/20"
+                                    className="px-3 py-1 rounded-md bg-success-bg text-success-ink border border-rule text-xs font-semibold hover:bg-paper-3"
                                 >
                                     {sample.label}
                                 </button>
@@ -703,17 +703,17 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                         value={rawText}
                         onChange={(e) => setRawText(e.target.value)}
                         placeholder={`Contoh:\nSERBA INDAH PAPER\nNo. Dok : JL-SIP-0020256\n1 PLASTIK UNDANGAN 13.5 X 21    4 PAK    8,300    33,200`}
-                        className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg p-3 text-xs sm:text-sm font-mono text-gray-900 dark:text-white focus:outline-none focus:border-primary"
+                        className="dusk-input p-3 text-xs sm:text-sm font-mono"
                     />
                     <div className="flex justify-end">
                         <button
                             type="button"
                             disabled={!rawText.trim() || scanning}
                             onClick={() => handleScan()}
-                            className="px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
+                            className="dusk-btn-primary px-5 py-2.5 min-h-0 text-sm"
                         >
                             <span className="material-symbols-outlined text-[18px]">fact_check</span>
-                            {scanning ? 'Mencocokkan...' : 'Proses & Cocokkan ke Produk'}
+                            {scanning ? 'Mencocokkan…' : 'Proses & Cocokkan ke Produk'}
                         </button>
                     </div>
                 </div>
@@ -721,18 +721,18 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
 
             {/* Review & Confirmation Panel */}
             {(rows.length > 0 || inputMode === 'manual') && (
-                <div className="bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+                <div className="dusk-surface p-4 sm:p-5 flex flex-col gap-4">
                     {/* Duplicate Alert */}
                     {duplicateWarning && (
-                        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-red-700 dark:text-red-300">
+                        <div className="p-3 rounded-lg bg-danger-bg border border-rule flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-danger-ink">
                             <div className="flex items-center gap-2 font-semibold">
                                 <span className="material-symbols-outlined text-[18px]">warning</span>
                                 <span>
                                     Peringatan Duplikat: No. Dok <strong>{duplicateWarning.doc_number}</strong> sudah pernah diinput pada{' '}
-                                    {new Date(duplicateWarning.created_at).toLocaleString('id-ID')}.
+                                    <span className="tabular-nums">{new Date(duplicateWarning.created_at).toLocaleString('id-ID')}</span>.
                                 </span>
                             </div>
-                            <label className="flex items-center gap-1.5 font-bold cursor-pointer">
+                            <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
                                 <input
                                     type="checkbox"
                                     checked={allowDuplicate}
@@ -746,7 +746,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                     {/* Invoice Metadata */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div>
-                            <label className="block text-[11px] font-semibold uppercase text-gray-500 dark:text-[#9d9db9] mb-1">
+                            <label className="block text-[11px] font-semibold text-muted mb-1">
                                 Nama Supplier
                             </label>
                             <input
@@ -754,11 +754,11 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                 value={supplierName}
                                 onChange={(e) => setSupplierName(e.target.value)}
                                 placeholder="Misal: SERBA INDAH PAPER"
-                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white"
+                                className="dusk-input py-2 text-sm"
                             />
                         </div>
                         <div>
-                            <label className="block text-[11px] font-semibold uppercase text-gray-500 dark:text-[#9d9db9] mb-1">
+                            <label className="block text-[11px] font-semibold text-muted mb-1">
                                 No. Dokumen / Nota
                             </label>
                             <input
@@ -766,56 +766,56 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                 value={docNumber}
                                 onChange={(e) => setDocNumber(e.target.value)}
                                 placeholder="Misal: JL-SIP-0020256"
-                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white font-mono"
+                                className="dusk-input py-2 text-sm tabular-nums"
                             />
                         </div>
                         <div>
-                            <label className="block text-[11px] font-semibold uppercase text-gray-500 dark:text-[#9d9db9] mb-1">
+                            <label className="block text-[11px] font-semibold text-muted mb-1">
                                 Tanggal Nota
                             </label>
                             <input
                                 type="date"
                                 value={docDate}
                                 onChange={(e) => setDocDate(e.target.value)}
-                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white"
+                                className="dusk-input py-2 text-sm tabular-nums"
                             />
                         </div>
                         <div>
-                            <label className="block text-[11px] font-semibold uppercase text-gray-500 dark:text-[#9d9db9] mb-1">
+                            <label className="block text-[11px] font-semibold text-muted mb-1">
                                 Nett Total di Nota (Rp)
                             </label>
                             <input
                                 type="number"
                                 value={nettTotal}
                                 onChange={(e) => setNettTotal(Number(e.target.value) || 0)}
-                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white font-mono"
+                                className="dusk-input py-2 text-sm tabular-nums font-semibold"
                             />
                         </div>
                     </div>
 
                     {/* Matching Summary Pills */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-[#16161f] p-3 rounded-lg border border-slate-200 dark:border-[#3b3c54]">
-                        <div className="flex flex-wrap gap-2 text-xs font-bold">
-                            <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                    <div className="dusk-well flex flex-wrap items-center justify-between gap-2 p-3">
+                        <div className="flex flex-wrap gap-2 text-xs font-semibold tabular-nums">
+                            <span className="px-2.5 py-1 rounded-full bg-success-bg text-success-ink">
                                 Cocok Otomatis: {matchedSummary.auto}
                             </span>
-                            <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                            <span className="px-2.5 py-1 rounded-full bg-apricot-bg text-apricot-ink">
                                 Perlu Cek: {matchedSummary.review}
                             </span>
-                            <span className="px-2.5 py-1 rounded-full bg-red-500/15 text-red-700 dark:text-red-400">
+                            <span className="px-2.5 py-1 rounded-full bg-danger-bg text-danger-ink">
                                 Belum Cocok: {matchedSummary.unmatched}
                             </span>
                         </div>
-                        <div className="flex items-center gap-3 text-xs">
-                            <span className="text-gray-600 dark:text-[#9d9db9]">
-                                Hitungan Baris: <strong className="font-mono text-gray-900 dark:text-white">{formatRupiah(calculatedTotal)}</strong>
+                        <div className="flex items-center gap-3 text-xs tabular-nums">
+                            <span className="text-muted">
+                                Hitungan Baris: <strong className="text-ink">{formatRupiah(calculatedTotal)}</strong>
                             </span>
                             {nettTotal > 0 && (
                                 <span
-                                    className={`px-2 py-0.5 rounded font-bold ${
+                                    className={`px-2 py-0.5 rounded font-semibold ${
                                         totalDiff === 0
-                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                                            ? 'bg-success-bg text-success-ink'
+                                            : 'bg-apricot-bg text-apricot-ink'
                                     }`}
                                 >
                                     {totalDiff === 0 ? 'Total Cocok Rp0' : `Selisih ${formatRupiah(Math.abs(totalDiff))}`}
@@ -824,7 +824,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                             <button
                                 type="button"
                                 onClick={handleAddManualRow}
-                                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#282839] border border-slate-200 dark:border-[#3b3c54] font-bold text-gray-800 dark:text-white hover:bg-gray-100"
+                                className="px-2.5 py-1 rounded-lg bg-paper-2 border border-rule font-semibold text-ink hover:bg-paper"
                             >
                                 + Baris
                             </button>
@@ -832,9 +832,9 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                     </div>
 
                     {/* Items Table */}
-                    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-[#3b3c54]">
+                    <div className="overflow-x-auto rounded-lg border border-rule">
                         <table className="w-full text-left text-xs sm:text-sm">
-                            <thead className="bg-gray-100 dark:bg-[#16161f] text-gray-700 dark:text-[#9d9db9] uppercase text-[11px] font-bold">
+                            <thead className="bg-paper-3 text-ink text-[11px] font-semibold border-b border-rule">
                                 <tr>
                                     <th className="px-3 py-2.5">Status</th>
                                     <th className="px-3 py-2.5 min-w-[180px]">Nama di Nota Supplier</th>
@@ -847,14 +847,14 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                     <th className="px-3 py-2.5"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200 dark:divide-[#3b3c54]">
+                            <tbody className="divide-y divide-rule">
                                 {rows.map((row, idx) => {
                                     const statusStyle =
                                         !row.product_id || row.match_status === 'unmatched'
-                                            ? 'bg-red-500/15 text-red-700 dark:text-red-400'
+                                            ? 'bg-danger-bg text-danger-ink'
                                             : row.match_status === 'review'
-                                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-                                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400';
+                                            ? 'bg-apricot-bg text-apricot-ink'
+                                            : 'bg-success-bg text-success-ink';
 
                                     const statusLabel =
                                         !row.product_id || row.match_status === 'unmatched'
@@ -866,9 +866,9 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                             : `Cek ${Math.round(row.confidence * 100)}%`;
 
                                     return (
-                                        <tr key={idx} className="align-top bg-white dark:bg-[#1c1c27]">
+                                        <tr key={idx} className="align-top bg-paper-2">
                                             <td className="px-3 py-3 whitespace-nowrap">
-                                                <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${statusStyle}`}>
+                                                <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums ${statusStyle}`}>
                                                     {statusLabel}
                                                 </span>
                                             </td>
@@ -877,19 +877,19 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                     type="text"
                                                     value={row.raw_name}
                                                     onChange={(e) => updateRow(idx, { raw_name: e.target.value })}
-                                                    placeholder="Nama barang di nota..."
-                                                    className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded px-2 py-1 text-xs font-medium text-gray-900 dark:text-white"
+                                                    placeholder="Nama barang di nota…"
+                                                    className="w-full bg-paper border border-rule rounded px-2 py-1 text-xs font-medium text-ink"
                                                 />
                                             </td>
                                             <td className="px-3 py-3">
                                                 {row.product_id ? (
                                                     <div className="flex flex-col gap-1">
-                                                        <div className="font-bold text-gray-900 dark:text-white text-xs leading-snug">
+                                                        <div className="font-semibold text-ink text-xs leading-snug">
                                                             {row.product_name}
                                                         </div>
-                                                        <div className="text-[11px] text-gray-500 dark:text-[#9d9db9] flex items-center gap-2">
-                                                            <span className="font-mono">{row.product_sku}</span>
-                                                            <span>• Satuan POS: {row.base_unit}</span>
+                                                        <div className="text-[11px] text-muted flex items-center gap-2">
+                                                            <span className="tabular-nums">{row.product_sku}</span>
+                                                            <span>/ Satuan POS: {row.base_unit}</span>
                                                         </div>
                                                         <button
                                                             type="button"
@@ -909,25 +909,24 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                             setSearchingRowIdx(idx);
                                                             setRowSearchQuery(row.raw_name.split(/\s+/).slice(0, 2).join(' '));
                                                         }}
-                                                        className="px-2.5 py-1 rounded bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-bold hover:bg-red-500/20"
+                                                        className="px-2.5 py-1 rounded bg-danger-bg text-danger-ink text-xs font-semibold hover:bg-danger hover:text-primary-ink transition-colors"
                                                     >
                                                         + Cari Produk POS
                                                     </button>
                                                 )}
 
-                                                {/* Quick Candidate + Live Search Box */}
                                                 {searchingRowIdx === idx && (
-                                                    <div className="mt-2 p-2 rounded-lg border border-primary/40 bg-gray-50 dark:bg-[#111118] flex flex-col gap-1.5">
+                                                    <div className="mt-2 p-2 rounded-lg border border-primary/40 bg-paper flex flex-col gap-1.5">
                                                         <input
                                                             type="text"
                                                             autoFocus
                                                             value={rowSearchQuery}
                                                             onChange={(e) => setRowSearchQuery(e.target.value)}
-                                                            placeholder="Ketik nama / SKU produk..."
-                                                            className="w-full bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded px-2 py-1 text-xs text-gray-900 dark:text-white"
+                                                            placeholder="Ketik nama / SKU produk…"
+                                                            className="w-full bg-paper-2 border border-rule rounded px-2 py-1 text-xs text-ink"
                                                         />
-                                                        {rowSearching && <span className="text-[11px] text-gray-400">Mencari...</span>}
-                                                        <div className="max-h-48 overflow-y-auto divide-y divide-slate-200 dark:divide-[#282839]">
+                                                        {rowSearching && <span className="text-[11px] text-muted">Mencari…</span>}
+                                                        <div className="max-h-48 overflow-y-auto divide-y divide-rule">
                                                             {(rowSearchQuery.trim().length >= 1
                                                                 ? rowSearchResults
                                                                 : row.candidates.length > 0
@@ -938,12 +937,12 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                                     key={cand.product_id}
                                                                     type="button"
                                                                     onClick={() => selectProductForRow(idx, cand)}
-                                                                    className="w-full text-left px-2 py-1.5 hover:bg-primary/10 text-xs flex justify-between items-center gap-2"
+                                                                    className="w-full text-left px-2 py-1.5 hover:bg-primary-soft text-xs flex justify-between items-center gap-2"
                                                                 >
-                                                                    <span className="font-medium text-gray-900 dark:text-white truncate">
+                                                                    <span className="font-medium text-ink truncate">
                                                                         {cand.name}
                                                                     </span>
-                                                                    <span className="text-[10px] font-mono text-gray-500 shrink-0">
+                                                                    <span className="text-[11px] tabular-nums text-muted shrink-0">
                                                                         {cand.sku}
                                                                     </span>
                                                                 </button>
@@ -951,7 +950,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                             {!rowSearching &&
                                                                 rowSearchQuery.trim().length >= 1 &&
                                                                 rowSearchResults.length === 0 && (
-                                                                    <span className="text-[11px] text-gray-400 px-1 py-1 block">
+                                                                    <span className="text-[11px] text-muted px-1 py-1 block">
                                                                         Tidak ditemukan di katalog.
                                                                     </span>
                                                                 )}
@@ -966,9 +965,9 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                         min={1}
                                                         value={row.qty}
                                                         onChange={(e) => updateRow(idx, { qty: Math.max(1, Number(e.target.value) || 1) })}
-                                                        className="w-14 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded px-2 py-1 text-xs font-mono text-gray-900 dark:text-white"
+                                                        className="w-14 bg-paper border border-rule rounded px-2 py-1 text-xs tabular-nums text-ink"
                                                     />
-                                                    <span className="text-[11px] font-bold text-gray-500">{row.invoice_unit}</span>
+                                                    <span className="text-[11px] font-semibold text-muted">{row.invoice_unit}</span>
                                                 </div>
                                             </td>
                                             <td className="px-3 py-3">
@@ -982,10 +981,10 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                                 conversion_factor: Math.max(1, Number(e.target.value) || 1),
                                                             })
                                                         }
-                                                        className="w-16 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded px-2 py-1 text-xs font-mono text-gray-900 dark:text-white"
+                                                        className="w-16 bg-paper border border-rule rounded px-2 py-1 text-xs tabular-nums text-ink"
                                                         title="Jumlah isi per satuan nota (misal 1 jika jual pak, 100 jika 1 pak = 100 pcs)"
                                                     />
-                                                    <span className="text-[10px] text-gray-500">
+                                                    <span className="text-[11px] text-muted tabular-nums">
                                                         1 {row.invoice_unit} = {row.conversion_factor} {row.base_unit || 'pcs'}
                                                     </span>
                                                 </div>
@@ -996,17 +995,17 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                     min={0}
                                                     value={row.unit_price}
                                                     onChange={(e) => updateRow(idx, { unit_price: Math.max(0, Number(e.target.value) || 0) })}
-                                                    className="w-28 bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#3b3c54] rounded px-2 py-1 text-xs font-mono text-gray-900 dark:text-white"
+                                                    className="w-28 bg-paper border border-rule rounded px-2 py-1 text-xs tabular-nums text-ink"
                                                 />
                                             </td>
-                                            <td className="px-3 py-3 text-right whitespace-nowrap">
-                                                <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                                            <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                                                <div className="font-bold text-success-ink">
                                                     +{row.stock_qty_added} {row.base_unit || 'pcs'}
                                                 </div>
-                                                <div className="text-[11px] text-gray-500 dark:text-[#9d9db9] font-mono">
+                                                <div className="text-[11px] text-muted">
                                                     Modal: {formatRupiah(row.cost_per_base_unit)}/{row.base_unit || 'pcs'}
                                                 </div>
-                                                <div className="text-[10px] text-gray-400 font-mono">
+                                                <div className="text-[11px] text-muted">
                                                     Sub: {formatRupiah(row.subtotal)}
                                                 </div>
                                             </td>
@@ -1022,7 +1021,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                                 <button
                                                     type="button"
                                                     onClick={() => removeRow(idx)}
-                                                    className="text-gray-400 hover:text-red-500"
+                                                    className="text-muted hover:text-danger"
                                                     title="Hapus baris"
                                                 >
                                                     <span className="material-symbols-outlined text-[18px]">delete</span>
@@ -1036,8 +1035,8 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                     </div>
 
                     {/* Commit Settings & Button */}
-                    <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pt-2 border-t border-slate-200 dark:border-[#3b3c54]">
-                        <div className="flex flex-wrap gap-4 text-xs text-gray-700 dark:text-[#d0d0e0]">
+                    <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pt-2 border-t border-rule">
+                        <div className="flex flex-wrap gap-4 text-xs text-ink-2">
                             <label className="flex items-center gap-2 cursor-pointer font-medium">
                                 <input
                                     type="checkbox"
@@ -1068,26 +1067,26 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                             type="button"
                             disabled={committing || rows.length === 0 || matchedSummary.unmatched > 0}
                             onClick={handleCommit}
-                            className="px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-lg shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                            className="px-6 py-2.5 rounded-xl bg-success hover:opacity-90 text-primary-ink text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 transition-opacity"
                         >
                             <span className="material-symbols-outlined text-[18px]">save_alt</span>
-                            {committing ? 'Menyimpan...' : `Simpan Nota & Tambah Stok (${rows.length} Item)`}
+                            {committing ? 'Menyimpan…' : `Simpan Nota & Tambah Stok (${rows.length} Item)`}
                         </button>
                     </div>
                 </div>
             )}
 
             {/* Kamus Alias & Riwayat Nota */}
-            <div className="bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#3b3c54] rounded-xl overflow-hidden">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-[#3b3c54] bg-gray-50 dark:bg-[#16161f]">
+            <div className="dusk-surface overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-rule bg-paper-3">
                     <div className="flex gap-3">
                         <button
                             type="button"
                             onClick={() => setBottomTab('aliases')}
-                            className={`text-xs font-bold px-3 py-1.5 rounded-lg ${
+                            className={`text-xs font-semibold px-3 py-1.5 rounded-lg ${
                                 bottomTab === 'aliases'
-                                    ? 'bg-primary text-white'
-                                    : 'text-gray-600 dark:text-[#9d9db9] hover:bg-gray-200 dark:hover:bg-[#282839]'
+                                    ? 'bg-primary text-primary-ink'
+                                    : 'text-muted hover:bg-paper'
                             }`}
                         >
                             Kamus Alias Tersimpan ({aliases.length})
@@ -1095,10 +1094,10 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                         <button
                             type="button"
                             onClick={() => setBottomTab('history')}
-                            className={`text-xs font-bold px-3 py-1.5 rounded-lg ${
+                            className={`text-xs font-semibold px-3 py-1.5 rounded-lg ${
                                 bottomTab === 'history'
-                                    ? 'bg-primary text-white'
-                                    : 'text-gray-600 dark:text-[#9d9db9] hover:bg-gray-200 dark:hover:bg-[#282839]'
+                                    ? 'bg-primary text-primary-ink'
+                                    : 'text-muted hover:bg-paper'
                             }`}
                         >
                             Riwayat Nota Pembelian ({history.length})
@@ -1107,7 +1106,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                     <button
                         type="button"
                         onClick={fetchMeta}
-                        className="text-gray-500 hover:text-gray-900 dark:text-[#9d9db9] dark:hover:text-white"
+                        className="text-muted hover:text-ink"
                         title="Segarkan"
                     >
                         <span className="material-symbols-outlined text-[18px]">refresh</span>
@@ -1117,7 +1116,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                 {bottomTab === 'aliases' ? (
                     <div className="overflow-x-auto max-h-64">
                         <table className="w-full text-left text-xs">
-                            <thead className="bg-gray-50 dark:bg-[#16161f] text-gray-500 uppercase">
+                            <thead className="bg-paper-3 text-ink font-semibold border-b border-rule">
                                 <tr>
                                     <th className="px-4 py-2">Supplier</th>
                                     <th className="px-4 py-2">Nama di Nota</th>
@@ -1127,38 +1126,38 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                     <th className="px-4 py-2"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200 dark:divide-[#3b3c54]">
+                            <tbody className="divide-y divide-rule">
                                 {loadingMeta ? (
                                     <tr>
-                                        <td colSpan={6} className="p-4 text-center text-gray-400">
-                                            Memuat kamus alias...
+                                        <td colSpan={6} className="p-4 text-center text-muted">
+                                            Memuat kamus alias…
                                         </td>
                                     </tr>
                                 ) : aliases.length === 0 ? (
                                     <tr>
-                                        <td colSpan={6} className="p-4 text-center text-gray-400">
+                                        <td colSpan={6} className="p-4 text-center text-muted">
                                             Belum ada kamus alias. Saat Anda menyimpan nota pertama, nama barang supplier akan otomatis diingat di sini.
                                         </td>
                                     </tr>
                                 ) : (
                                     aliases.map((a) => (
-                                        <tr key={a.id} className="hover:bg-gray-50 dark:hover:bg-[#242433]">
-                                            <td className="px-4 py-2 font-medium uppercase text-gray-600 dark:text-[#9d9db9]">
+                                        <tr key={a.id} className="hover:bg-paper transition-colors">
+                                            <td className="px-4 py-2 font-medium text-muted">
                                                 {a.supplier_name_normalized || '-'}
                                             </td>
-                                            <td className="px-4 py-2 font-mono text-gray-900 dark:text-white">{a.raw_item_name}</td>
-                                            <td className="px-4 py-2 font-bold text-primary">
-                                                {a.product_name} <span className="text-gray-400 font-mono">({a.product_sku})</span>
+                                            <td className="px-4 py-2 font-mono text-ink">{a.raw_item_name}</td>
+                                            <td className="px-4 py-2 font-semibold text-primary">
+                                                {a.product_name} <span className="text-muted font-normal tabular-nums">({a.product_sku})</span>
                                             </td>
-                                            <td className="px-4 py-2 font-mono">
+                                            <td className="px-4 py-2 tabular-nums">
                                                 1 {a.invoice_unit} = {a.conversion_factor} {a.base_unit}
                                             </td>
-                                            <td className="px-4 py-2 text-center font-bold">{a.usage_count}x</td>
+                                            <td className="px-4 py-2 text-center font-semibold tabular-nums">{a.usage_count}x</td>
                                             <td className="px-4 py-2 text-right">
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDeleteAlias(a.id)}
-                                                    className="text-gray-400 hover:text-red-500"
+                                                    className="text-muted hover:text-danger"
                                                     title="Hapus alias"
                                                 >
                                                     <span className="material-symbols-outlined text-[16px]">delete</span>
@@ -1173,7 +1172,7 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                 ) : (
                     <div className="overflow-x-auto max-h-64">
                         <table className="w-full text-left text-xs">
-                            <thead className="bg-gray-50 dark:bg-[#16161f] text-gray-500 uppercase">
+                            <thead className="bg-paper-3 text-ink font-semibold border-b border-rule">
                                 <tr>
                                     <th className="px-4 py-2">Tanggal</th>
                                     <th className="px-4 py-2">No. Dok</th>
@@ -1183,32 +1182,32 @@ const PurchaseInvoiceScanner: React.FC<PurchaseInvoiceScannerProps> = ({ onCommi
                                     <th className="px-4 py-2">Status</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200 dark:divide-[#3b3c54]">
+                            <tbody className="divide-y divide-rule">
                                 {history.length === 0 ? (
                                     <tr>
-                                        <td colSpan={6} className="p-4 text-center text-gray-400">
+                                        <td colSpan={6} className="p-4 text-center text-muted">
                                             Belum ada riwayat nota pembelian.
                                         </td>
                                     </tr>
                                 ) : (
                                     history.map((h) => (
-                                        <tr key={h.id} className="hover:bg-gray-50 dark:hover:bg-[#242433]">
-                                            <td className="px-4 py-2">{h.doc_date || h.created_at}</td>
-                                            <td className="px-4 py-2 font-mono font-bold text-gray-900 dark:text-white">
+                                        <tr key={h.id} className="hover:bg-paper transition-colors">
+                                            <td className="px-4 py-2 tabular-nums">{h.doc_date || h.created_at}</td>
+                                            <td className="px-4 py-2 tabular-nums font-bold text-ink">
                                                 {h.doc_number || '-'}
                                             </td>
                                             <td className="px-4 py-2">{h.supplier_name || '-'}</td>
-                                            <td className="px-4 py-2 text-center">{h.items_count}</td>
-                                            <td className="px-4 py-2 text-right font-mono font-bold">{formatRupiah(Number(h.nett_total))}</td>
+                                            <td className="px-4 py-2 text-center tabular-nums">{h.items_count}</td>
+                                            <td className="px-4 py-2 text-right tabular-nums font-bold">{formatRupiah(Number(h.nett_total))}</td>
                                             <td className="px-4 py-2">
                                                 <span
-                                                    className={`px-2 py-0.5 rounded font-bold ${
+                                                    className={`px-2 py-0.5 rounded font-semibold ${
                                                         h.is_paid
-                                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                                                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                                                            ? 'bg-success-bg text-success-ink'
+                                                            : 'bg-apricot-bg text-apricot-ink'
                                                     }`}
                                                 >
-                                                    {h.is_paid ? 'LUNAS' : 'TEMPO'}
+                                                    {h.is_paid ? 'Lunas' : 'Tempo'}
                                                 </span>
                                             </td>
                                         </tr>

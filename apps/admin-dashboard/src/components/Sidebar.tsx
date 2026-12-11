@@ -20,30 +20,32 @@ const SidebarLink = ({ icon, label, to, danger, badge, badgeTitle, onClick }: Si
     const location = useLocation();
     const isActive = location.pathname === to;
 
-    const baseClasses = "flex items-center gap-3 px-3.5 py-3 rounded-xl transition-all";
+    const baseClasses = 'flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-colors';
 
-    let colorClasses = "text-slate-600 dark:text-text-secondary hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary";
-
+    let colorClasses = 'text-muted hover:bg-paper-3 hover:text-ink';
     if (isActive) {
-        colorClasses = "bg-primary text-white shadow-md shadow-primary/25 font-semibold";
+        colorClasses = 'bg-primary text-primary-ink font-medium';
     } else if (danger) {
-        colorClasses = "text-slate-600 dark:text-text-secondary hover:bg-red-500/10 hover:text-red-500";
+        colorClasses = 'text-muted hover:bg-danger-bg hover:text-danger-ink';
     }
 
     const showBadge = badge !== undefined && (typeof badge === 'string' ? badge.length > 0 : badge > 0);
 
     return (
         <Link to={to} onClick={onClick} className={`${baseClasses} ${colorClasses}`}>
-            <span className="material-symbols-outlined text-[22px]">{icon}</span>
+            <span className="material-symbols-outlined text-[20px]">{icon}</span>
             <span className="text-sm font-medium flex-1">{label}</span>
             {showBadge && (
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                    isActive
-                        ? 'bg-white/25 text-white'
-                        : typeof badge === 'string'
-                        ? 'bg-emerald-500 text-white animate-pulse'
-                        : 'bg-orange-500 text-white animate-pulse'
-                }`} title={badgeTitle || `${badge} produk baru menunggu konfirmasi & input harga modal`}>
+                <span
+                    className={`px-2 py-0.5 rounded-full text-xs font-medium num ${
+                        isActive
+                            ? 'bg-paper/20 text-primary-ink'
+                            : typeof badge === 'string'
+                            ? 'bg-success-bg text-success-ink'
+                            : 'bg-apricot-bg text-apricot-ink'
+                    }`}
+                    title={badgeTitle || `${badge} produk baru menunggu konfirmasi & input harga modal`}
+                >
                     {badge}
                 </span>
             )}
@@ -115,12 +117,11 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
         if (isInstallable) {
             const success = await installApp();
             if (success) {
-                toast.success('Aplikasi Kasir Laksana berhasil dipasang!');
+                toast.success('Aplikasi Kasir Laksana berhasil dipasang.');
                 onClose?.();
             }
         } else {
-            toast('Untuk menginstal di HP/Tablet:\nKetuk Menu browser (titik 3 di Chrome atau tombol Bagikan di Safari) lalu pilih "Tambahkan ke Layar Utama" / "Install Aplikasi".', {
-                icon: '📲',
+            toast('Untuk menginstal di HP atau Tablet: ketuk Menu browser lalu pilih Tambahkan ke Layar Utama.', {
                 duration: 6000
             });
         }
@@ -142,22 +143,20 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isOpen, onClose]);
 
-    // Define all links with permissions
     const allLinks = [
-        { icon: "dashboard", label: "Dashboard", to: "/", roles: ['admin', 'manager', 'cashier'] },
-        { icon: "point_of_sale", label: "Kasir", to: "/pos", permission: 'pos.access', roles: ['admin', 'manager', 'cashier'] },
-        { icon: "receipt_long", label: "Rekap Harian", to: "/daily-settlement", permission: 'settlement.view', roles: ['admin', 'manager', 'cashier'] },
-        { icon: "shopping_bag", label: "Produk", to: "/products", permission: 'products.view', roles: ['admin', 'manager', 'cashier'] },
-        { icon: "barcode_scanner", label: "Cetak Barcode", to: "/barcodes", permission: 'barcode.print', roles: ['admin', 'manager'] },
-        { icon: "inventory_2", label: "Inventaris", to: "/inventory", permission: 'inventory.view', roles: ['admin', 'manager'] },
-        { icon: "bar_chart", label: "Laporan", to: "/reports", permission: 'reports.view', roles: ['admin', 'manager'] },
-        { icon: "print", label: "Pengaturan Printer", to: "/settings/printer", permission: 'settings.printer', roles: ['admin', 'manager', 'cashier'] },
-        { icon: "receipt_long", label: "Cetak Ulang Struk", to: "/pos?action=reprint", action: "reprint_modal", permission: 'pos.reprint', roles: ['admin', 'manager', 'cashier'] },
-        { icon: "system_update", label: "Update Sistem", to: "/updates", roles: ['admin', 'manager', 'cashier'] },
-        { icon: "person", label: "Profil & Akun", to: "/profile", roles: ['admin', 'manager', 'cashier'] },
+        { icon: 'dashboard', label: 'Dashboard', to: '/', roles: ['admin', 'manager', 'cashier'] },
+        { icon: 'point_of_sale', label: 'Kasir', to: '/pos', permission: 'pos.access', roles: ['admin', 'manager', 'cashier'] },
+        { icon: 'receipt_long', label: 'Rekap Harian', to: '/daily-settlement', permission: 'settlement.view', roles: ['admin', 'manager', 'cashier'] },
+        { icon: 'shopping_bag', label: 'Produk', to: '/products', permission: 'products.view', roles: ['admin', 'manager', 'cashier'] },
+        { icon: 'barcode_scanner', label: 'Cetak Barcode', to: '/barcodes', permission: 'barcode.print', roles: ['admin', 'manager'] },
+        { icon: 'inventory_2', label: 'Inventaris', to: '/inventory', permission: 'inventory.view', roles: ['admin', 'manager'] },
+        { icon: 'bar_chart', label: 'Laporan', to: '/reports', permission: 'reports.view', roles: ['admin', 'manager'] },
+        { icon: 'print', label: 'Pengaturan Printer', to: '/settings/printer', permission: 'settings.printer', roles: ['admin', 'manager', 'cashier'] },
+        { icon: 'receipt_long', label: 'Cetak Ulang Struk', to: '/pos?action=reprint', action: 'reprint_modal', permission: 'pos.reprint', roles: ['admin', 'manager', 'cashier'] },
+        { icon: 'system_update', label: 'Update Sistem', to: '/updates', roles: ['admin', 'manager', 'cashier'] },
+        { icon: 'person', label: 'Profil & Akun', to: '/profile', roles: ['admin', 'manager', 'cashier'] },
     ];
 
-    // Filter links based on user role and granular permissions
     const filteredLinks = allLinks.filter(link => {
         if (!user) return false;
         if (user.role === 'admin') return true;
@@ -169,42 +168,40 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
 
     return (
         <>
-            {/* Backdrop for all devices */}
             {isOpen && (
                 <div
-                    className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-50 transition-opacity duration-300"
+                    className="fixed inset-0 bg-shade/70 z-50 transition-opacity duration-200"
                     onClick={onClose}
                 />
             )}
 
-            {/* Sidebar Container: Universal Drawer untuk Segala Device */}
             <aside className={`
-                fixed inset-y-0 left-0 z-50 w-64 sm:w-72 h-full flex flex-col 
-                bg-white dark:bg-[#151520] border-r border-slate-200 dark:border-[#282839] shadow-2xl
-                transition-transform duration-300 ease-in-out
+                fixed inset-y-0 left-0 z-50 w-64 sm:w-72 h-full flex flex-col
+                bg-paper-2 border-r border-rule
+                transition-transform duration-200 ease-out
                 ${isOpen ? 'translate-x-0' : '-translate-x-full'}
                 ${className}
             `}>
-                {/* Logo & Close Button */}
-                <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-[#282839]/60 space-y-3">
-                    <div className="flex items-center justify-between">
+                {/* Logo & Store Header */}
+                <div className="p-5 sm:p-6 border-b border-rule space-y-3">
+                    <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-3 min-w-0">
-                            <div className="size-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm shadow-primary/30 shrink-0">
+                            <div className="size-9 rounded-lg bg-primary text-primary-ink flex items-center justify-center shrink-0">
                                 <span className="material-symbols-outlined text-[20px]">point_of_sale</span>
                             </div>
                             <div className="min-w-0">
-                                <h1 className="text-base font-bold leading-none text-gray-900 dark:text-white truncate">
+                                <h1 className="font-display text-base font-medium leading-none text-ink truncate">
                                     {store?.name || 'Kasir Laksana'}
                                 </h1>
-                                <p className="text-gray-500 dark:text-text-secondary text-xs mt-1 font-mono truncate">
-                                    {store?.store_code ? `@${store.store_code} · ` : ''}v{currentInfo.version}
+                                <p className="text-muted text-xs mt-1 truncate num">
+                                    {store?.store_code ? `@${store.store_code} ` : ''}v{currentInfo.version}
                                 </p>
                             </div>
                         </div>
-                        {/* Close Button on all devices */}
                         <button
+                            type="button"
                             onClick={onClose}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors shrink-0"
+                            className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-paper-3 transition-colors shrink-0"
                             title="Tutup Menu"
                         >
                             <span className="material-symbols-outlined text-[20px]">close</span>
@@ -213,14 +210,14 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
 
                     {myStores.length > 1 && (
                         <div className="pt-1">
-                            <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-text-secondary mb-1">
-                                Pindah Toko
+                            <label className="block text-xs font-medium text-muted mb-1">
+                                Pindah toko
                             </label>
                             <select
                                 value={store?.store_code || ''}
                                 disabled={switchingStore}
                                 onChange={(e) => handleSwitchStore(e.target.value)}
-                                className="w-full h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-[#1e1e2d] border border-slate-200 dark:border-[#282839] text-xs font-medium text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                className="dusk-input h-9 px-2.5 text-xs font-medium text-ink"
                             >
                                 {myStores.map((s) => (
                                     <option key={s.id} value={s.store_code}>
@@ -233,7 +230,7 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
                 </div>
 
                 {/* Navigation */}
-                <nav className="flex-1 px-3 sm:px-4 py-4 flex flex-col gap-1.5 overflow-y-auto">
+                <nav className="flex-1 px-3 sm:px-4 py-4 flex flex-col gap-1 overflow-y-auto">
                     {filteredLinks.map(link => (
                         <SidebarLink
                             key={link.to}
@@ -263,18 +260,19 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
                 </nav>
 
                 {/* Install PWA Button / Status */}
-                <div className="px-3 sm:px-4 py-2 border-t border-slate-100 dark:border-[#282839]/60">
+                <div className="px-3 sm:px-4 py-2.5 border-t border-rule">
                     {!isInstalled ? (
                         <button
+                            type="button"
                             onClick={handleInstallClick}
-                            className="w-full flex items-center justify-center gap-2.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/90 hover:to-indigo-500 text-white font-medium text-xs sm:text-sm shadow-md shadow-primary/20 hover:shadow-primary/40 transition-all"
+                            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-rule bg-paper-3 hover:bg-paper text-ink font-medium text-xs sm:text-sm transition-colors"
                             title="Pasang aplikasi Kasir Laksana ke layar utama HP / Tablet / Desktop"
                         >
-                            <span className="material-symbols-outlined text-[19px]">install_mobile</span>
+                            <span className="material-symbols-outlined text-[18px] text-primary">install_mobile</span>
                             <span>Install Aplikasi</span>
                         </button>
                     ) : (
-                        <div className="flex items-center justify-center gap-1.5 py-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                        <div className="flex items-center justify-center gap-1.5 py-1.5 text-xs text-success-ink font-medium">
                             <span className="material-symbols-outlined text-[16px]">verified</span>
                             <span>Aplikasi Terpasang (PWA)</span>
                         </div>
@@ -282,15 +280,14 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
                 </div>
 
                 {/* Logout */}
-                <div className="p-4 border-t border-slate-200 dark:border-[#282839]">
+                <div className="p-4 border-t border-rule">
                     <button
+                        type="button"
                         onClick={logout}
-                        className="w-full text-left"
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-muted hover:bg-danger-bg hover:text-danger-ink text-left"
                     >
-                        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors text-slate-500 dark:text-text-secondary hover:bg-red-500/10 hover:text-red-500">
-                            <span className="material-symbols-outlined">logout</span>
-                            <span className="text-sm font-medium">Keluar Akun</span>
-                        </div>
+                        <span className="material-symbols-outlined text-[20px]">logout</span>
+                        <span className="text-sm font-medium">Keluar Akun</span>
                     </button>
                 </div>
             </aside>

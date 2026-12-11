@@ -19,8 +19,9 @@ export const BarcodePreview: React.FC<BarcodePreviewProps> = ({
     const barcode = encodeCode128(sku || '0000');
 
     return (
-        <div className={`flex flex-col items-center justify-center p-2 bg-white rounded border border-slate-200 dark:border-slate-700 select-none ${className}`}>
+        <div className={`flex flex-col items-center justify-center p-2 bg-paper-2 text-ink rounded border border-rule select-none ${className}`}>
             <svg
+                aria-hidden="true"
                 viewBox={`0 0 ${barcode.totalModules} ${height}`}
                 style={{ width, height: `${height}px`, maxWidth: '280px' }}
                 className="overflow-visible"
@@ -33,12 +34,12 @@ export const BarcodePreview: React.FC<BarcodePreviewProps> = ({
                         y={0}
                         width={bar.width}
                         height={height}
-                        fill="#000000"
+                        fill="currentColor"
                     />
                 ))}
             </svg>
             {showText && (
-                <span className="font-mono text-xs font-bold tracking-widest text-black mt-1">
+                <span className="font-mono text-xs font-medium text-ink mt-1">
                     {barcode.sku}
                 </span>
             )}
