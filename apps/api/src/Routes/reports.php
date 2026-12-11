@@ -40,9 +40,11 @@ return function ($method, $path, $reportService, $user) {
         Response::success($summary);
     }
     
-    // GET /api/reports/sales/by-date - Sales by date (Used in Dashboard as well)
+    // GET /api/reports/sales/by-date - Sales by date (Admin / Manager / reports.view)
     if ($method === 'GET' && $path === '/sales/by-date') {
-        // No strict role check here to allow Cashier dashboard to load chart
+        if (!RoleMiddleware::hasPermission($user, 'reports.view') && !in_array($user['role'] ?? '', ['admin', 'manager'], true)) {
+            Response::error('Akses ditolak.', 403);
+        }
         $groupBy = $_GET['group_by'] ?? 'day';
         $sales = $reportService->getSalesByDate($startDate, $endDate, $groupBy);
         Response::success($sales);
@@ -128,17 +130,58 @@ return function ($method, $path, $reportService, $user) {
         $date = $_GET['date'] ?? date('Y-m-d');
         $settlement = $reportService->getDailySettlement($date);
 
-        // Keamanan: Sembunyikan Modal Toko & Laba jika tidak punya izin settlement.view_profit
+        // Keamanan: Sembunyikan Modal Toko & Laba secara menyeluruh di summary, sub_ledgers, dan item nota
         if (!RoleMiddleware::hasPermission($user, 'settlement.view_profit')) {
-            $settlement['total_cogs'] = null;
-            $settlement['net_profit'] = null;
+            $redactSummaryProfit = function (&$sum) {
+                if (is_array($sum)) {
+                    $sum['total_cogs'] = null;
+                    $sum['gross_profit'] = null;
+                    $sum['net_profit'] = null;
+                }
+            };
+            $redactOrdersCost = function (&$orderList) {
+                if (!is_array($orderList)) return;
+                foreach ($orderList as &$ord) {
+                    foreach (['items', 'all_items'] as $key) {
+                        if (!empty($ord[$key]) && is_array($ord[$key])) {
+                            foreach ($ord[$key] as &$it) {
+                                unset($it['purchase_price']);
+                            }
+                        }
+                    }
+                }
+            };
+
+            $redactSummaryProfit($settlement['summary']);
+            $redactOrdersCost($settlement['orders']);
+
+            foreach (['hvs', 'peci'] as $ledger) {
+                if (isset($settlement['sub_ledgers'][$ledger])) {
+                    $redactSummaryProfit($settlement['sub_ledgers'][$ledger]['summary']);
+                    $redactOrdersCost($settlement['sub_ledgers'][$ledger]['orders']);
+                }
+            }
+            if (isset($settlement['qris'])) {
+                $redactOrdersCost($settlement['qris']['pending_orders']);
+                $redactOrdersCost($settlement['qris']['completed_orders']);
+            }
         }
 
-        // Keamanan: Sembunyikan rekonsiliasi kas laci jika tidak punya izin settlement.view_cash
+        // Keamanan: Sembunyikan rekonsiliasi kas laci & shift jika tidak punya izin settlement.view_cash
         if (!RoleMiddleware::hasPermission($user, 'settlement.view_cash')) {
             $settlement['shifts'] = [];
-            $settlement['system_cash'] = null;
-            $settlement['opening_cash'] = null;
+            if (isset($settlement['cash_drawer']) && is_array($settlement['cash_drawer'])) {
+                $settlement['cash_drawer'] = [
+                    'shifts_count' => 0,
+                    'total_opening_cash' => null,
+                    'cash_sales' => null,
+                    'total_expenses' => null,
+                    'expected_cash' => null,
+                    'actual_cash' => null,
+                    'cash_difference' => null,
+                    'is_reconciled' => false,
+                ];
+            }
         }
 
         Response::success($settlement);

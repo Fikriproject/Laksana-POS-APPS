@@ -40,14 +40,16 @@ export const DailySettlementPage = () => {
     // Mode section halaman: Rekap Harian (default) atau Rekap Bulanan (khusus Admin)
     const [pageSection, setPageSection] = useState<'daily' | 'monthly'>('daily');
     
-    // Default: Hari ini (YYYY-MM-DD)
-    const [selectedDate, setSelectedDate] = useState<string>(() => {
+    // Default: Hari ini (YYYY-MM-DD waktu lokal, bukan UTC)
+    const getLocalTodayDate = () => {
         const now = new Date();
         const year = now.getFullYear();
         const month = String(now.getMonth() + 1).padStart(2, '0');
         const day = String(now.getDate()).padStart(2, '0');
         return `${year}-${month}-${day}`;
-    });
+    };
+
+    const [selectedDate, setSelectedDate] = useState<string>(getLocalTodayDate);
 
     const [loading, setLoading] = useState<boolean>(true);
     const [settlementData, setSettlementData] = useState<any>(null);
@@ -484,7 +486,7 @@ export const DailySettlementPage = () => {
                                         type="button"
                                         onClick={handleSetToday}
                                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                                            selectedDate === new Date().toISOString().split('T')[0]
+                                            selectedDate === getLocalTodayDate()
                                                 ? 'bg-primary text-white shadow-sm'
                                                 : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
                                         }`}

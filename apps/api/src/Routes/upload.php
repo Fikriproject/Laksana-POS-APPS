@@ -13,56 +13,63 @@ return function ($method, $path, $user) {
 
     // POST /api/upload - Upload an image
     if ($method === 'POST' && $path === '') {
-        // Debug logging
-        error_log('Upload endpoint hit');
-        error_log('Content-Type: ' . ($_SERVER['CONTENT_TYPE'] ?? 'Not set'));
-        error_log('Files: ' . print_r($_FILES, true));
-        error_log('Post: ' . print_r($_POST, true));
-
-        if (!isset($_FILES['image'])) {
-            Response::error('No file uploaded. Debug: Files array is empty. Content-Type: ' . ($_SERVER['CONTENT_TYPE'] ?? 'N/A'), 400);
+        if (!isset($_FILES['image']) || !is_array($_FILES['image'])) {
+            Response::error('Tidak ada file gambar yang diunggah', 400);
         }
 
         $file = $_FILES['image'];
-        $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
         $maxSize = 2 * 1024 * 1024; // 2MB
 
-        // Validate file type
-        if (!in_array($file['type'], $allowedTypes)) {
-            Response::error('Invalid file type. Only JPG, PNG, GIF, and WEBP are allowed', 400);
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            Response::error('Upload gagal (error code ' . (int)($file['error'] ?? 0) . ')', 400);
         }
 
-        // Validate file size
-        if ($file['size'] > $maxSize) {
-            Response::error('File too large. Maximum size is 2MB', 400);
+        if (($file['size'] ?? 0) <= 0 || $file['size'] > $maxSize) {
+            Response::error('Ukuran file tidak valid (maksimal 2MB)', 400);
         }
 
-        // Validate upload errors
-        if ($file['error'] !== UPLOAD_ERR_OK) {
-            Response::error('Upload failed with error code ' . $file['error'], 500);
+        if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            Response::error('Sumber file upload tidak valid', 400);
         }
 
-        // Generate unique filename
-        $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
-        $filename = uniqid('img_', true) . '.' . $extension;
+        // Validasi MIME asli berdasarkan isi byte file (bukan header browser atau nama file)
+        $mimeExtensionMap = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ];
+
+        $detectedMime = null;
+        if (function_exists('finfo_open')) {
+            $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo) {
+                $detectedMime = @finfo_file($finfo, $file['tmp_name']) ?: null;
+                @finfo_close($finfo);
+            }
+        }
+        $imgInfo = @getimagesize($file['tmp_name']);
+        if (!$imgInfo || empty($imgInfo['mime']) || !isset($mimeExtensionMap[$imgInfo['mime']])) {
+            Response::error('File bukan gambar valid (hanya JPG, PNG, GIF, dan WEBP yang diizinkan)', 400);
+        }
+        if ($detectedMime !== null && $detectedMime !== $imgInfo['mime']) {
+            Response::error('Tipe MIME gambar tidak konsisten', 400);
+        }
+
+        $safeExtension = $mimeExtensionMap[$imgInfo['mime']];
+        $filename = 'img_' . bin2hex(random_bytes(16)) . '.' . $safeExtension;
         $uploadDir = __DIR__ . '/../../public/uploads/';
         
-        // Ensure directory exists
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }
 
         $destination = $uploadDir . $filename;
 
-        // Move file
         if (move_uploaded_file($file['tmp_name'], $destination)) {
-            $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
-            $host = $_SERVER['HTTP_HOST'];
-            // Determine port if standard locally
-            $baseUrl = "$protocol://$host";
-            
+            @chmod($destination, 0644);
             Response::success([
-                'url' => $baseUrl . '/uploads/' . $filename,
+                'url' => '/uploads/' . $filename,
                 'filename' => $filename
             ], 'File uploaded successfully', 201);
         } else {

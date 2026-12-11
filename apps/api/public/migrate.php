@@ -23,17 +23,16 @@ $dotenv->safeLoad();
 // Enable CORS
 Cors::headers();
 
-$configuredSecret = $_ENV['MIGRATION_SECRET'] ?? getenv('MIGRATION_SECRET') ?: 'laksana_pos_migrate_secret';
-$providedSecret = $_GET['secret'] ?? '';
-$isDebug = (filter_var($_ENV['API_DEBUG'] ?? getenv('API_DEBUG'), FILTER_VALIDATE_BOOLEAN));
+$configuredSecret = trim((string) ($_ENV['MIGRATION_SECRET'] ?? getenv('MIGRATION_SECRET') ?: ''));
+$providedSecret = (string) ($_GET['secret'] ?? '');
 
-// Security check: require secret unless in debug mode with local request
-if (!$isDebug && $providedSecret !== $configuredSecret) {
+// Security check: wajibkan MIGRATION_SECRET kuat di .env (minimal 24 karakter, tanpa fallback default)
+if (strlen($configuredSecret) < 24 || $providedSecret === '' || !hash_equals($configuredSecret, $providedSecret)) {
     http_response_code(403);
     header('Content-Type: application/json');
     echo json_encode([
         'success' => false,
-        'message' => 'Akses ditolak. Parameter ?secret=... tidak sesuai dengan MIGRATION_SECRET di .env'
+        'message' => 'Akses ditolak. Pastikan MIGRATION_SECRET (>=24 karakter) diatur di .env atau jalankan via CLI SSH.'
     ], JSON_PRETTY_PRINT);
     exit;
 }

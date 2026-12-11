@@ -32,6 +32,10 @@ class InventoryService
         ?string $supplierId = null,
         ?string $notes = null
     ): array {
+        if ($quantity <= 0) {
+            throw new \Exception('Kuantitas stok masuk harus lebih dari 0');
+        }
+
         $product = $this->productModel->findById($productId);
         
         if (!$product) {
@@ -72,6 +76,10 @@ class InventoryService
         int $quantity,
         ?string $notes = null
     ): array {
+        if ($quantity <= 0) {
+            throw new \Exception('Kuantitas stok keluar harus lebih dari 0');
+        }
+
         $product = $this->productModel->findById($productId);
         
         if (!$product) {
@@ -116,6 +124,10 @@ class InventoryService
         int $newQuantity,
         ?string $notes = null
     ): array {
+        if ($newQuantity < 0) {
+            throw new \Exception('Stok penyesuaian tidak boleh bernilai negatif');
+        }
+
         $product = $this->productModel->findById($productId);
         
         if (!$product) {

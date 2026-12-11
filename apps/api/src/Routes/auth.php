@@ -7,6 +7,10 @@ use App\Utils\Response;
 use App\Utils\Validator;
 
 return function ($method, $path, $authService, $shiftService, $user = null) {
+    $clientIp = trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
+    if (!filter_var($clientIp, FILTER_VALIDATE_IP)) {
+        $clientIp = '0.0.0.0';
+    }
     
     // POST /api/auth/login - Admin login
     if ($method === 'POST' && $path === '/login') {
@@ -16,7 +20,11 @@ return function ($method, $path, $authService, $shiftService, $user = null) {
         $validator->required('username')->required('password');
         $validator->validate();
         
-        $result = $authService->loginWithCredentials($data['username'], $data['password']);
+        $result = $authService->loginWithCredentials($data['username'], $data['password'], $clientIp);
+        if (!empty($result['rate_limited'])) {
+            $mins = max(1, (int) ceil(($result['retry_after'] ?? 900) / 60));
+            Response::error("Terlalu banyak percobaan login gagal. Coba lagi dalam {$mins} menit.", 429);
+        }
         
         if (!$result) {
             Response::error('Kredensial tidak valid', 401);
@@ -33,7 +41,11 @@ return function ($method, $path, $authService, $shiftService, $user = null) {
         $validator->required('pin')->minLength('pin', 4)->maxLength('pin', 4);
         $validator->validate();
         
-        $result = $authService->loginWithPin($data['pin']);
+        $result = $authService->loginWithPin($data['pin'], $clientIp);
+        if (!empty($result['rate_limited'])) {
+            $mins = max(1, (int) ceil(($result['retry_after'] ?? 900) / 60));
+            Response::error("Terlalu banyak percobaan PIN salah. Coba lagi dalam {$mins} menit.", 429);
+        }
         
         if (!$result) {
             Response::error('PIN tidak valid', 401);
@@ -42,11 +54,12 @@ return function ($method, $path, $authService, $shiftService, $user = null) {
         Response::success($result, 'Login berhasil');
     }
     
-    // POST /api/auth/logout - Logout (requires auth)
+    // POST /api/auth/logout - Logout (requires auth & invalidates token)
     if ($method === 'POST' && $path === '/logout') {
         if (!$user) {
             Response::error('Otentikasi diperlukan', 401);
         }
+        $authService->logout($user['id']);
         Response::success(null, 'Berhasil keluar');
     }
     

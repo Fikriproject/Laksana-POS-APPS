@@ -111,18 +111,33 @@ class Order extends Model
     public function generateOrderNumber(): string
     {
         $date = date('Ymd');
-        $today = date('Y-m-d');
-        
-        // Use DATE() function for cross-db compatibility (MySQL & Postgres)
+        $prefix = "#{$date}-";
+
         $stmt = $this->db->prepare(
-            "SELECT COUNT(*) + 1 as next_number 
-             FROM {$this->table} 
-             WHERE CAST(created_at AS DATE) = :today"
+            "SELECT order_number FROM {$this->table}
+             WHERE order_number LIKE :prefix
+             ORDER BY order_number DESC
+             LIMIT 1"
         );
-        $stmt->execute(['today' => $today]);
-        $result = $stmt->fetch();
-        
-        return sprintf('#%s-%04d', $date, $result['next_number']);
+        $stmt->execute(['prefix' => $prefix . '%']);
+        $lastOrderNumber = $stmt->fetchColumn();
+
+        $nextNumber = 1;
+        if (is_string($lastOrderNumber) && preg_match('/-(\d+)$/', $lastOrderNumber, $m)) {
+            $nextNumber = ((int) $m[1]) + 1;
+        }
+
+        // Loop singkat untuk mencegah duplikasi akibat race condition antar-kasir
+        for ($i = 0; $i < 10; $i++) {
+            $candidate = sprintf('#%s-%04d', $date, $nextNumber + $i);
+            $chk = $this->db->prepare("SELECT 1 FROM {$this->table} WHERE order_number = :num LIMIT 1");
+            $chk->execute(['num' => $candidate]);
+            if (!$chk->fetchColumn()) {
+                return $candidate;
+            }
+        }
+
+        return sprintf('#%s-%s', $date, strtoupper(substr(bin2hex(random_bytes(3)), 0, 6)));
     }
 
     public function updateStatus(string $orderId, string $status): bool

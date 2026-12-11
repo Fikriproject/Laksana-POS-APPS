@@ -1,8 +1,13 @@
 <?php
 /**
- * Script Cepat Reset Password Admin Laksana POS
- * Jalankan via CLI: php reset_password.php
+ * Script Cepat Reset Password Admin Laksana POS (CLI Only)
+ * Jalankan via CLI: php reset_password.php [--password=KataSandiBaru]
  */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('Script ini hanya dapat dijalankan lewat CLI SSH.');
+}
 
 require_once __DIR__ . '/apps/api/vendor/autoload.php';
 
@@ -13,7 +18,8 @@ $dotenv = Dotenv::createImmutable(__DIR__ . '/apps/api');
 $dotenv->safeLoad();
 
 $db = (new Database())->getConnection();
-$newPassword = 'admin123';
+$opts = getopt('', ['password::']);
+$newPassword = !empty($opts['password']) ? (string) $opts['password'] : bin2hex(random_bytes(8));
 $hash = password_hash($newPassword, PASSWORD_BCRYPT);
 
 echo "====================================================\n";
@@ -25,7 +31,7 @@ $stmt = $db->query("SELECT id, username, email, role FROM users WHERE username =
 $admin = $stmt->fetch();
 
 if ($admin) {
-    $updateStmt = $db->prepare("UPDATE users SET password_hash = :hash, is_active = 1 WHERE id = :id");
+    $updateStmt = $db->prepare("UPDATE users SET password_hash = :hash, is_active = 1, token_version = COALESCE(token_version, 1) + 1 WHERE id = :id");
     $updateStmt->execute([
         'hash' => $hash,
         'id' => $admin['id']
@@ -58,4 +64,4 @@ foreach ($all as $u) {
     echo " • Username: " . str_pad($u['username'], 12) . " | Role: " . str_pad($u['role'], 10) . " | Active: " . ($u['is_active'] ? 'Ya' : 'Tidak') . "\n";
 }
 
-echo "\nSelesai! Silakan gunakan username di atas dengan password: admin123\n";
+echo "\nSelesai! Segera ganti password sementara di atas setelah login.\n";

@@ -75,6 +75,12 @@ class ExpenseService
 
     public function createExpense(array $data)
     {
+        $amount = isset($data['amount']) && is_numeric($data['amount']) ? (float) $data['amount'] : 0.0;
+        if ($amount <= 0) {
+            throw new \InvalidArgumentException('Nominal pengeluaran harus lebih dari 0');
+        }
+        $data['amount'] = $amount;
+
         // 1. Proactively ensure category column allows arbitrary category strings
         $this->ensureCategoryColumnType();
 

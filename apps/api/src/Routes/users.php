@@ -32,7 +32,7 @@ return function ($method, $path, $userService, $user = null) {
         $validator->validate();
         
         try {
-            $id = $userService->createUser($data);
+            $id = $userService->createUser($data, $user);
             Response::success(['id' => $id], 'User berhasil dibuat', 201);
         } catch (Exception $e) {
             Response::error($e->getMessage(), 400);
@@ -45,7 +45,7 @@ return function ($method, $path, $userService, $user = null) {
         $data = json_decode(file_get_contents('php://input'), true) ?? [];
         
         try {
-            $userService->updateUser($id, $data);
+            $userService->updateUser($id, $data, $user);
             Response::success(null, 'User berhasil diperbarui');
         } catch (Exception $e) {
             Response::error($e->getMessage(), 400);
@@ -57,7 +57,7 @@ return function ($method, $path, $userService, $user = null) {
         $id = $matches[1];
         
         try {
-            $userService->deleteUser($id);
+            $userService->deleteUser($id, $user);
             Response::success(null, 'User berhasil dinonaktifkan');
         } catch (Exception $e) {
             Response::error($e->getMessage(), 400);

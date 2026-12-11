@@ -46,6 +46,14 @@ abstract class Model
         return $result ?: null;
     }
 
+    protected function assertValidColumnName(string $column): string
+    {
+        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $column)) {
+            throw new \InvalidArgumentException("Invalid column identifier: {$column}");
+        }
+        return $column;
+    }
+
     public function create(array $data): string
     {
         // Auto-generate UUID for tables using UUID primary keys (all except auto-increment categories)
@@ -53,8 +61,9 @@ abstract class Model
             $data[$this->primaryKey] = $this->generateUuid();
         }
 
-        $columns = implode(', ', array_keys($data));
-        $placeholders = ':' . implode(', :', array_keys($data));
+        $safeCols = array_map(fn($col) => $this->assertValidColumnName((string)$col), array_keys($data));
+        $columns = implode(', ', $safeCols);
+        $placeholders = ':' . implode(', :', $safeCols);
         
         $stmt = $this->db->prepare(
             "INSERT INTO {$this->table} ({$columns}) VALUES ({$placeholders})"
@@ -72,7 +81,11 @@ abstract class Model
     {
         $sets = [];
         foreach (array_keys($data) as $key) {
-            $sets[] = "{$key} = :{$key}";
+            $safeKey = $this->assertValidColumnName((string)$key);
+            $sets[] = "{$safeKey} = :{$safeKey}";
+        }
+        if (empty($sets)) {
+            return false;
         }
         $setString = implode(', ', $sets);
         
