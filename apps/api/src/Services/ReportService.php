@@ -440,6 +440,7 @@ class ReportService
                     'orders' => $split['orders']['peci'],
                 ],
             ],
+            'qris' => $split['qris'],
         ];
     }
 

@@ -71,6 +71,18 @@ $orders = [
         'amount_paid' => 90000,
         'status' => 'completed',
     ],
+    [
+        'id' => 'ord-qris-pending',
+        'order_number' => 'ORD-005',
+        'created_at' => '2026-12-11 13:00:00',
+        'payment_method' => 'qris',
+        'subtotal' => 55000,
+        'discount_amount' => 0,
+        'tax_amount' => 0,
+        'total_amount' => 55000,
+        'amount_paid' => 55000,
+        'status' => 'pending',
+    ],
 ];
 
 $items = [
@@ -85,6 +97,9 @@ $items = [
     // Discounted mixed order: 20k Utama + 80k HVS, 10k discount -> 90k net (18k Utama + 72k HVS)
     ['order_id' => 'ord-disc', 'product_name' => 'Map Plastik', 'quantity' => 4, 'unit_price' => 5000, 'purchase_price' => 2500, 'subtotal' => 20000, 'settlement_group' => 'utama'],
     ['order_id' => 'ord-disc', 'product_name' => 'HVS A4 80gr', 'quantity' => 2, 'unit_price' => 40000, 'purchase_price' => 35000, 'subtotal' => 80000, 'settlement_group' => 'hvs'],
+    // Pending QRIS order (30k Utama + 25k Peci) - must NOT enter completed totals or completed order lists
+    ['order_id' => 'ord-qris-pending', 'product_name' => 'Spidol', 'quantity' => 3, 'unit_price' => 10000, 'purchase_price' => 6000, 'subtotal' => 30000, 'settlement_group' => 'utama'],
+    ['order_id' => 'ord-qris-pending', 'product_name' => 'Peci Polos', 'quantity' => 1, 'unit_price' => 25000, 'purchase_price' => 15000, 'subtotal' => 25000, 'settlement_group' => 'peci'],
 ];
 
 $expenses = [
@@ -127,6 +142,18 @@ assertTrue(count($result['orders']['utama'][0]['items']) === 1, 'Mixed order in 
 assertTrue(count($result['orders']['utama'][0]['all_items']) === 3, 'Mixed order keeps all_items for full receipt modal/print');
 assertTrue($result['orders']['utama'][0]['is_mixed_order'] === true, 'Mixed order flagged with is_mixed_order = true');
 assertTrue($result['orders']['hvs'][1]['is_mixed_order'] === false, 'Pure HVS order flagged with is_mixed_order = false');
+
+// QRIS separation & Pending isolation checks
+$qris = $result['qris'];
+assertTrue((int) $qris['pending_count'] === 1, 'QRIS tracks 1 pending transaction');
+assertTrue(abs($qris['pending_amount'] - 55000.0) < 0.01, 'QRIS pending_amount equals 55,000');
+assertTrue((int) $qris['completed_count'] === 1, 'QRIS tracks 1 completed transaction (ORD-002)');
+assertTrue(abs($qris['completed_amount'] - 60000.0) < 0.01, 'QRIS completed_amount equals 60,000');
+assertTrue(abs($h['qris_sales'] - 60000.0) < 0.01, 'HVS qris_sales isolates 60,000 QRIS total');
+assertTrue(abs($qris['by_group']['utama']['pending'] - 30000.0) < 0.01, 'QRIS pending by_group utama equals 30,000');
+assertTrue(abs($qris['by_group']['peci']['pending'] - 25000.0) < 0.01, 'QRIS pending by_group peci equals 25,000');
+assertTrue(count($result['orders']['utama']) === 2, 'Pending QRIS does NOT enter completed Utama orders table');
+assertTrue(count($result['orders']['peci']) === 2, 'Pending QRIS does NOT enter completed Peci orders table');
 
 echo "\nSUMMARY: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

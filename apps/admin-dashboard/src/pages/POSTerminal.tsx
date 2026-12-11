@@ -494,6 +494,8 @@ const POSTerminal = () => {
 
     // Unified state for the receipt to print (could be last order or current cart preview)
     const [receiptData, setReceiptData] = useState<any>(null);
+    const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+    const [paymentModalStep, setPaymentModalStep] = useState<'choose' | 'cash' | 'qris'>('choose');
 
     // Update receiptData whenever lastOrder changes
     useEffect(() => {
@@ -502,7 +504,7 @@ const POSTerminal = () => {
         }
     }, [lastOrder]);
 
-    const handlePlaceOrder = async () => {
+    const handlePlaceOrder = () => {
         if (cart.length === 0) {
             toast.error('Keranjang belanja kosong!', {
                 icon: '🛒',
@@ -510,22 +512,17 @@ const POSTerminal = () => {
             return;
         }
 
-        const effectiveCash = cashReceived > 0 ? cashReceived : total;
+        setPaymentModalStep('choose');
+        setPaymentModalOpen(true);
+    };
 
-        if (effectiveCash < total) {
-            toast.error(`Pembayaran kurang! Kurang: ${formatRupiah(total - effectiveCash)}`);
+    const submitOrder = async (method: 'cash' | 'qris', paidAmount: number) => {
+        if (cart.length === 0 || processingOrder) return;
+
+        if (method === 'cash' && paidAmount < total) {
+            toast.error(`Pembayaran kurang! Kurang: ${formatRupiah(total - paidAmount)}`);
             return;
         }
-
-        const isConfirmed = await confirm({
-            title: 'Konfirmasi Pembayaran',
-            message: `Total tagihan ${formatRupiah(total)}. Uang diterima ${formatRupiah(effectiveCash)}. Kembalian ${formatRupiah(effectiveCash - total)}. Lanjutkan transaksi?`,
-            confirmText: 'Proses Pembayaran',
-            cancelText: 'Batal',
-            type: 'info'
-        });
-
-        if (!isConfirmed) return;
 
         setProcessingOrder(true);
 
@@ -539,18 +536,15 @@ const POSTerminal = () => {
                     conversion_factor: item.conversion_factor,
                     price_tier: item.price_tier
                 })),
-                payment_method: 'cash',
+                payment_method: method,
                 subtotal: subtotal,
                 discount_amount: discountAmount,
                 tax_amount: taxAmount,
                 total_amount: total,
-                amount_paid: effectiveCash
+                amount_paid: paidAmount
             };
 
             const response = await api.post('/orders', orderData);
-
-            // Backend returns { success: true, message: '...', data: { ...order... } }
-            // Axios wraps this in data property. So we need response.data.data
             const savedOrder = response.data.data;
 
             if (!savedOrder || !savedOrder.created_at) {
@@ -559,30 +553,37 @@ const POSTerminal = () => {
                 return;
             }
 
-            // CRITICAL: Update STATE immediately to prevent stale preview data
             setLastOrder(savedOrder);
             setReceiptData(savedOrder);
-            console.log("Order saved, receipt data set:", savedOrder);
 
+            // Kosongkan keranjang dan tutup modal segera agar kasir langsung siap melayani transaksi berikutnya
             setCart([]);
             setDiscountValue(0);
             setCashReceived(0);
+            setPaymentModalOpen(false);
+            setPaymentModalStep('choose');
 
-            // Allow DOM to update with new receipt data before printing
-            setTimeout(async () => {
-                toast.success('Transaksi Berhasil!', { duration: 3000 });
-                const printConfirm = await confirm({
-                    title: 'Cetak Nota?',
-                    message: 'Transaksi berhasil disimpan. Apakah Anda ingin mencetak nota sekarang?',
-                    confirmText: 'Cetak Nota',
-                    cancelText: 'Tutup',
-                    type: 'success'
-                });
+            if (method === 'qris') {
+                toast.success(
+                    `QRIS #${savedOrder.order_number || ''} masuk Pending Rekap! Silakan lanjut transaksi berikutnya.`,
+                    { duration: 4000, icon: '⏳' }
+                );
+            } else {
+                setTimeout(async () => {
+                    toast.success('Transaksi Berhasil!', { duration: 3000 });
+                    const printConfirm = await confirm({
+                        title: 'Cetak Nota?',
+                        message: 'Transaksi berhasil disimpan. Apakah Anda ingin mencetak nota sekarang?',
+                        confirmText: 'Cetak Nota',
+                        cancelText: 'Tutup',
+                        type: 'success'
+                    });
 
-                if (printConfirm) {
-                    await executePrintOrder(savedOrder);
-                }
-            }, 500);
+                    if (printConfirm) {
+                        await executePrintOrder(savedOrder);
+                    }
+                }, 400);
+            }
 
             const res = await api.get('/products?per_page=5000');
             const productsData = res.data.data.products ? res.data.data.products : res.data.data;
@@ -2705,6 +2706,190 @@ const POSTerminal = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Pilihan Metode Pembayaran (QRIS / Cash) */}
+            {paymentModalOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Pilih Metode Pembayaran"
+                >
+                    <div className="bg-white dark:bg-[#1a1a2e] w-full max-w-md rounded-2xl border border-slate-200 dark:border-[#282839] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                        <div className="px-5 py-4 border-b border-slate-100 dark:border-[#282839] flex items-center justify-between bg-slate-50/70 dark:bg-[#151525]">
+                            <div>
+                                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                                    {paymentModalStep === 'choose'
+                                        ? 'Pilih Metode Pembayaran'
+                                        : paymentModalStep === 'cash'
+                                            ? 'Pembayaran Cash (Tunai)'
+                                            : 'Pembayaran QRIS (Pending)'}
+                                </h3>
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                    Total Tagihan: <span className="font-bold text-primary">{formatRupiah(total)}</span>
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={processingOrder}
+                                onClick={() => setPaymentModalOpen(false)}
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10"
+                            >
+                                <span className="material-symbols-outlined text-[20px]">close</span>
+                            </button>
+                        </div>
+
+                        <div className="p-5 space-y-4">
+                            {paymentModalStep === 'choose' && (
+                                <>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => setPaymentModalStep('cash')}
+                                            className="group p-4 rounded-xl border-2 border-slate-200 dark:border-[#2e2e45] hover:border-emerald-500 dark:hover:border-emerald-500 bg-emerald-50/40 dark:bg-emerald-500/5 text-left transition-all flex flex-col gap-2"
+                                        >
+                                            <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                                <span className="material-symbols-outlined text-[22px]">payments</span>
+                                            </div>
+                                            <div>
+                                                <p className="font-bold text-gray-900 dark:text-white text-sm">Cash (Tunai)</p>
+                                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                                    Langsung lunas & cetak nota
+                                                </p>
+                                            </div>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setPaymentModalStep('qris')}
+                                            className="group p-4 rounded-xl border-2 border-slate-200 dark:border-[#2e2e45] hover:border-indigo-500 dark:hover:border-indigo-500 bg-indigo-50/40 dark:bg-indigo-500/5 text-left transition-all flex flex-col gap-2"
+                                        >
+                                            <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                                <span className="material-symbols-outlined text-[22px]">qr_code_2</span>
+                                            </div>
+                                            <div>
+                                                <p className="font-bold text-gray-900 dark:text-white text-sm">QRIS</p>
+                                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                                    Masuk Pending Rekap Admin
+                                                </p>
+                                            </div>
+                                        </button>
+                                    </div>
+
+                                    <p className="text-[11px] text-gray-500 dark:text-gray-400 bg-slate-50 dark:bg-white/5 px-3 py-2 rounded-lg">
+                                        Transaksi <strong>QRIS</strong> otomatis masuk ke antrean <strong>Pending</strong> di Rekap Harian sampai Admin mengklik <em>Uang Masuk & Lunas</em>, dan tidak menghalangi transaksi kasir berikutnya.
+                                    </p>
+                                </>
+                            )}
+
+                            {paymentModalStep === 'cash' && (() => {
+                                const effectiveCash = cashReceived > 0 ? cashReceived : total;
+                                const change = effectiveCash - total;
+                                return (
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
+                                                Uang Diterima (Rp)
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                value={cashReceived || ''}
+                                                onChange={(e) => setCashReceived(parseFloat(e.target.value) || 0)}
+                                                placeholder={String(total)}
+                                                autoFocus
+                                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2e2e45] bg-white dark:bg-[#111118] text-lg font-bold text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            />
+                                            <div className="flex flex-wrap gap-1.5 mt-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCashReceived(total)}
+                                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-emerald-100 dark:hover:bg-emerald-500/20"
+                                                >
+                                                    Uang Pas
+                                                </button>
+                                                {[50000, 100000].map(nom => (
+                                                    <button
+                                                        key={nom}
+                                                        type="button"
+                                                        onClick={() => setCashReceived(nom)}
+                                                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-emerald-100 dark:hover:bg-emerald-500/20"
+                                                    >
+                                                        {formatRupiah(nom)}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className={`p-3 rounded-xl border ${change < 0 ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30' : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'} flex items-center justify-between`}>
+                                            <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                                {change < 0 ? 'Kurang Bayar' : 'Kembalian'}
+                                            </span>
+                                            <span className={`text-base font-black ${change < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                                {formatRupiah(Math.abs(change))}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-center justify-between gap-2 pt-1">
+                                            <button
+                                                type="button"
+                                                disabled={processingOrder}
+                                                onClick={() => setPaymentModalStep('choose')}
+                                                className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2e2e45] text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5"
+                                            >
+                                                Kembali
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={processingOrder || change < 0}
+                                                onClick={() => submitOrder('cash', effectiveCash)}
+                                                className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 disabled:opacity-50 flex items-center justify-center gap-1.5"
+                                            >
+                                                <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                                                <span>{processingOrder ? 'Memproses...' : 'Proses Pembayaran Cash'}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+
+                            {paymentModalStep === 'qris' && (
+                                <div className="space-y-4">
+                                    <div className="p-4 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 space-y-2">
+                                        <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-bold text-sm">
+                                            <span className="material-symbols-outlined text-[20px]">hourglass_top</span>
+                                            <span>Transaksi QRIS Masuk Status Pending</span>
+                                        </div>
+                                        <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                                            Stok barang langsung diamankan dan keranjang kasir langsung dibersihkan agar Anda bisa melanjutkan transaksi pelanggan berikutnya. Dana akan masuk ke total penjualan lunas setelah Admin mengklik <strong>Uang Masuk & Lunas</strong> di Rekap Harian.
+                                        </p>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 pt-1">
+                                        <button
+                                            type="button"
+                                            disabled={processingOrder}
+                                            onClick={() => setPaymentModalStep('choose')}
+                                            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2e2e45] text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5"
+                                        >
+                                            Kembali
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={processingOrder}
+                                            onClick={() => submitOrder('qris', total)}
+                                            className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/20 disabled:opacity-50 flex items-center justify-center gap-1.5"
+                                        >
+                                            <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
+                                            <span>{processingOrder ? 'Menyimpan...' : 'Simpan QRIS (Pending)'}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}

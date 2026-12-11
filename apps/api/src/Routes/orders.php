@@ -69,7 +69,7 @@ return function ($method, $path, $orderService, $shiftService, $user) {
         
         $validator = new Validator($data);
         $validator->required('items')->required('payment_method');
-        $validator->in('payment_method', ['cash', 'card', 'e-wallet', 'other']);
+        $validator->in('payment_method', ['cash', 'qris', 'card', 'e-wallet', 'other']);
         $validator->validate();
         
         if (empty($data['items']) || !is_array($data['items'])) {
@@ -106,6 +106,31 @@ return function ($method, $path, $orderService, $shiftService, $user) {
         }
     }
     
+    // POST /api/orders/:id/confirm-payment - Confirm pending QRIS payment (Admin/Manager only)
+    if ($method === 'POST' && preg_match('/^\/([a-f0-9-]+)\/confirm-payment$/', $path, $matches)) {
+        RoleMiddleware::requireAdminOrManager($user);
+
+        try {
+            $order = $orderService->confirmPendingPayment($matches[1]);
+            Response::success($order, 'Pembayaran QRIS dikonfirmasi lunas');
+        } catch (\Exception $e) {
+            Response::error($e->getMessage(), 400);
+        }
+    }
+
+    // POST /api/orders/:id/cancel - Cancel pending QRIS order & restore stock (Admin/Manager only)
+    if ($method === 'POST' && preg_match('/^\/([a-f0-9-]+)\/cancel$/', $path, $matches)) {
+        RoleMiddleware::requireAdminOrManager($user);
+
+        try {
+            $orderService->cancelPendingOrder($matches[1], $user['id']);
+            $order = $orderService->getOrder($matches[1]);
+            Response::success($order, 'Pesanan pending dibatalkan');
+        } catch (\Exception $e) {
+            Response::error($e->getMessage(), 400);
+        }
+    }
+
     // POST /api/orders/:id/refund - Refund order (Admin/Manager only)
     if ($method === 'POST' && preg_match('/^\/([a-f0-9-]+)\/refund$/', $path, $matches)) {
         RoleMiddleware::requireAdminOrManager($user);

@@ -148,6 +148,12 @@ class OrderService
                 }
             }
 
+            $normalizedMethod = strtolower(trim($paymentMethod));
+            $initialStatus = ($normalizedMethod === 'qris') ? 'pending' : 'completed';
+            $effectiveAmountPaid = ($normalizedMethod === 'qris' && (float)$amountPaid <= 0)
+                ? $totalAmount
+                : $amountPaid;
+
             // Create order
             $orderId = $this->orderModel->create([
                 'order_number' => $orderNumber,
@@ -158,10 +164,10 @@ class OrderService
                 'tax_amount' => $taxAmount,
                 'discount_amount' => $discountAmount,
                 'total_amount' => $totalAmount,
-                'payment_method' => $paymentMethod,
-                'status' => 'completed',
+                'payment_method' => $normalizedMethod,
+                'status' => $initialStatus,
                 'notes' => $notes,
-                'amount_paid' => $amountPaid
+                'amount_paid' => $effectiveAmountPaid
             ]);
             
             // Create order items and update stock
@@ -420,6 +426,85 @@ class OrderService
         ];
     }
 
+    private function restoreOrderStock(array $order, string $userId, string $reasonPrefix): void
+    {
+        foreach ($order['items'] as $item) {
+            $product = $this->productModel->findById($item['product_id']);
+            if (!$product) {
+                continue;
+            }
+            $conversionFactor = isset($item['conversion_factor']) && (int)$item['conversion_factor'] > 0
+                ? (int)$item['conversion_factor']
+                : 1;
+            $restoreStock = $item['quantity'] * $conversionFactor;
+            $newStock = $product['stock_quantity'] + $restoreStock;
+            $this->productModel->updateStock($item['product_id'], $restoreStock);
+
+            $unitNote = $conversionFactor > 1 ? " ({$item['quantity']} " . ($item['unit_name'] ?? 'unit') . " = {$restoreStock} pcs)" : "";
+            $this->inventoryLogModel->recordStockChange(
+                $item['product_id'],
+                $userId,
+                'adjustment',
+                $restoreStock,
+                $newStock,
+                null,
+                $order['order_number'],
+                "{$reasonPrefix}: Order {$order['order_number']}{$unitNote}"
+            );
+        }
+    }
+
+    public function confirmPendingPayment(string $orderId): array
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $order = $this->orderModel->findWithDetails($orderId);
+            if (!$order) {
+                throw new \Exception('Pesanan tidak ditemukan');
+            }
+            if ($order['status'] !== 'pending') {
+                throw new \Exception('Hanya pesanan pending yang dapat dikonfirmasi lunas');
+            }
+
+            $this->orderModel->updateStatus($orderId, 'completed');
+            if ((float)($order['amount_paid'] ?? 0) <= 0) {
+                $stmt = $this->db->prepare("UPDATE orders SET amount_paid = :total WHERE id = :id");
+                $stmt->execute([
+                    'total' => (float)$order['total_amount'],
+                    'id' => $orderId,
+                ]);
+            }
+
+            $this->db->commit();
+            return $this->getOrder($orderId) ?? [];
+        } catch (\Exception $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    public function cancelPendingOrder(string $orderId, string $userId): bool
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $order = $this->orderModel->findWithDetails($orderId);
+            if (!$order || $order['status'] !== 'pending') {
+                throw new \Exception('Hanya pesanan pending yang dapat dibatalkan');
+            }
+
+            $this->restoreOrderStock($order, $userId, 'Batal Pending');
+            $this->orderModel->updateStatus($orderId, 'cancelled');
+
+            $this->db->commit();
+            return true;
+        } catch (\Exception $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
     public function refundOrder(string $orderId, string $userId): bool
     {
         $this->db->beginTransaction();
@@ -431,29 +516,7 @@ class OrderService
                 throw new \Exception('Order cannot be refunded');
             }
             
-            // Restore stock for each item
-            foreach ($order['items'] as $item) {
-                $product = $this->productModel->findById($item['product_id']);
-                $conversionFactor = isset($item['conversion_factor']) && (int)$item['conversion_factor'] > 0 
-                    ? (int)$item['conversion_factor'] 
-                    : 1;
-                $restoreStock = $item['quantity'] * $conversionFactor;
-                $newStock = $product['stock_quantity'] + $restoreStock;
-                $this->productModel->updateStock($item['product_id'], $restoreStock);
-                
-                // Log inventory change
-                $unitNote = $conversionFactor > 1 ? " ({$item['quantity']} " . ($item['unit_name'] ?? 'unit') . " = {$restoreStock} pcs)" : "";
-                $this->inventoryLogModel->recordStockChange(
-                    $item['product_id'],
-                    $userId,
-                    'adjustment',
-                    $restoreStock,
-                    $newStock,
-                    null,
-                    $order['order_number'],
-                    "Refund: Order {$order['order_number']}{$unitNote}"
-                );
-            }
+            $this->restoreOrderStock($order, $userId, 'Refund');
             
             // Update order status
             $this->orderModel->updateStatus($orderId, 'refunded');

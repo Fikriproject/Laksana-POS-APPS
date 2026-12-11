@@ -100,6 +100,7 @@ class SettlementHelper
             'net_sales' => 0.0,
             'cash_sales' => 0.0,
             'non_cash_sales' => 0.0,
+            'qris_sales' => 0.0,
             'total_cogs' => 0.0,
             'gross_profit' => 0.0,
             'total_expenses' => 0.0,
@@ -138,11 +139,30 @@ class SettlementHelper
             'peci' => [],
         ];
 
+        $qris = [
+            'pending_count' => 0,
+            'pending_amount' => 0.0,
+            'pending_orders' => [],
+            'completed_count' => 0,
+            'completed_amount' => 0.0,
+            'completed_orders' => [],
+            'by_group' => [
+                'utama' => ['pending' => 0.0, 'completed' => 0.0],
+                'hvs' => ['pending' => 0.0, 'completed' => 0.0],
+                'peci' => ['pending' => 0.0, 'completed' => 0.0],
+            ],
+        ];
+
         foreach ($orders as $ord) {
             $oid = (string) ($ord['id'] ?? '');
             $orderItems = $groupedItemsByOrder[$oid] ?? [];
-            $isCompleted = (($ord['status'] ?? '') === 'completed');
-            $isCash = (($ord['payment_method'] ?? '') === 'cash');
+            $status = strtolower((string) ($ord['status'] ?? ''));
+            $method = strtolower((string) ($ord['payment_method'] ?? ''));
+            $isCompleted = ($status === 'completed');
+            $isPending = ($status === 'pending');
+            $isCancelled = ($status === 'cancelled');
+            $isCash = ($method === 'cash');
+            $isQris = ($method === 'qris');
 
             $orderGross = (float) ($ord['total_amount'] ?? 0);
             $orderTax = (float) ($ord['tax_amount'] ?? 0);
@@ -249,17 +269,48 @@ class SettlementHelper
                     } else {
                         $summaries[$g]['non_cash_sales'] += $gTotal;
                     }
+                    if ($isQris) {
+                        $summaries[$g]['qris_sales'] += $gTotal;
+                        $qris['by_group'][$g]['completed'] += $gTotal;
+                    }
                     $summaries[$g]['total_cogs'] += $cogs;
+                } elseif ($isPending && $isQris) {
+                    $qris['by_group'][$g]['pending'] += $gTotal;
                 }
 
-                $entry = $ord;
-                $entry['settlement_group'] = $g;
-                $entry['group_total'] = $gTotal;
-                $entry['full_total_amount'] = $orderGross;
-                $entry['is_mixed_order'] = $isMixedOrder;
-                $entry['items'] = $bucketItems[$g];
-                $entry['all_items'] = $orderItems;
-                $ordersByGroup[$g][] = $entry;
+                // Pesanan pending / dibatalkan tidak masuk daftar transaksi lunas harian
+                if (!$isPending && !$isCancelled) {
+                    $entry = $ord;
+                    $entry['settlement_group'] = $g;
+                    $entry['group_total'] = $gTotal;
+                    $entry['full_total_amount'] = $orderGross;
+                    $entry['is_mixed_order'] = $isMixedOrder;
+                    $entry['items'] = $bucketItems[$g];
+                    $entry['all_items'] = $orderItems;
+                    $ordersByGroup[$g][] = $entry;
+                }
+            }
+
+            if ($isQris && ($isPending || $isCompleted)) {
+                $qrisEntry = $ord;
+                $qrisEntry['is_mixed_order'] = $isMixedOrder;
+                $qrisEntry['items'] = $orderItems;
+                $qrisEntry['all_items'] = $orderItems;
+                $qrisEntry['groups'] = $activeGroupsInOrder;
+                $qrisEntry['group_breakdown'] = array_intersect_key(
+                    $allocatedGross,
+                    array_flip($activeGroupsInOrder)
+                );
+
+                if ($isPending) {
+                    $qris['pending_count']++;
+                    $qris['pending_amount'] += $orderGross;
+                    $qris['pending_orders'][] = $qrisEntry;
+                } else {
+                    $qris['completed_count']++;
+                    $qris['completed_amount'] += $orderGross;
+                    $qris['completed_orders'][] = $qrisEntry;
+                }
             }
         }
 
@@ -275,6 +326,7 @@ class SettlementHelper
             $summaries[$g]['net_sales'] = round($summaries[$g]['net_sales'], 2);
             $summaries[$g]['cash_sales'] = round($summaries[$g]['cash_sales'], 2);
             $summaries[$g]['non_cash_sales'] = round($summaries[$g]['non_cash_sales'], 2);
+            $summaries[$g]['qris_sales'] = round($summaries[$g]['qris_sales'], 2);
             $summaries[$g]['total_cogs'] = round($summaries[$g]['total_cogs'], 2);
             $summaries[$g]['total_expenses'] = round($summaries[$g]['total_expenses'], 2);
             $summaries[$g]['gross_profit'] = round($summaries[$g]['net_sales'] - $summaries[$g]['total_cogs'], 2);
@@ -282,11 +334,17 @@ class SettlementHelper
                 $summaries[$g]['net_sales'] - $summaries[$g]['total_cogs'] - $summaries[$g]['total_expenses'],
                 2
             );
+            $qris['by_group'][$g]['pending'] = round($qris['by_group'][$g]['pending'], 2);
+            $qris['by_group'][$g]['completed'] = round($qris['by_group'][$g]['completed'], 2);
         }
+
+        $qris['pending_amount'] = round($qris['pending_amount'], 2);
+        $qris['completed_amount'] = round($qris['completed_amount'], 2);
 
         return [
             'summaries' => $summaries,
             'orders' => $ordersByGroup,
+            'qris' => $qris,
         ];
     }
 }
