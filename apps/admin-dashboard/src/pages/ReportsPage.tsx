@@ -470,25 +470,26 @@ const ReportsPage = () => {
         : null;
 
     return (
-        <div className="flex h-screen w-full overflow-hidden bg-paper font-sans text-ink">
+        <div className="flex h-screen w-full overflow-hidden bg-background-light dark:bg-background-dark font-display text-white">
 
             <main className="flex-1 flex flex-col h-full overflow-hidden relative">
                 {/* Header */}
-                <header className="flex-shrink-0 px-4 md:px-8 py-4 md:py-5 flex flex-col gap-3 border-b border-rule bg-paper-2 transition-colors">
+                <header className="flex-shrink-0 px-4 md:px-8 py-4 md:py-6 flex flex-col gap-4 border-b border-slate-200 dark:border-[#282839] bg-white dark:bg-background-dark transition-colors">
                     <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                         <div className="flex items-center gap-4">
+                            {/* Hamburger */}
                             <button
                                 onClick={toggleSidebar}
-                                className="p-2 -ml-2 text-muted hover:text-primary transition-colors rounded-lg hover:bg-paper-3 shrink-0" title="Buka Menu"
+                                className="p-2 -ml-2 text-gray-500 dark:text-text-secondary hover:text-primary transition-colors rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 shrink-0" title="Buka Menu"
                             >
                                 <span className="material-symbols-outlined">menu</span>
                             </button>
-                            <h1 className="font-display text-2xl font-medium text-ink">Laporan & Analisis</h1>
+                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Laporan & Analisis</h1>
                         </div>
 
                         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                             {/* Date Filter */}
-                            <div className="flex flex-wrap items-center bg-paper border border-rule rounded-xl p-1 gap-1 w-full sm:w-auto transition-colors">
+                            <div className="flex flex-wrap items-center bg-gray-100/80 dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl p-1 gap-1 w-full sm:w-auto transition-colors">
                                 {[
                                     { id: 'today', label: 'Hari Ini' },
                                     { id: 'week', label: 'Minggu Ini' },
@@ -497,13 +498,13 @@ const ReportsPage = () => {
                                     <button
                                         key={t.id}
                                         onClick={() => handleFilterChange(t.id as any)}
-                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex-1 sm:flex-none whitespace-nowrap ${filterType === t.id ? 'bg-primary text-primary-ink' : 'text-muted hover:text-ink'}`}
+                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex-1 sm:flex-none ${filterType === t.id ? 'bg-primary text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}`}
                                     >
                                         {t.label}
                                     </button>
                                 ))}
-                                <div className="w-px h-4 bg-rule mx-0.5 hidden sm:block" />
-                                <div className="flex items-center gap-2 px-2.5 w-full sm:w-auto border-t border-rule sm:border-t-0 pt-2 sm:pt-0 mt-1 sm:mt-0 justify-between sm:justify-start">
+                                <div className="w-px h-4 bg-slate-300 dark:bg-[#282839] mx-0.5 hidden sm:block" />
+                                <div className="flex items-center gap-2 px-2.5 w-full sm:w-auto border-t border-slate-200 dark:border-[#282839] sm:border-t-0 pt-2 sm:pt-0 mt-1 sm:mt-0 justify-between sm:justify-start">
                                     <input
                                         type="date"
                                         value={dateRange.start}
@@ -511,9 +512,9 @@ const ReportsPage = () => {
                                             setFilterType('custom');
                                             setDateRange(prev => ({ ...prev, start: e.target.value }));
                                         }}
-                                        className="bg-transparent text-xs font-semibold text-ink focus:outline-none w-[110px] tabular-nums"
+                                        className="bg-transparent text-xs font-semibold text-gray-900 dark:text-white focus:outline-none w-[110px]"
                                     />
-                                    <span className="text-muted font-bold">-</span>
+                                    <span className="text-gray-400 dark:text-text-secondary font-bold">-</span>
                                     <input
                                         type="date"
                                         value={dateRange.end}
@@ -521,7 +522,7 @@ const ReportsPage = () => {
                                             setFilterType('custom');
                                             setDateRange(prev => ({ ...prev, end: e.target.value }));
                                         }}
-                                        className="bg-transparent text-xs font-semibold text-ink focus:outline-none w-[110px] tabular-nums"
+                                        className="bg-transparent text-xs font-semibold text-gray-900 dark:text-white focus:outline-none w-[110px]"
                                     />
                                 </div>
                             </div>
@@ -529,7 +530,7 @@ const ReportsPage = () => {
                             {canExport && (
                                 <button
                                     onClick={handleExport}
-                                    className="dusk-btn-primary px-3.5 py-2 min-h-0 text-xs w-full sm:w-auto"
+                                    className="flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl transition-all text-xs font-bold shadow-md shadow-primary/25 w-full sm:w-auto justify-center"
                                 >
                                     <span className="material-symbols-outlined text-[18px]">download</span>
                                     <span>Ekspor CSV</span>
@@ -554,7 +555,7 @@ const ReportsPage = () => {
                             <button
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id as any)}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors flex-shrink-0 ${activeTab === tab.id ? 'text-primary border-primary' : 'text-muted hover:text-ink border-transparent hover:border-rule'}`}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors flex-shrink-0 ${activeTab === tab.id ? 'text-primary border-primary' : 'text-gray-500 dark:text-text-secondary hover:text-gray-900 dark:hover:text-white border-transparent hover:border-slate-300 dark:hover:border-[#282839]'}`}
                             >
                                 {tab.label}
                             </button>
@@ -563,11 +564,11 @@ const ReportsPage = () => {
                 </header>
 
                 {/* Content */}
-                <div className="flex-1 overflow-y-auto p-4 md:p-8">
+                <div className="flex-1 overflow-y-auto p-8">
                     {loading ? (
-                        <div className="flex items-center justify-center h-64 text-muted text-sm">Memuat laporan…</div>
+                        <div className="flex items-center justify-center h-64 text-[#9d9db9]">Memuat laporan...</div>
                     ) : error ? (
-                        <div className="flex flex-col items-center justify-center h-64 text-danger">
+                        <div className="flex flex-col items-center justify-center h-64 text-red-500">
                             <span className="material-symbols-outlined text-4xl mb-2">error</span>
                             <p>{error}</p>
                             <button
@@ -576,7 +577,7 @@ const ReportsPage = () => {
                                     else if (activeTab === 'inventory') fetchInventoryData();
                                     else fetchEmployeeData();
                                 }}
-                                className="mt-4 px-4 py-2 bg-paper-2 border border-rule text-ink rounded-lg hover:bg-paper-3 transition-colors text-sm font-medium"
+                                className="mt-4 px-4 py-2 bg-slate-100 dark:bg-surface-dark rounded-lg hover:bg-slate-200 dark:hover:bg-opacity-80 transition-colors text-sm font-medium"
                             >
                                 Coba Lagi
                             </button>
@@ -586,38 +587,62 @@ const ReportsPage = () => {
                             {/* SALES TAB */}
                             {activeTab === 'sales' && salesSummary && (
                                 <div className="flex flex-col gap-6">
-                                    {/* Ruled Stats Strip */}
-                                    <div className="dusk-surface grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-rule overflow-hidden">
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Total Pendapatan</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                    {/* Stats Cards (Seragam dengan Rekap Harian & Dashboard) */}
+                                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                                        {/* Card 1: Total Pendapatan */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Total Pendapatan</span>
+                                                <div className="size-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">payments</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {formatRupiah(salesSummary.total_revenue)}
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Total kotor periode ini</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Total kotor periode ini</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Total Transaksi</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                        {/* Card 2: Total Transaksi */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Total Transaksi</span>
+                                                <div className="size-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {salesSummary.total_transactions.toLocaleString('id-ID')}
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Transaksi berhasil</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Transaksi berhasil</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Rata-rata Order</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                        {/* Card 3: Rata-rata Order */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Rata-rata Order</span>
+                                                <div className="size-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {formatRupiah(salesSummary.avg_order_value)}
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Rata-rata per nota</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Rata-rata per nota</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 bg-success-bg flex flex-col justify-between">
-                                            <span className="text-xs font-semibold text-success-ink">Penjualan Bersih</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-success-ink tabular-nums mt-2">
+                                        {/* Card 4: Penjualan Bersih (Hero Hijau Kontras) */}
+                                        <div className="bg-emerald-600 dark:bg-emerald-600 rounded-2xl p-4 sm:p-5 text-white shadow-lg shadow-emerald-600/25 relative overflow-hidden flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-emerald-100 mb-2">
+                                                <span className="text-xs font-bold uppercase tracking-wider">PENJUALAN BERSIH</span>
+                                                <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">trending_up</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-white">
                                                 {formatRupiah(Number(salesSummary.total_revenue) - Number(salesSummary.total_tax || 0))}
                                             </p>
-                                            <p className="text-[11px] text-success-ink/80 mt-1">
+                                            <p className="text-[11px] text-emerald-100 mt-1">
                                                 Setelah potongan diskon & pajak
                                             </p>
                                         </div>
@@ -626,29 +651,29 @@ const ReportsPage = () => {
                                     {/* Charts Row */}
                                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                                         {/* Revenue Trend */}
-                                        <div className="lg:col-span-2 dusk-surface p-6 min-h-[400px] transition-colors">
-                                            <h3 className="font-display text-lg font-medium text-ink mb-6">Tren Pendapatan</h3>
+                                        <div className="lg:col-span-2 bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-6 shadow-sm min-h-[400px] transition-colors">
+                                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Tren Pendapatan</h3>
                                             <div className="h-[300px] w-full">
                                                 <ResponsiveContainer width="100%" height="100%">
                                                     <LineChart data={salesByDate}>
-                                                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-rule)" vertical={false} />
-                                                        <XAxis dataKey="date" stroke="var(--color-muted)" fontSize={12} tickLine={false} axisLine={false} />
-                                                        <YAxis stroke="var(--color-muted)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `Rp${(value / 1000).toFixed(0)}k`} />
+                                                        <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#282839" : "#e2e8f0"} vertical={false} />
+                                                        <XAxis dataKey="date" stroke={isDark ? "#9d9db9" : "#94a3b8"} fontSize={12} tickLine={false} axisLine={false} />
+                                                        <YAxis stroke={isDark ? "#9d9db9" : "#94a3b8"} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `Rp${(value / 1000).toFixed(0)}k`} />
                                                         <Tooltip
-                                                            contentStyle={{ backgroundColor: 'var(--color-paper-2)', borderColor: 'var(--color-rule)', color: 'var(--color-ink)', borderRadius: '10px' }}
-                                                            itemStyle={{ color: 'var(--color-ink)' }}
+                                                            contentStyle={{ backgroundColor: isDark ? '#1c1c27' : '#ffffff', borderColor: isDark ? '#3b3c54' : '#e2e8f0', color: isDark ? '#fff' : '#1e293b' }}
+                                                            itemStyle={{ color: isDark ? '#fff' : '#1e293b' }}
                                                             formatter={(value: any) => formatRupiah(value)}
                                                         />
                                                         <Legend />
-                                                        <Line type="monotone" dataKey="revenue" stroke="var(--color-accent)" strokeWidth={3} dot={{ r: 4, fill: 'var(--color-accent)' }} activeDot={{ r: 6 }} name="Pendapatan" />
+                                                        <Line type="monotone" dataKey="revenue" stroke="#6467f2" strokeWidth={3} dot={{ r: 4, fill: '#6467f2' }} activeDot={{ r: 6 }} name="Pendapatan" />
                                                     </LineChart>
                                                 </ResponsiveContainer>
                                             </div>
                                         </div>
 
                                         {/* Sales by Category */}
-                                        <div className="dusk-surface p-6 min-h-[400px] transition-colors">
-                                            <h3 className="font-display text-lg font-medium text-ink mb-6">Penjualan per Kategori</h3>
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-6 shadow-sm min-h-[400px] transition-colors">
+                                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Penjualan per Kategori</h3>
                                             <div className="h-[300px] w-full flex items-center justify-center">
                                                 {salesByCategory.length > 0 ? (
                                                     <ResponsiveContainer width="100%" height="100%">
@@ -668,28 +693,28 @@ const ReportsPage = () => {
                                                                 ))}
                                                             </Pie>
                                                             <Tooltip
-                                                                contentStyle={{ backgroundColor: 'var(--color-paper-2)', borderColor: 'var(--color-rule)', color: 'var(--color-ink)', borderRadius: '10px' }}
-                                                                itemStyle={{ color: 'var(--color-ink)' }}
+                                                                contentStyle={{ backgroundColor: isDark ? '#1c1c27' : '#ffffff', borderColor: isDark ? '#3b3c54' : '#e2e8f0' }}
+                                                                itemStyle={{ color: isDark ? '#fff' : '#1e293b' }}
                                                                 formatter={(value: any) => formatRupiah(value)}
                                                             />
                                                             <Legend />
                                                         </PieChart>
                                                     </ResponsiveContainer>
                                                 ) : (
-                                                    <p className="text-muted text-sm">Tidak ada data penjualan per kategori</p>
+                                                    <p className="text-gray-500 dark:text-text-secondary text-sm">Tidak ada data penjualan per kategori</p>
                                                 )}
                                             </div>
                                         </div>
                                     </div>
 
                                     {/* Top Selling Products */}
-                                    <div className="dusk-surface overflow-hidden transition-colors">
-                                        <div className="p-6 border-b border-rule">
-                                            <h3 className="font-display text-lg font-medium text-ink">Produk Terlaris</h3>
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl overflow-hidden shadow-sm transition-colors">
+                                        <div className="p-6 border-b border-slate-200 dark:border-[#282839]">
+                                            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Produk Terlaris</h3>
                                         </div>
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left text-sm text-muted">
-                                                <thead className="bg-paper-3 text-xs font-semibold text-ink border-b border-rule">
+                                            <table className="w-full text-left text-sm text-gray-500 dark:text-text-secondary">
+                                                <thead className="bg-gray-50 dark:bg-[#16161f] text-xs uppercase font-semibold text-gray-500 dark:text-text-secondary">
                                                     <tr>
                                                         <th className="px-6 py-4">Nama Produk</th>
                                                         <th className="px-6 py-4">Kategori</th>
@@ -698,14 +723,14 @@ const ReportsPage = () => {
                                                         <th className="px-6 py-4 text-right">Total Pendapatan</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-rule">
+                                                <tbody className="divide-y divide-slate-200 dark:divide-[#282839]">
                                                     {topProducts.map((product) => (
-                                                        <tr key={product.id} className="hover:bg-paper transition-colors">
-                                                            <td className="px-6 py-4 font-medium text-ink">{product.name}</td>
+                                                        <tr key={product.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                            <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{product.name}</td>
                                                             <td className="px-6 py-4">{product.category}</td>
-                                                            <td className="px-6 py-4 text-right tabular-nums">{formatRupiah(product.price)}</td>
-                                                            <td className="px-6 py-4 text-right text-ink tabular-nums">{product.total_sold}</td>
-                                                            <td className="px-6 py-4 text-right font-bold text-primary tabular-nums">{formatRupiah(product.total_revenue)}</td>
+                                                            <td className="px-6 py-4 text-right">{formatRupiah(product.price)}</td>
+                                                            <td className="px-6 py-4 text-right text-gray-900 dark:text-white">{product.total_sold}</td>
+                                                            <td className="px-6 py-4 text-right font-bold text-primary">{formatRupiah(product.total_revenue)}</td>
                                                         </tr>
                                                     ))}
                                                 </tbody>
@@ -714,10 +739,10 @@ const ReportsPage = () => {
                                     </div>
 
                                     {/* Daily Financial Breakdown */}
-                                    <div className="dusk-surface overflow-hidden transition-colors">
-                                        <div className="p-6 border-b border-rule flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                                            <h3 className="font-display text-lg font-medium text-ink">Rincian Keuangan</h3>
-                                            <div className="flex bg-paper p-1 rounded-xl border border-rule">
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl overflow-hidden shadow-sm transition-colors mt-6">
+                                        <div className="p-6 border-b border-slate-200 dark:border-[#282839] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                                            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Rincian Keuangan</h3>
+                                            <div className="flex bg-gray-100 dark:bg-[#16161f] p-1 rounded-xl">
                                                 {[
                                                     { id: 'day', label: 'Harian' },
                                                     { id: 'week', label: 'Mingguan' },
@@ -727,7 +752,7 @@ const ReportsPage = () => {
                                                     <button
                                                         key={t.id}
                                                         onClick={() => setFinancialGroupBy(t.id as any)}
-                                                        className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${financialGroupBy === t.id ? 'bg-paper-2 text-primary border border-rule font-semibold' : 'text-muted hover:text-ink'}`}
+                                                        className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${financialGroupBy === t.id ? 'bg-white dark:bg-surface-dark text-primary shadow-sm' : 'text-gray-500 dark:text-text-secondary hover:text-gray-900 dark:hover:text-white'}`}
                                                     >
                                                         {t.label}
                                                     </button>
@@ -735,8 +760,8 @@ const ReportsPage = () => {
                                             </div>
                                         </div>
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left text-sm text-muted">
-                                                <thead className="bg-paper-3 text-xs font-semibold text-ink border-b border-rule">
+                                            <table className="w-full text-left text-sm text-gray-500 dark:text-text-secondary">
+                                                <thead className="bg-gray-50 dark:bg-[#16161f] text-xs uppercase font-semibold text-gray-500 dark:text-text-secondary">
                                                     <tr>
                                                         <th className="px-6 py-4">Periode</th>
                                                         <th className="px-6 py-4 text-right">Pendapatan</th>
@@ -744,41 +769,41 @@ const ReportsPage = () => {
                                                         <th className="px-6 py-4 text-right">Laba Bersih</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-rule">
+                                                <tbody className="divide-y divide-slate-200 dark:divide-[#282839]">
                                                     {dailyFinancials.length > 0 ? dailyFinancials.map((item, idx) => (
-                                                        <tr key={idx} className="hover:bg-paper transition-colors">
-                                                            <td className="px-6 py-4 font-medium text-ink">
+                                                        <tr key={idx} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                            <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">
                                                                 {financialGroupBy === 'day' && new Date(item.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                                                                 {financialGroupBy === 'month' && new Date(item.date + '-01').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
                                                                 {financialGroupBy === 'year' && item.date}
                                                                 {financialGroupBy === 'week' && `Minggu ke-${item.date.split('-')[1]} (${item.date.split('-')[0]})`}
                                                             </td>
-                                                            <td className="px-6 py-4 text-right text-success-ink font-medium tabular-nums">
+                                                            <td className="px-6 py-4 text-right text-green-600 font-medium">
                                                                 {formatRupiah(item.revenue)}
                                                             </td>
-                                                            <td className="px-6 py-4 text-right text-danger-ink font-medium tabular-nums">
+                                                            <td className="px-6 py-4 text-right text-red-500 font-medium">
                                                                 {formatRupiah(item.expense)}
                                                             </td>
-                                                            <td className={`px-6 py-4 text-right font-bold tabular-nums ${item.net_profit >= 0 ? 'text-primary' : 'text-apricot-ink'}`}>
+                                                            <td className={`px-6 py-4 text-right font-bold ${item.net_profit >= 0 ? 'text-primary' : 'text-orange-500'}`}>
                                                                 {formatRupiah(item.net_profit)}
                                                             </td>
                                                         </tr>
                                                     )) : (
                                                         <tr>
-                                                            <td colSpan={4} className="px-6 py-8 text-center text-muted">
+                                                            <td colSpan={4} className="px-6 py-8 text-center text-gray-400 dark:text-text-secondary">
                                                                 Tidak ada data keuangan untuk periode ini
                                                             </td>
                                                         </tr>
                                                     )}
                                                 </tbody>
                                                 {dailyFinancials.length > 0 && (
-                                                    <tfoot className="bg-paper-3 font-bold text-ink border-t border-rule tabular-nums">
+                                                    <tfoot className="bg-gray-50 dark:bg-[#16161f] font-bold text-gray-900 dark:text-white">
                                                         <tr>
-                                                            <td className="px-6 py-4">Total</td>
-                                                            <td className="px-6 py-4 text-right text-success-ink">
+                                                            <td className="px-6 py-4">TOTAL</td>
+                                                            <td className="px-6 py-4 text-right text-green-600">
                                                                 {formatRupiah(dailyFinancials.reduce((acc, curr) => acc + curr.revenue, 0))}
                                                             </td>
-                                                            <td className="px-6 py-4 text-right text-danger-ink">
+                                                            <td className="px-6 py-4 text-right text-red-500">
                                                                 {formatRupiah(dailyFinancials.reduce((acc, curr) => acc + curr.expense, 0))}
                                                             </td>
                                                             <td className="px-6 py-4 text-right text-primary">
@@ -796,42 +821,67 @@ const ReportsPage = () => {
                             {/* INVENTORY TAB */}
                             {activeTab === 'inventory' && inventoryStatus && (
                                 <div className="flex flex-col gap-6">
-                                    <div className="dusk-surface grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-rule overflow-hidden">
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Total Produk Terdaftar</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                    {/* Stats Cards Inventaris (Seragam dengan Rekap Harian) */}
+                                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                                        {/* Card 1: Total Produk */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Total Produk Terdaftar</span>
+                                                <div className="size-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">inventory_2</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {inventoryStatus.total_products.toLocaleString('id-ID')} Produk
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Data master barang toko</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Data master barang toko</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Stok Menipis</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-apricot-ink tabular-nums mt-2">
+                                        {/* Card 2: Stok Menipis */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Stok Menipis</span>
+                                                <div className="size-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">warning</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-amber-600 dark:text-amber-400">
                                                 {inventoryStatus.low_stock_products} Produk
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Perlu segera restock/kulakan</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Perlu segera restock/kulakan</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Stok Habis (Kosong)</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-danger-ink tabular-nums mt-2">
+                                        {/* Card 3: Stok Habis */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Stok Habis (Kosong)</span>
+                                                <div className="size-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">remove_shopping_cart</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-red-600 dark:text-red-400">
                                                 {inventoryStatus.out_of_stock_products} Produk
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Barang tidak bisa dijual kasir</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Barang tidak bisa dijual kasir</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 bg-success-bg flex flex-col justify-between">
-                                            <span className="text-xs font-semibold text-success-ink">Total Aset Inventaris</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-success-ink tabular-nums mt-2">
+                                        {/* Card 4: Total Nilai Inventaris (HERO HIJAU KONTRAS) */}
+                                        <div className="bg-emerald-600 dark:bg-emerald-600 rounded-2xl p-4 sm:p-5 text-white shadow-lg shadow-emerald-600/25 relative overflow-hidden flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-emerald-100 mb-2">
+                                                <span className="text-xs font-bold uppercase tracking-wider">TOTAL ASET INVENTARIS</span>
+                                                <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">monetization_on</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-white">
                                                 {formatRupiah(inventoryStatus.total_inventory_value)}
                                             </p>
-                                            <p className="text-[11px] text-success-ink/80 mt-1">Estimasi modal barang fisik</p>
+                                            <p className="text-[11px] text-emerald-100 mt-1">Estimasi modal barang fisik</p>
                                         </div>
                                     </div>
 
-                                    <div className="dusk-surface p-6 min-h-[400px] transition-colors">
-                                        <h3 className="font-display text-base sm:text-lg font-medium text-ink mb-6">Distribusi Status Stok</h3>
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-6 shadow-sm min-h-[400px] transition-colors">
+                                        <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mb-6">Distribusi Status Stok</h3>
                                         <div className="h-[300px] w-full">
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <PieChart>
@@ -851,7 +901,7 @@ const ReportsPage = () => {
                                                         <Cell key="cell-low" fill="#f59e0b" />
                                                         <Cell key="cell-out" fill="#ef4444" />
                                                     </Pie>
-                                                    <Tooltip contentStyle={{ backgroundColor: 'var(--color-paper-2)', borderColor: 'var(--color-rule)', color: 'var(--color-ink)', borderRadius: '10px' }} itemStyle={{ color: 'var(--color-ink)' }} />
+                                                    <Tooltip contentStyle={{ backgroundColor: isDark ? '#1c1c27' : '#ffffff', borderColor: isDark ? '#3b3c54' : '#e2e8f0' }} itemStyle={{ color: isDark ? '#fff' : '#1e293b' }} />
                                                     <Legend />
                                                 </PieChart>
                                             </ResponsiveContainer>
@@ -863,51 +913,76 @@ const ReportsPage = () => {
                             {/* EMPLOYEES TAB */}
                             {activeTab === 'employees' && (
                                 <div className="flex flex-col gap-6">
-                                    <div className="dusk-surface grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-rule overflow-hidden">
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Total Karyawan Aktif</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                    {/* Stats Cards Karyawan (Seragam dengan Rekap Harian) */}
+                                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                                        {/* Card 1: Total Karyawan */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Total Karyawan Aktif</span>
+                                                <div className="size-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">group</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {employeeStats.length} Karyawan
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Staf kasir bertugas</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Staf kasir bertugas</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Total Transaksi Kasir</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                        {/* Card 2: Total Transaksi Kasir */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Total Transaksi Kasir</span>
+                                                <div className="size-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {totalEmployeeTransactions.toLocaleString('id-ID')}
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Total nota ditangani</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Total nota ditangani</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Rata-rata Penjualan</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                        {/* Card 3: Rata-rata Penjualan */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Rata-rata Penjualan</span>
+                                                <div className="size-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">query_stats</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {formatRupiah(employeeStats.length > 0 ? (totalEmployeeSales / employeeStats.length) : 0)}
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Omset rata-rata per staf</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Omset rata-rata per staf</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 bg-primary-soft flex flex-col justify-between">
-                                            <span className="text-xs font-semibold text-primary">Kasir Terbaik</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink truncate mt-2">
+                                        {/* Card 4: Top Performer (Hero Hijau) */}
+                                        <div className="bg-emerald-600 dark:bg-emerald-600 rounded-2xl p-4 sm:p-5 text-white shadow-lg shadow-emerald-600/25 relative overflow-hidden flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-emerald-100 mb-2">
+                                                <span className="text-xs font-bold uppercase tracking-wider">KASIR TERBAIK</span>
+                                                <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-white truncate">
                                                 {topEmployee ? topEmployee.full_name : '-'}
                                             </p>
-                                            <p className="text-[11px] text-primary mt-1 tabular-nums">
+                                            <p className="text-[11px] text-emerald-100 mt-1">
                                                 {topEmployee ? `${formatRupiah(topEmployee.total_sales)} omset` : 'Belum ada data'}
                                             </p>
                                         </div>
                                     </div>
 
                                     {/* Table Kinerja Karyawan */}
-                                    <div className="dusk-surface overflow-hidden transition-colors">
-                                        <div className="p-4 sm:p-6 border-b border-rule">
-                                            <h3 className="font-display text-base sm:text-lg font-medium text-ink">Tabel Kinerja Karyawan</h3>
-                                            <p className="text-xs text-muted mt-0.5">Rincian performa penjualan setiap staf kasir</p>
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl overflow-hidden shadow-sm transition-colors">
+                                        <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-[#282839]">
+                                            <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">Tabel Kinerja Karyawan</h3>
+                                            <p className="text-xs text-gray-500 dark:text-text-secondary mt-0.5">Rincian performa penjualan setiap staf kasir</p>
                                         </div>
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left text-sm text-muted">
-                                                <thead className="bg-paper-3 text-xs font-semibold text-ink border-b border-rule">
+                                            <table className="w-full text-left text-sm text-gray-500 dark:text-text-secondary">
+                                                <thead className="bg-gray-50 dark:bg-[#16161f] text-xs uppercase font-semibold text-gray-500 dark:text-text-secondary">
                                                     <tr>
                                                         <th className="px-6 py-4">Karyawan</th>
                                                         <th className="px-6 py-4">ID</th>
@@ -918,23 +993,23 @@ const ReportsPage = () => {
                                                         <th className="px-6 py-4 text-center">Detail</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-rule">
+                                                <tbody className="divide-y divide-slate-200 dark:divide-[#282839]">
                                                     {employeeStats.length > 0 ? employeeStats.map((emp) => (
-                                                        <tr key={emp.id} className="hover:bg-paper transition-colors">
-                                                            <td className="px-6 py-4 font-medium text-ink flex items-center gap-3">
-                                                                <div className="size-8 rounded-full bg-primary-soft flex items-center justify-center text-primary font-semibold">
+                                                        <tr key={emp.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                            <td className="px-6 py-4 font-medium text-gray-900 dark:text-white flex items-center gap-3">
+                                                                <div className="size-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">
                                                                     {emp.full_name.charAt(0)}
                                                                 </div>
                                                                 {emp.full_name}
                                                             </td>
-                                                            <td className="px-6 py-4 tabular-nums">{emp.employee_id}</td>
-                                                            <td className="px-6 py-4 text-right font-medium text-ink tabular-nums">{emp.transactions}</td>
-                                                            <td className="px-6 py-4 text-right tabular-nums">{formatRupiah(emp.avg_sale)}</td>
-                                                            <td className="px-6 py-4 text-right font-bold text-ink tabular-nums">{formatRupiah(emp.total_sales)}</td>
+                                                            <td className="px-6 py-4">{emp.employee_id}</td>
+                                                            <td className="px-6 py-4 text-right font-medium text-gray-900 dark:text-white">{emp.transactions}</td>
+                                                            <td className="px-6 py-4 text-right">{formatRupiah(emp.avg_sale)}</td>
+                                                            <td className="px-6 py-4 text-right font-bold text-gray-900 dark:text-white">{formatRupiah(emp.total_sales)}</td>
                                                             <td className="px-6 py-4">
-                                                                <div className="w-full bg-paper-3 rounded-full h-2 max-w-[100px]">
+                                                                <div className="w-full bg-gray-200 dark:bg-[#282839] rounded-full h-2 max-w-[100px]">
                                                                     <div
-                                                                        className="bg-primary h-2 rounded-full"
+                                                                        className="bg-green-500 h-2 rounded-full"
                                                                         style={{
                                                                             width: `${emp.total_sales ?
                                                                                 Math.min((Number(emp.total_sales) / Math.max(...employeeStats.map(e => Number(e.total_sales)))) * 100, 100)
@@ -946,7 +1021,7 @@ const ReportsPage = () => {
                                                             <td className="px-6 py-4 text-center">
                                                                 <button
                                                                     onClick={() => setSelectedEmployee({ id: emp.id, name: emp.full_name })}
-                                                                    className="p-1.5 text-primary hover:bg-primary-soft rounded-lg transition-colors"
+                                                                    className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors"
                                                                     title="Lihat Detail Transaksi"
                                                                 >
                                                                     <span className="material-symbols-outlined text-[20px]">visibility</span>
@@ -955,7 +1030,7 @@ const ReportsPage = () => {
                                                         </tr>
                                                     )) : (
                                                         <tr>
-                                                            <td colSpan={7} className="px-6 py-8 text-center text-muted">Belum ada data kinerja karyawan pada rentang tanggal ini.</td>
+                                                            <td colSpan={7} className="px-6 py-8 text-center text-gray-400">Belum ada data kinerja karyawan pada rentang tanggal ini.</td>
                                                         </tr>
                                                     )}
                                                 </tbody>
@@ -964,25 +1039,25 @@ const ReportsPage = () => {
                                     </div>
 
                                     {/* Chart Penjualan per Karyawan */}
-                                    <div className="dusk-surface p-6 min-h-[400px] transition-colors">
-                                        <h3 className="font-display text-base sm:text-lg font-medium text-ink mb-6">Grafik Penjualan per Karyawan</h3>
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-6 shadow-sm min-h-[400px] transition-colors">
+                                        <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mb-6">Grafik Penjualan per Karyawan</h3>
                                         <div className="h-[300px] w-full">
                                             {employeeStats.length > 0 ? (
                                                 <ResponsiveContainer width="100%" height="100%">
                                                     <BarChart data={employeeStats} layout="vertical">
-                                                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-rule)" horizontal={false} />
-                                                        <XAxis type="number" stroke="var(--color-muted)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `Rp${(value / 1000).toFixed(0)}k`} />
-                                                        <YAxis dataKey="full_name" type="category" stroke="var(--color-muted)" fontSize={12} tickLine={false} axisLine={false} width={100} />
+                                                        <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#282839" : "#e2e8f0"} horizontal={false} />
+                                                        <XAxis type="number" stroke={isDark ? "#9d9db9" : "#94a3b8"} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `Rp${(value / 1000).toFixed(0)}k`} />
+                                                        <YAxis dataKey="full_name" type="category" stroke={isDark ? "#9d9db9" : "#94a3b8"} fontSize={12} tickLine={false} axisLine={false} width={100} />
                                                         <Tooltip
-                                                            cursor={{ fill: 'var(--color-paper-3)' }}
-                                                            contentStyle={{ backgroundColor: 'var(--color-paper-2)', borderColor: 'var(--color-rule)', color: 'var(--color-ink)', borderRadius: '10px' }}
+                                                            cursor={{ fill: isDark ? '#282839' : '#e2e8f0' }}
+                                                            contentStyle={{ backgroundColor: isDark ? '#1c1c27' : '#ffffff', borderColor: isDark ? '#3b3c54' : '#e2e8f0', color: isDark ? '#fff' : '#1e293b' }}
                                                             formatter={(value: any) => formatRupiah(value)}
                                                         />
-                                                        <Bar dataKey="total_sales" fill="var(--color-accent)" radius={[0, 4, 4, 0]} barSize={20} name="Total Penjualan" />
+                                                        <Bar dataKey="total_sales" fill="#6467f2" radius={[0, 4, 4, 0]} barSize={20} name="Total Penjualan" />
                                                     </BarChart>
                                                 </ResponsiveContainer>
                                             ) : (
-                                                <div className="h-full flex items-center justify-center text-muted text-sm">Tidak ada data grafik karyawan</div>
+                                                <div className="h-full flex items-center justify-center text-gray-400 text-sm">Tidak ada data grafik karyawan</div>
                                             )}
                                         </div>
                                     </div>
@@ -992,52 +1067,79 @@ const ReportsPage = () => {
                             {/* TAX & EXPENSES TAB */}
                             {activeTab === 'tax' && (
                                 <div className="flex flex-col gap-6">
-                                    <div className="dusk-surface grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-rule overflow-hidden">
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Total Pajak Terkumpul</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                    {/* Row 1: Stats Cards (4 Kartu Seragam dengan Hero Merah Kontras) */}
+                                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                                        {/* Card 1: Total Pajak Terkumpul */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Total Pajak Terkumpul</span>
+                                                <div className="size-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">account_balance</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {formatRupiah(salesSummary?.total_tax || 0)}
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Pajak penjualan (PPN)</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Pajak penjualan (PPN)</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Total Diskon Diberikan</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                        {/* Card 2: Total Diskon Diberikan */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Total Diskon Diberikan</span>
+                                                <div className="size-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">sell</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {formatRupiah(salesSummary?.total_discounts || 0)}
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Potongan harga promo</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Potongan harga promo</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 flex flex-col justify-between">
-                                            <span className="text-xs font-medium text-muted">Total Retur (Refund)</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-ink tabular-nums mt-2">
+                                        {/* Card 3: Total Pengembalian / Refund */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-gray-500 mb-2">
+                                                <span className="text-xs font-semibold">Total Retur (Refund)</span>
+                                                <div className="size-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">keyboard_return</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                                 {(salesSummary?.refunded_orders || 0).toLocaleString('id-ID')}
                                             </p>
-                                            <p className="text-[11px] text-muted mt-1">Transaksi nota dibatalkan</p>
+                                            <p className="text-[11px] text-gray-400 mt-1">Transaksi nota dibatalkan</p>
                                         </div>
 
-                                        <div className="p-4 sm:p-5 bg-danger-bg flex flex-col justify-between">
-                                            <span className="text-xs font-semibold text-danger-ink">Total Biaya Pengeluaran</span>
-                                            <p className="font-display text-xl sm:text-2xl font-medium text-danger-ink tabular-nums mt-2">
+                                        {/* Card 4: TOTAL BIAYA PENGELUARAN (HERO MERAH KONTRAS) */}
+                                        <div className="bg-gradient-to-br from-rose-600 to-red-700 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-rose-600/25 relative overflow-hidden flex flex-col justify-between">
+                                            <div className="flex items-center justify-between text-rose-100 mb-2">
+                                                <span className="text-xs font-bold uppercase tracking-wider">TOTAL BIAYA PENGELUARAN</span>
+                                                <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">shopping_cart_checkout</span>
+                                                </div>
+                                            </div>
+                                            <p className="text-lg sm:text-2xl font-black text-white">
                                                 {formatRupiah(totalExpenses)}
                                             </p>
-                                            <p className="text-[11px] text-danger-ink/80 mt-1 tabular-nums">
+                                            <p className="text-[11px] text-rose-100 mt-1">
                                                 {expenses.length} Catatan pos biaya toko
                                             </p>
                                         </div>
                                     </div>
 
-                                    {/* Charts Row */}
+                                    {/* Row 2: Charts Row (2 Kolom Seimbang) */}
                                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                        {/* Chart 1 */}
-                                        <div className="dusk-surface p-6 min-h-[380px] flex flex-col transition-colors">
+                                        {/* Chart 1: Rincian Potongan Keuangan */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-6 shadow-sm min-h-[380px] flex flex-col transition-colors">
                                             <div className="flex items-center justify-between mb-4">
                                                 <div>
-                                                    <h3 className="font-display text-base font-medium text-ink">Rincian Potongan Keuangan</h3>
-                                                    <p className="text-xs text-muted mt-0.5">Perbandingan potongan diskon vs pajak terhimpun</p>
+                                                    <h3 className="text-base font-bold text-gray-900 dark:text-white">Rincian Potongan Keuangan</h3>
+                                                    <p className="text-xs text-gray-500 dark:text-text-secondary mt-0.5">Perbandingan potongan diskon vs pajak terhimpun</p>
                                                 </div>
-                                                <span className="material-symbols-outlined text-[18px] text-muted">pie_chart</span>
+                                                <div className="size-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">pie_chart</span>
+                                                </div>
                                             </div>
                                             <div className="h-[280px] w-full flex-1 flex items-center justify-center">
                                                 {((Number(salesSummary?.total_tax) || 0) > 0 || (Number(salesSummary?.total_discounts) || 0) > 0) ? (
@@ -1059,30 +1161,32 @@ const ReportsPage = () => {
                                                                 <Cell fill="#f59e0b" />
                                                             </Pie>
                                                             <Tooltip
-                                                                contentStyle={{ backgroundColor: 'var(--color-paper-2)', borderColor: 'var(--color-rule)', color: 'var(--color-ink)', borderRadius: '10px' }}
-                                                                itemStyle={{ color: 'var(--color-ink)' }}
+                                                                contentStyle={{ backgroundColor: isDark ? '#1c1c27' : '#ffffff', borderColor: isDark ? '#3b3c54' : '#e2e8f0', borderRadius: '12px' }}
+                                                                itemStyle={{ color: isDark ? '#fff' : '#1e293b' }}
                                                                 formatter={(value: any) => formatRupiah(value)}
                                                             />
                                                             <Legend verticalAlign="bottom" height={36} />
                                                         </PieChart>
                                                     </ResponsiveContainer>
                                                 ) : (
-                                                    <div className="flex flex-col items-center justify-center text-muted gap-2 py-8">
-                                                        <span className="material-symbols-outlined text-4xl opacity-60">donut_large</span>
+                                                    <div className="flex flex-col items-center justify-center text-gray-400 dark:text-text-secondary gap-2 py-8">
+                                                        <span className="material-symbols-outlined text-4xl text-gray-300 dark:text-gray-600">donut_large</span>
                                                         <p className="text-xs font-medium">Tidak ada data potongan pajak & diskon pada periode ini</p>
                                                     </div>
                                                 )}
                                             </div>
                                         </div>
 
-                                        {/* Chart 2 */}
-                                        <div className="dusk-surface p-6 min-h-[380px] flex flex-col transition-colors">
+                                        {/* Chart 2: Komposisi Pengeluaran per Kategori */}
+                                        <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-6 shadow-sm min-h-[380px] flex flex-col transition-colors">
                                             <div className="flex items-center justify-between mb-4">
                                                 <div>
-                                                    <h3 className="font-display text-base font-medium text-ink">Komposisi Pengeluaran per Kategori</h3>
-                                                    <p className="text-xs text-muted mt-0.5">Alokasi pos belanja dan beban operasional toko</p>
+                                                    <h3 className="text-base font-bold text-gray-900 dark:text-white">Komposisi Pengeluaran per Kategori</h3>
+                                                    <p className="text-xs text-gray-500 dark:text-text-secondary mt-0.5">Alokasi pos belanja dan beban operasional toko</p>
                                                 </div>
-                                                <span className="material-symbols-outlined text-[18px] text-muted">account_balance_wallet</span>
+                                                <div className="size-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center">
+                                                    <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+                                                </div>
                                             </div>
                                             <div className="h-[280px] w-full flex-1 flex items-center justify-center">
                                                 {expenseSummary.length > 0 ? (
@@ -1103,16 +1207,16 @@ const ReportsPage = () => {
                                                                 ))}
                                                             </Pie>
                                                             <Tooltip
-                                                                contentStyle={{ backgroundColor: 'var(--color-paper-2)', borderColor: 'var(--color-rule)', color: 'var(--color-ink)', borderRadius: '10px' }}
-                                                                itemStyle={{ color: 'var(--color-ink)' }}
+                                                                contentStyle={{ backgroundColor: isDark ? '#1c1c27' : '#ffffff', borderColor: isDark ? '#3b3c54' : '#e2e8f0', borderRadius: '12px' }}
+                                                                itemStyle={{ color: isDark ? '#fff' : '#1e293b' }}
                                                                 formatter={(value: any) => formatRupiah(value)}
                                                             />
                                                             <Legend verticalAlign="bottom" height={36} />
                                                         </PieChart>
                                                     </ResponsiveContainer>
                                                 ) : (
-                                                    <div className="flex flex-col items-center justify-center text-muted gap-2 py-8">
-                                                        <span className="material-symbols-outlined text-4xl opacity-60">pie_chart</span>
+                                                    <div className="flex flex-col items-center justify-center text-gray-400 dark:text-text-secondary gap-2 py-8">
+                                                        <span className="material-symbols-outlined text-4xl text-gray-300 dark:text-gray-600">pie_chart</span>
                                                         <p className="text-xs font-medium">Belum ada catatan pengeluaran operasional pada periode ini</p>
                                                     </div>
                                                 )}
@@ -1120,22 +1224,22 @@ const ReportsPage = () => {
                                         </div>
                                     </div>
 
-                                    {/* Row 3: Expenses Table Card */}
-                                    <div className="dusk-surface overflow-hidden transition-colors">
-                                        <div className="p-4 sm:p-6 border-b border-rule flex flex-wrap items-center justify-between gap-3">
+                                    {/* Row 3: Expenses Table Card (Full Width) */}
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl overflow-hidden shadow-sm transition-colors">
+                                        <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-[#282839] flex flex-wrap items-center justify-between gap-3">
                                             <div>
-                                                <h3 className="font-display text-base sm:text-lg font-medium text-ink flex items-center gap-2">
-                                                    <span className="material-symbols-outlined text-danger text-[20px]">receipt_long</span>
+                                                <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                                    <span className="material-symbols-outlined text-red-500 text-[20px]">receipt_long</span>
                                                     Daftar Riwayat Pengeluaran Toko
                                                 </h3>
-                                                <p className="text-xs text-muted mt-0.5 tabular-nums">
+                                                <p className="text-xs text-gray-500 dark:text-text-secondary mt-0.5">
                                                     Total {expenses.length} transaksi pengeluaran tercatat dalam rentang tanggal terpilih
                                                 </p>
                                             </div>
                                             {canCreateExpense && (
                                                 <button
                                                     onClick={() => setIsAddingExpense(true)}
-                                                    className="flex items-center gap-1.5 px-4 py-2 bg-danger hover:opacity-90 text-primary-ink rounded-xl transition-opacity text-xs font-semibold"
+                                                    className="flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl transition-all text-xs font-bold shadow-md shadow-red-600/20"
                                                 >
                                                     <span className="material-symbols-outlined text-[18px]">add</span>
                                                     Catat Pengeluaran Baru
@@ -1144,8 +1248,8 @@ const ReportsPage = () => {
                                         </div>
 
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left text-sm text-muted">
-                                                <thead className="bg-paper-3 text-xs font-semibold text-ink border-b border-rule">
+                                            <table className="w-full text-left text-sm text-gray-500 dark:text-text-secondary">
+                                                <thead className="bg-gray-50 dark:bg-[#16161f] text-xs uppercase font-semibold text-gray-500 dark:text-text-secondary">
                                                     <tr>
                                                         <th className="px-6 py-3.5">Tanggal</th>
                                                         <th className="px-6 py-3.5">Kategori</th>
@@ -1154,46 +1258,46 @@ const ReportsPage = () => {
                                                         <th className="px-6 py-3.5 text-right">Jumlah Biaya</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-rule">
+                                                <tbody className="divide-y divide-slate-200 dark:divide-[#282839]">
                                                     {expenses.length > 0 ? expenses.map((exp) => (
-                                                        <tr key={exp.id} className="hover:bg-paper transition-colors">
-                                                            <td className="px-6 py-4 font-medium text-ink whitespace-nowrap tabular-nums">
+                                                        <tr key={exp.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                            <td className="px-6 py-4 font-medium text-gray-900 dark:text-white whitespace-nowrap">
                                                                 {new Date(exp.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                                                             </td>
                                                             <td className="px-6 py-4">
-                                                                <span className="px-2.5 py-1 bg-danger-bg text-danger-ink rounded-lg text-xs font-semibold">
+                                                                <span className="px-2.5 py-1 bg-red-500/10 text-red-600 dark:text-red-400 rounded-lg text-xs font-semibold">
                                                                     {exp.category}
                                                                 </span>
                                                             </td>
-                                                            <td className="px-6 py-4 text-xs text-ink-2">
+                                                            <td className="px-6 py-4 text-xs text-gray-700 dark:text-gray-300">
                                                                 {exp.description || '-'}
                                                             </td>
                                                             <td className="px-6 py-4 text-xs font-medium">
                                                                 {exp.user_name || 'Administrator'}
                                                             </td>
-                                                            <td className="px-6 py-4 text-right font-bold text-danger-ink whitespace-nowrap tabular-nums">
+                                                            <td className="px-6 py-4 text-right font-bold text-red-600 dark:text-red-400 whitespace-nowrap">
                                                                 {formatRupiah(exp.amount)}
                                                             </td>
                                                         </tr>
                                                     )) : (
                                                         <tr>
-                                                            <td colSpan={5} className="px-6 py-12 text-center text-muted">
+                                                            <td colSpan={5} className="px-6 py-12 text-center text-gray-400 dark:text-text-secondary">
                                                                 <div className="flex flex-col items-center justify-center gap-2">
-                                                                    <span className="material-symbols-outlined text-4xl opacity-60">receipt</span>
-                                                                    <p className="text-sm font-medium text-ink">Belum ada data pengeluaran pada rentang tanggal ini.</p>
-                                                                    <p className="text-xs text-muted">Klik tombol “Catat Pengeluaran Baru” untuk menambahkan pos biaya.</p>
+                                                                    <span className="material-symbols-outlined text-4xl text-gray-300 dark:text-gray-600">receipt</span>
+                                                                    <p className="text-sm font-medium">Belum ada data pengeluaran pada rentang tanggal ini.</p>
+                                                                    <p className="text-xs text-gray-400">Klik tombol "Catat Pengeluaran Baru" untuk menambahkan pos biaya.</p>
                                                                 </div>
                                                             </td>
                                                         </tr>
                                                     )}
                                                 </tbody>
                                                 {expenses.length > 0 && (
-                                                    <tfoot className="bg-paper-3 font-bold text-ink border-t border-rule">
+                                                    <tfoot className="bg-gray-50/80 dark:bg-[#16161f] font-bold text-gray-900 dark:text-white border-t border-slate-200 dark:border-[#282839]">
                                                         <tr>
-                                                            <td colSpan={4} className="px-6 py-4 text-right text-xs text-muted">
+                                                            <td colSpan={4} className="px-6 py-4 text-right text-xs uppercase tracking-wider text-gray-500 dark:text-text-secondary">
                                                                 Total Pengeluaran:
                                                             </td>
-                                                            <td className="px-6 py-4 text-right text-base text-danger-ink font-bold tabular-nums">
+                                                            <td className="px-6 py-4 text-right text-base text-red-600 dark:text-red-400 font-black">
                                                                 {formatRupiah(totalExpenses)}
                                                             </td>
                                                         </tr>
@@ -1205,24 +1309,24 @@ const ReportsPage = () => {
 
                                     {/* Add Expense Modal */}
                                     {isAddingExpense && (
-                                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-shade/70">
-                                            <div className="bg-paper-2 border border-rule rounded-2xl w-full max-w-md p-6">
-                                                <div className="flex justify-between items-center mb-5 pb-3 border-b border-rule">
-                                                    <h3 className="font-display text-base sm:text-lg font-medium text-ink flex items-center gap-2">
-                                                        <span className="material-symbols-outlined text-danger text-[20px]">add_circle</span>
+                                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                                            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl shadow-2xl w-full max-w-md p-6 animate-in fade-in zoom-in duration-200">
+                                                <div className="flex justify-between items-center mb-5 pb-3 border-b border-slate-200 dark:border-[#282839]">
+                                                    <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                                        <span className="material-symbols-outlined text-red-500 text-[20px]">add_circle</span>
                                                         Catat Pengeluaran Baru
                                                     </h3>
-                                                    <button onClick={() => setIsAddingExpense(false)} className="text-muted hover:text-ink">
+                                                    <button onClick={() => setIsAddingExpense(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-white">
                                                         <span className="material-symbols-outlined text-[20px]">close</span>
                                                     </button>
                                                 </div>
                                                 <form onSubmit={handleAddExpense} className="space-y-4">
                                                     <div>
-                                                        <label className="block text-xs font-semibold text-ink-2 mb-1.5">Kategori Beban</label>
+                                                        <label className="block text-xs font-semibold text-gray-700 dark:text-text-secondary mb-1.5">Kategori Beban</label>
                                                         <select
                                                             value={newExpense.category}
                                                             onChange={e => setNewExpense({ ...newExpense, category: e.target.value })}
-                                                            className="dusk-input text-sm"
+                                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-black/20 border border-slate-200 dark:border-[#282839] rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 text-gray-900 dark:text-white text-sm"
                                                         >
                                                             {expenseCategories.map(cat => (
                                                                 <option key={cat} value={cat}>{cat}</option>
@@ -1230,7 +1334,7 @@ const ReportsPage = () => {
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs font-semibold text-ink-2 mb-1.5">Nominal Biaya (Rp)</label>
+                                                        <label className="block text-xs font-semibold text-gray-700 dark:text-text-secondary mb-1.5">Nominal Biaya (Rp)</label>
                                                         <input
                                                             type="number"
                                                             value={newExpense.amount}
@@ -1238,30 +1342,30 @@ const ReportsPage = () => {
                                                             placeholder="0"
                                                             required
                                                             min="0"
-                                                            className="dusk-input text-sm tabular-nums"
+                                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-black/20 border border-slate-200 dark:border-[#282839] rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 text-gray-900 dark:text-white text-sm"
                                                         />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs font-semibold text-ink-2 mb-1.5">Keterangan / Keperluan</label>
+                                                        <label className="block text-xs font-semibold text-gray-700 dark:text-text-secondary mb-1.5">Keterangan / Keperluan</label>
                                                         <textarea
                                                             value={newExpense.description}
                                                             onChange={e => setNewExpense({ ...newExpense, description: e.target.value })}
-                                                            placeholder="Contoh: Beli pulsa token listrik, beli kantong plastik…"
+                                                            placeholder="Contoh: Beli pulsa token listrik, beli kantong plastik..."
                                                             rows={3}
-                                                            className="dusk-input text-sm resize-none"
+                                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-black/20 border border-slate-200 dark:border-[#282839] rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 text-gray-900 dark:text-white text-sm resize-none"
                                                         />
                                                     </div>
-                                                    <div className="flex justify-end gap-2.5 pt-4 border-t border-rule">
+                                                    <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-white/5">
                                                         <button
                                                             type="button"
                                                             onClick={() => setIsAddingExpense(false)}
-                                                            className="px-4 py-2.5 text-xs font-semibold text-ink hover:bg-paper-3 rounded-xl border border-rule transition-colors"
+                                                            className="px-4 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-white/5 rounded-xl border border-slate-200 dark:border-[#282839] transition-colors"
                                                         >
                                                             Batal
                                                         </button>
                                                         <button
                                                             type="submit"
-                                                            className="px-5 py-2.5 text-xs font-semibold text-primary-ink bg-danger hover:opacity-90 rounded-xl transition-opacity"
+                                                            className="px-5 py-2.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-all shadow-md shadow-red-600/25"
                                                         >
                                                             Simpan Pengeluaran
                                                         </button>

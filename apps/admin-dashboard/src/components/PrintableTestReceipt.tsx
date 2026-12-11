@@ -35,11 +35,11 @@ const PrintableTestReceipt: React.FC<PrintableTestReceiptProps> = ({ config }) =
                 >
                     {/* Header Toko */}
                     <div className="text-center mb-3">
-                        <h2 className="font-extrabold text-base sm:text-lg tracking-tight">{config.storeName || 'Kasir Laksana'}</h2>
+                        <h2 className="font-extrabold text-base sm:text-lg uppercase tracking-tight">{config.storeName || 'KASIR LAKSANA'}</h2>
                         {config.storeAddress && <p className="text-[11px]">{config.storeAddress}</p>}
                         {config.storePhone && <p className="text-[11px]">Telp: {config.storePhone}</p>}
                         {copyLabel && (
-                            <p className="text-[10px] font-bold mt-1 border border-black inline-block px-2 py-0.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider mt-1 border border-black inline-block px-2 py-0.5">
                                 {copyLabel}
                             </p>
                         )}
@@ -48,8 +48,8 @@ const PrintableTestReceipt: React.FC<PrintableTestReceiptProps> = ({ config }) =
                     <div className="border-b-2 border-dashed border-black my-2"></div>
 
                     {/* Banner Test Print */}
-                    <div className="text-center py-1 bg-black text-white font-bold text-xs my-1">
-                        *** Test Print Berhasil ***
+                    <div className="text-center py-1 bg-black text-white font-bold text-xs uppercase tracking-wider my-1">
+                        *** TEST PRINT BERHASIL ***
                     </div>
 
                     <div className="border-b border-dashed border-black my-2"></div>
@@ -66,7 +66,7 @@ const PrintableTestReceipt: React.FC<PrintableTestReceiptProps> = ({ config }) =
                         </div>
                         <div className="flex justify-between">
                             <span>Koneksi:</span>
-                            <span className="font-semibold">{config.connectionType === 'tcp' ? 'LAN / WiFi (TCP/IP)' : String(config.connectionType).toUpperCase()}</span>
+                            <span className="font-semibold uppercase">{config.connectionType === 'tcp' ? 'LAN / WiFi (TCP/IP)' : config.connectionType}</span>
                         </div>
                         <div className="flex justify-between">
                             <span>Alamat IP:</span>

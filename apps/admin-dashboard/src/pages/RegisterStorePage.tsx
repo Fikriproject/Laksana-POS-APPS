@@ -132,82 +132,86 @@ const RegisterStorePage = () => {
     };
 
     return (
-        <div className="bg-paper text-ink min-h-dvh flex flex-col overflow-x-clip">
-            <main className="flex-grow flex items-center justify-center p-4 sm:p-6 lg:p-8">
-                <div className="w-full max-w-[920px] bg-paper-2 border border-rule rounded-xl overflow-hidden flex flex-col md:flex-row">
+        <div className="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white font-display min-h-screen flex flex-col overflow-x-hidden selection:bg-primary selection:text-white">
+            <div className="fixed inset-0 z-0 pointer-events-none">
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[500px] bg-primary/10 blur-[120px] rounded-full mix-blend-screen" />
+            </div>
+
+            <main className="relative z-10 flex-grow flex items-center justify-center p-4 sm:p-6 lg:p-8">
+                <div className="w-full max-w-[920px] bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row transition-colors">
                     {/* Left Info Panel */}
-                    <div className="md:w-[340px] bg-paper-3 border-b md:border-b-0 md:border-r border-rule p-8 flex flex-col justify-between">
+                    <div className="md:w-[340px] bg-gradient-to-br from-primary to-indigo-700 text-white p-8 flex flex-col justify-between">
                         <div>
                             <div className="flex items-center gap-3 mb-8">
-                                <div className="size-10 bg-primary text-primary-ink rounded-lg flex items-center justify-center">
-                                    <span className="material-symbols-outlined text-[22px]">point_of_sale</span>
+                                <div className="size-10 bg-white/15 rounded-lg flex items-center justify-center backdrop-blur-sm">
+                                    <span className="material-symbols-outlined text-[24px]">point_of_sale</span>
                                 </div>
-                                <span className="font-display text-lg font-medium text-ink">Kasir Laksana</span>
+                                <span className="text-xl font-bold tracking-tight">Kasir Laksana</span>
                             </div>
 
-                            <h1 className="font-display text-2xl font-medium leading-snug mb-3 text-ink">
+                            <h1 className="text-2xl font-bold leading-snug mb-3">
                                 Mulai Kelola Toko Anda Secara Cloud
                             </h1>
-                            <p className="text-ink-2 text-sm leading-relaxed mb-6">
+                            <p className="text-white/80 text-sm leading-relaxed mb-6">
                                 Daftar sekali, langsung siap pakai untuk transaksi kasir, manajemen stok, laporan laba rugi, dan scan faktur AI.
                             </p>
 
-                            <ul className="space-y-3 text-sm text-ink-2">
+                            <ul className="space-y-3 text-sm text-white/90">
                                 <li className="flex items-center gap-2.5">
-                                    <span className="material-symbols-outlined text-[18px] text-primary">check_circle</span>
-                                    <span>Gratis coba penuh selama 14 hari</span>
+                                    <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                                    Gratis coba penuh selama 14 hari
                                 </li>
                                 <li className="flex items-center gap-2.5">
-                                    <span className="material-symbols-outlined text-[18px] text-primary">check_circle</span>
-                                    <span>Data terisolasi aman per Kode Toko</span>
+                                    <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                                    Data terisolasi aman per Kode Toko
                                 </li>
                                 <li className="flex items-center gap-2.5">
-                                    <span className="material-symbols-outlined text-[18px] text-primary">check_circle</span>
-                                    <span>Mendukung multi-kasir dengan PIN cepat</span>
+                                    <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                                    Mendukung multi-kasir dengan PIN cepat
                                 </li>
                             </ul>
                         </div>
 
-                        <div className="mt-8 pt-6 border-t border-rule text-xs text-muted">
+                        <div className="mt-8 pt-6 border-t border-white/15 text-xs text-white/75">
                             Sudah punya toko terdaftar?{' '}
-                            <Link to="/login" className="font-medium text-primary underline">
+                            <Link to="/login" className="font-bold text-white underline hover:text-white/90">
                                 Masuk di sini
                             </Link>
                         </div>
                     </div>
 
                     {/* Right Registration Form */}
-                    <div className="flex-1 p-7 sm:p-10">
+                    <div className="flex-1 p-8 sm:p-10">
                         <div className="mb-6">
-                            <h2 className="font-display text-2xl font-medium text-ink">Daftar Toko Baru</h2>
-                            <p className="text-sm text-muted mt-1">
+                            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Daftar Toko Baru</h2>
+                            <p className="text-sm text-gray-500 dark:text-text-secondary mt-1">
                                 Isi identitas toko dan akun pemilik (Admin).
                             </p>
                         </div>
 
                         {error && (
-                            <div className="mb-5 p-3 bg-danger-bg border border-danger/40 rounded-lg text-danger-ink text-sm flex items-center gap-2">
+                            <div className="mb-5 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-500 text-sm flex items-center gap-2">
                                 <span className="material-symbols-outlined text-[18px]">error</span>
-                                <span>{error}</span>
+                                {error}
                             </div>
                         )}
 
                         <form onSubmit={handleSubmit} className="space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="space-y-1.5">
-                                    <label className="block text-sm font-medium text-ink">Nama Toko</label>
+                                    <label className="text-sm font-medium text-gray-900 dark:text-white">Nama Toko</label>
                                     <input
                                         type="text"
                                         value={storeName}
                                         onChange={(e) => setStoreName(e.target.value)}
                                         placeholder="Contoh: Toko Berkah Jaya"
                                         disabled={loading}
-                                        className="dusk-input h-11 px-3.5 text-sm"
+                                        className="w-full h-11 px-3.5 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
                                     />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="block text-sm font-medium text-ink">Kode Toko</label>
+                                    <label className="text-sm font-medium text-gray-900 dark:text-white">Kode Toko</label>
                                     <input
                                         type="text"
                                         value={storeCode}
@@ -217,17 +221,17 @@ const RegisterStorePage = () => {
                                         }}
                                         placeholder="toko-berkah"
                                         disabled={loading}
-                                        className="dusk-input h-11 px-3.5 text-sm font-mono"
+                                        className="w-full h-11 px-3.5 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/50"
                                     />
                                     {codeStatus.message && (
                                         <p className={`text-xs ${
                                             codeStatus.checking
-                                                ? 'text-muted'
+                                                ? 'text-gray-400'
                                                 : codeStatus.available
-                                                ? 'text-success-ink'
-                                                : 'text-danger-ink'
+                                                ? 'text-emerald-600 dark:text-emerald-400'
+                                                : 'text-red-500'
                                         }`}>
-                                            {codeStatus.checking ? 'Memeriksa kode…' : codeStatus.message}
+                                            {codeStatus.checking ? 'Memeriksa kode...' : codeStatus.message}
                                         </p>
                                     )}
                                 </div>
@@ -235,45 +239,45 @@ const RegisterStorePage = () => {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="space-y-1.5">
-                                    <label className="block text-sm font-medium text-ink">Nama Pemilik</label>
+                                    <label className="text-sm font-medium text-gray-900 dark:text-white">Nama Pemilik</label>
                                     <input
                                         type="text"
                                         value={fullName}
                                         onChange={(e) => setFullName(e.target.value)}
                                         placeholder="Nama lengkap Anda"
                                         disabled={loading}
-                                        className="dusk-input h-11 px-3.5 text-sm"
+                                        className="w-full h-11 px-3.5 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
                                     />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="block text-sm font-medium text-ink">Username Admin</label>
+                                    <label className="text-sm font-medium text-gray-900 dark:text-white">Username Admin</label>
                                     <input
                                         type="text"
                                         value={username}
                                         onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))}
                                         placeholder="admin"
                                         disabled={loading}
-                                        className="dusk-input h-11 px-3.5 text-sm"
+                                        className="w-full h-11 px-3.5 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
                                     />
                                 </div>
                             </div>
 
                             <div className="space-y-1.5">
-                                <label className="block text-sm font-medium text-ink">Email</label>
+                                <label className="text-sm font-medium text-gray-900 dark:text-white">Email</label>
                                 <input
                                     type="email"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     placeholder="owner@tokoanda.com"
                                     disabled={loading}
-                                    className="dusk-input h-11 px-3.5 text-sm"
+                                    className="w-full h-11 px-3.5 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
                                 />
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="space-y-1.5">
-                                    <label className="block text-sm font-medium text-ink">Kata Sandi</label>
+                                    <label className="text-sm font-medium text-gray-900 dark:text-white">Kata Sandi</label>
                                     <div className="relative">
                                         <input
                                             type={showPassword ? 'text' : 'password'}
@@ -281,13 +285,12 @@ const RegisterStorePage = () => {
                                             onChange={(e) => setPassword(e.target.value)}
                                             placeholder="Minimal 6 karakter"
                                             disabled={loading}
-                                            className="dusk-input h-11 pl-3.5 pr-10 text-sm"
+                                            className="w-full h-11 pl-3.5 pr-10 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
                                         />
                                         <button
                                             type="button"
                                             onClick={() => setShowPassword(!showPassword)}
-                                            aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink transition-colors"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 dark:hover:text-white"
                                         >
                                             <span className="material-symbols-outlined text-[18px]">
                                                 {showPassword ? 'visibility' : 'visibility_off'}
@@ -297,7 +300,7 @@ const RegisterStorePage = () => {
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="block text-sm font-medium text-ink">PIN Kasir (4 Digit)</label>
+                                    <label className="text-sm font-medium text-gray-900 dark:text-white">PIN Kasir (4 Digit)</label>
                                     <input
                                         type="text"
                                         inputMode="numeric"
@@ -306,7 +309,7 @@ const RegisterStorePage = () => {
                                         onChange={(e) => setPinCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
                                         placeholder="1234"
                                         disabled={loading}
-                                        className="dusk-input h-11 px-3.5 text-sm num"
+                                        className="w-full h-11 px-3.5 bg-gray-50 dark:bg-background-dark border border-slate-200 dark:border-[#282839] rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/50"
                                     />
                                 </div>
                             </div>
@@ -314,9 +317,9 @@ const RegisterStorePage = () => {
                             <button
                                 type="submit"
                                 disabled={loading || codeStatus.available === false}
-                                className="mt-2 dusk-btn-primary w-full h-11 text-sm font-medium"
+                                className="mt-2 w-full h-12 bg-primary hover:bg-primary/90 text-white font-bold rounded-lg shadow-lg shadow-primary/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {loading ? 'Mendaftarkan Toko…' : 'Buat Toko & Mulai Sekarang'}
+                                {loading ? 'Mendaftarkan Toko...' : 'Buat Toko & Mulai Sekarang'}
                                 {!loading && <span className="material-symbols-outlined text-[18px]">arrow_forward</span>}
                             </button>
                         </form>

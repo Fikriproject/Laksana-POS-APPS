@@ -13,7 +13,7 @@ const ProtectedRoute = ({ children, allowedRoles, requiredPermission }: Protecte
     const location = useLocation();
 
     if (loading) {
-        return <div className="flex h-screen items-center justify-center bg-paper text-ink text-sm">Memuat…</div>;
+        return <div className="flex h-screen items-center justify-center bg-[#111118] text-white">Loading...</div>;
     }
 
     if (!isAuthenticated) {

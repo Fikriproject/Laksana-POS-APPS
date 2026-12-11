@@ -283,7 +283,7 @@ export const DailySettlementPage = () => {
             try {
                 toast.loading('Mencetak Z-Report via USB OTG...', { id: 'settlement-zreport-job' });
                 await printZReportUsb(zReportPrintData, printerConfig);
-                toast.success('Laporan Z-Report berhasil dicetak via USB OTG!', { id: 'settlement-zreport-job' });
+                toast.success('Laporan Z-Report berhasil dicetak via USB OTG!', { id: 'settlement-zreport-job', icon: '🖨️' });
                 return;
             } catch (usbErr: any) {
                 console.error('Gagal cetak Z-Report via USB OTG:', usbErr);
@@ -324,7 +324,7 @@ export const DailySettlementPage = () => {
             try {
                 toast.loading('Mencetak nota via USB OTG...', { id: 'settlement-receipt-job' });
                 await printReceiptUsb(selectedReceipt, printerConfig);
-                toast.success('Nota berhasil dicetak via USB OTG!', { id: 'settlement-receipt-job' });
+                toast.success('Nota berhasil dicetak via USB OTG!', { id: 'settlement-receipt-job', icon: '🖨️' });
                 return;
             } catch (usbErr: any) {
                 console.error('Gagal cetak via USB OTG:', usbErr);
@@ -351,67 +351,67 @@ export const DailySettlementPage = () => {
 
             {/* Modal Detail Nota untuk Cetak Ulang */}
             {selectedReceipt && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-shade/70 print:hidden">
-                    <div className="dusk-surface rounded-2xl w-full max-w-md p-5">
-                        <div className="flex items-center justify-between pb-3 border-b border-rule">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in print:hidden">
+                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl w-full max-w-md p-5 shadow-2xl">
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/5">
                             <div>
-                                <h3 className="font-display font-medium text-ink text-base">Detail Nota {selectedReceipt.order_number}</h3>
-                                <p className="text-xs text-muted tabular-nums">{formatDateTime(selectedReceipt.created_at)}</p>
+                                <h3 className="font-bold text-gray-900 dark:text-white text-base">Detail Nota {selectedReceipt.order_number}</h3>
+                                <p className="text-xs text-gray-500">{formatDateTime(selectedReceipt.created_at)}</p>
                             </div>
                             <button
                                 onClick={() => setSelectedReceipt(null)}
-                                className="text-muted hover:text-ink p-1 rounded-lg"
+                                className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1"
                             >
                                 <span className="material-symbols-outlined text-[20px]">close</span>
                             </button>
                         </div>
 
                         <div className="py-4 space-y-2 max-h-[60vh] overflow-y-auto">
-                            <div className="flex justify-between text-xs text-muted pb-1 border-b border-rule">
-                                <span>Kasir: <strong className="text-ink">{selectedReceipt.cashier_name || 'Admin'}</strong></span>
-                                <span>Metode: <strong className="text-ink capitalize">{selectedReceipt.payment_method}</strong></span>
+                            <div className="flex justify-between text-xs text-gray-500 pb-1 border-b border-slate-100 dark:border-white/5">
+                                <span>Kasir: <strong>{selectedReceipt.cashier_name || 'Admin'}</strong></span>
+                                <span>Metode: <strong className="uppercase">{selectedReceipt.payment_method}</strong></span>
                             </div>
 
                             <div className="space-y-2 pt-2">
                                 {selectedReceipt.items && selectedReceipt.items.map((item: any, i: number) => (
                                     <div key={i} className="flex justify-between text-xs">
                                         <div>
-                                            <p className="font-semibold text-ink">{item.product_name}</p>
-                                            <p className="text-[11px] text-muted tabular-nums">{item.quantity} x {formatRupiah(item.unit_price)}</p>
+                                            <p className="font-semibold text-gray-800 dark:text-gray-200">{item.product_name}</p>
+                                            <p className="text-[11px] text-gray-400">{item.quantity} x {formatRupiah(item.unit_price)}</p>
                                         </div>
-                                        <p className="font-bold text-ink tabular-nums">{formatRupiah(item.subtotal)}</p>
+                                        <p className="font-bold text-gray-900 dark:text-white">{formatRupiah(item.subtotal)}</p>
                                     </div>
                                 ))}
                             </div>
 
-                            <div className="border-t border-rule pt-3 space-y-1 text-xs">
+                            <div className="border-t border-slate-200 dark:border-[#282839] pt-3 space-y-1 text-xs">
                                 {selectedReceipt.discount_amount > 0 && (
-                                    <div className="flex justify-between text-danger-ink">
+                                    <div className="flex justify-between text-red-500">
                                         <span>Diskon:</span>
-                                        <span className="tabular-nums">-{formatRupiah(selectedReceipt.discount_amount)}</span>
+                                        <span>-{formatRupiah(selectedReceipt.discount_amount)}</span>
                                     </div>
                                 )}
-                                <div className="flex justify-between font-bold text-sm text-ink pt-1">
+                                <div className="flex justify-between font-bold text-sm text-gray-900 dark:text-white pt-1">
                                     <span>Total Tagihan:</span>
-                                    <span className="text-primary tabular-nums">{formatRupiah(selectedReceipt.total_amount)}</span>
+                                    <span className="text-primary">{formatRupiah(selectedReceipt.total_amount)}</span>
                                 </div>
-                                <div className="flex justify-between text-muted">
+                                <div className="flex justify-between text-gray-500">
                                     <span>Uang Diterima:</span>
-                                    <span className="tabular-nums">{formatRupiah(selectedReceipt.amount_paid || selectedReceipt.total_amount)}</span>
+                                    <span>{formatRupiah(selectedReceipt.amount_paid || selectedReceipt.total_amount)}</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="flex gap-2 pt-3 border-t border-rule">
+                        <div className="flex gap-2 pt-3 border-t border-slate-100 dark:border-white/5">
                             <button
                                 onClick={() => setSelectedReceipt(null)}
-                                className="flex-1 py-2 text-xs font-semibold rounded-xl border border-rule text-ink hover:bg-paper-3 transition-colors"
+                                className="flex-1 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-[#282839] text-gray-600 dark:text-gray-300"
                             >
                                 Tutup
                             </button>
                             <button
                                 onClick={handlePrintReceipt}
-                                className="dusk-btn-primary flex-1 py-2 text-xs min-h-0"
+                                className="flex-1 py-2 text-xs font-bold rounded-xl bg-primary text-white flex items-center justify-center gap-1.5 shadow-md shadow-primary/25"
                             >
                                 <span className="material-symbols-outlined text-[16px]">print</span>
                                 Cetak Nota
@@ -422,28 +422,26 @@ export const DailySettlementPage = () => {
             )}
 
             {/* Konten Halaman Layar */}
-            <div className="flex-1 flex flex-col h-full overflow-hidden bg-paper text-ink font-sans print:hidden">
+            <div className="flex-1 flex flex-col h-full overflow-hidden bg-background-light dark:bg-background-dark font-sans print:hidden">
                 {/* Header Atas */}
-                <header className="border-b border-rule px-4 sm:px-6 py-3.5 bg-paper-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <header className="border-b border-slate-200 dark:border-[#282839] px-4 sm:px-6 py-3.5 bg-white dark:bg-surface-dark flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div className="flex items-center gap-3">
                         <button
-                            type="button"
                             onClick={toggleSidebar}
-                            className="inline-flex items-center justify-center size-10 -ml-1 text-muted hover:text-ink rounded-lg hover:bg-paper-3 transition-colors"
-                            title="Buka Menu"
+                            className="p-1.5 -ml-1 text-gray-500 hover:text-primary rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
                         >
-                            <span className="material-symbols-outlined text-[22px]">menu</span>
+                            <span className="material-symbols-outlined text-[24px]">menu</span>
                         </button>
                         <div>
-                            <h1 className="font-display text-lg sm:text-xl font-medium text-ink flex items-center gap-2">
+                            <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                                 <span className="material-symbols-outlined text-primary text-[22px]">
                                     {pageSection === 'monthly' && isAdmin ? 'calendar_month' : 'receipt_long'}
                                 </span>
-                                <span>Rekap Harian &amp; Tutup Buku</span>
+                                Rekap Harian &amp; Tutup Buku
                             </h1>
-                            <p className="text-xs text-muted">
+                            <p className="text-xs text-gray-500 dark:text-text-secondary">
                                 {pageSection === 'monthly' && isAdmin
-                                    ? `Rekap Bulanan: ${getMonthlyMonthName(selectedMonth)} ${selectedYear}`
+                                    ? `Rekap Bulanan — ${getMonthlyMonthName(selectedMonth)} ${selectedYear}`
                                     : formatDisplayDate(selectedDate)}
                             </p>
                         </div>
@@ -451,15 +449,16 @@ export const DailySettlementPage = () => {
 
                     {/* Filter Tanggal & Tombol Cetak & Theme & User */}
                     <div className="flex items-center flex-wrap gap-2 sm:gap-2.5">
+                        {/* Tab Switcher Khusus Admin: Rekap Harian vs Rekap Bulanan */}
                         {isAdmin && (
-                            <div className="flex items-center bg-paper-3 border border-rule rounded-lg p-1 gap-1">
+                            <div className="flex items-center bg-gray-100/80 dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl p-1 gap-1">
                                 <button
                                     type="button"
                                     onClick={() => setPageSection('daily')}
-                                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 ${
+                                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
                                         pageSection === 'daily'
-                                            ? 'bg-primary text-primary-ink'
-                                            : 'text-ink-2 hover:text-ink'
+                                            ? 'bg-primary text-white shadow-sm'
+                                            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
                                     }`}
                                 >
                                     <span className="material-symbols-outlined text-[15px]">today</span>
@@ -468,10 +467,10 @@ export const DailySettlementPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setPageSection('monthly')}
-                                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 ${
+                                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
                                         pageSection === 'monthly'
-                                            ? 'bg-primary text-primary-ink'
-                                            : 'text-ink-2 hover:text-ink'
+                                            ? 'bg-primary text-white shadow-sm'
+                                            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
                                     }`}
                                 >
                                     <span className="material-symbols-outlined text-[15px]">calendar_month</span>
@@ -482,14 +481,14 @@ export const DailySettlementPage = () => {
 
                         {pageSection === 'daily' && (
                             <>
-                                <div className="flex items-center bg-paper-3 border border-rule rounded-lg p-1 gap-1">
+                                <div className="flex items-center bg-gray-100/80 dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-xl p-1 gap-1">
                                     <button
                                         type="button"
                                         onClick={handleSetToday}
-                                        className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                                             selectedDate === getLocalTodayDate()
-                                                ? 'bg-primary text-primary-ink'
-                                                : 'text-ink-2 hover:text-ink'
+                                                ? 'bg-primary text-white shadow-sm'
+                                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
                                         }`}
                                     >
                                         Hari Ini
@@ -497,16 +496,16 @@ export const DailySettlementPage = () => {
                                     <button
                                         type="button"
                                         onClick={handleSetYesterday}
-                                        className="px-3 py-1.5 text-xs font-medium rounded-md text-ink-2 hover:text-ink transition-colors"
+                                        className="px-3 py-1.5 text-xs font-semibold rounded-lg text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
                                     >
                                         Kemarin
                                     </button>
-                                    <div className="w-px h-4 bg-rule mx-0.5" />
+                                    <div className="w-px h-4 bg-slate-300 dark:bg-[#282839] mx-0.5" />
                                     <input
                                         type="date"
                                         value={selectedDate}
                                         onChange={(e) => setSelectedDate(e.target.value)}
-                                        className="px-2 py-1 text-xs font-medium bg-transparent text-ink num focus:outline-none"
+                                        className="px-2 py-1 text-xs font-semibold bg-transparent text-gray-900 dark:text-white focus:outline-none"
                                     />
                                 </div>
 
@@ -515,7 +514,7 @@ export const DailySettlementPage = () => {
                                         type="button"
                                         onClick={handlePrintZReport}
                                         disabled={loading || !settlementData}
-                                        className="dusk-btn-primary h-9 px-3.5 text-xs"
+                                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md shadow-primary/25 transition-all disabled:opacity-50"
                                     >
                                         <span className="material-symbols-outlined text-[16px]">print</span>
                                         <span className="hidden sm:inline">Cetak Rekap</span> (Z-Report)
@@ -534,24 +533,29 @@ export const DailySettlementPage = () => {
                 {/* Body Konten */}
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
                     {isAdmin && pageSection === 'monthly' ? (
+                        /* ==================== SECTION REKAP BULANAN (KHUSUS ADMIN) ==================== */
                         <div className="space-y-5 max-w-[1400px] mx-auto">
-                            <div className="bg-paper-2 border border-rule rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                <div>
-                                    <h2 className="font-display text-base sm:text-lg font-medium text-ink">
-                                        Rekap Bulanan: {getMonthlyMonthName(selectedMonth)} {selectedYear}
-                                    </h2>
-                                    <p className="text-xs text-muted mt-0.5">
-                                        Rangkuman penjualan, modal barang laku, pengeluaran, dan laba bersih per tanggal.
-                                    </p>
+                            {/* Bar Filter Bulan, Tahun & Tombol Download */}
+                            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div>
+                                        <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                            <span>Rekap Bulanan — {getMonthlyMonthName(selectedMonth)} {selectedYear}</span>
+                                        </h2>
+                                        <p className="text-xs text-gray-500 dark:text-text-secondary mt-0.5">
+                                            Rangkuman penjualan, modal barang laku, pengeluaran, dan laba bersih per tanggal.
+                                        </p>
+                                    </div>
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-2.5">
+                                    {/* Filter Bulan */}
                                     <div className="relative">
                                         <select
                                             aria-label="Pilih Bulan"
                                             value={selectedMonth}
                                             onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                                            className="dusk-input appearance-none h-10 pl-3.5 pr-9 text-xs sm:text-sm font-medium cursor-pointer"
+                                            className="appearance-none h-10 pl-3.5 pr-9 rounded-xl bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-xs sm:text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-primary cursor-pointer"
                                         >
                                             {INDONESIAN_MONTHS.map((mName, idx) => (
                                                 <option key={mName} value={idx + 1}>
@@ -559,17 +563,18 @@ export const DailySettlementPage = () => {
                                                 </option>
                                             ))}
                                         </select>
-                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted">
+                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
                                             <span className="material-symbols-outlined text-[18px]">expand_more</span>
                                         </div>
                                     </div>
 
+                                    {/* Filter Tahun */}
                                     <div className="relative">
                                         <select
                                             aria-label="Pilih Tahun"
                                             value={selectedYear}
                                             onChange={(e) => setSelectedYear(Number(e.target.value))}
-                                            className="dusk-input appearance-none h-10 pl-3.5 pr-9 text-xs sm:text-sm font-medium num cursor-pointer"
+                                            className="appearance-none h-10 pl-3.5 pr-9 rounded-xl bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] text-xs sm:text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:border-primary cursor-pointer"
                                         >
                                             {yearOptions.map((y) => (
                                                 <option key={y} value={y}>
@@ -577,16 +582,17 @@ export const DailySettlementPage = () => {
                                                 </option>
                                             ))}
                                         </select>
-                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted">
+                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
                                             <span className="material-symbols-outlined text-[18px]">expand_more</span>
                                         </div>
                                     </div>
 
+                                    {/* Tombol Refresh */}
                                     <button
                                         type="button"
                                         onClick={() => fetchMonthlySettlement(selectedYear, selectedMonth)}
                                         disabled={monthlyLoading}
-                                        className="h-10 px-3 rounded-lg border border-rule bg-paper text-ink-2 hover:text-ink transition-colors flex items-center justify-center disabled:opacity-55"
+                                        className="h-10 px-3 rounded-xl border border-slate-200 dark:border-[#282839] bg-white dark:bg-[#111118] text-gray-600 dark:text-gray-300 hover:text-primary transition-colors flex items-center justify-center disabled:opacity-50"
                                         title="Muat ulang data bulan ini"
                                     >
                                         <span className={`material-symbols-outlined text-[18px] ${monthlyLoading ? 'animate-spin' : ''}`}>
@@ -594,12 +600,13 @@ export const DailySettlementPage = () => {
                                         </span>
                                     </button>
 
+                                    {/* Tombol Download Rekap Bulanan (Excel & PDF) */}
                                     <div className="relative" ref={downloadMenuRef}>
                                         <button
                                             type="button"
                                             onClick={() => setIsDownloadMenuOpen((prev) => !prev)}
                                             disabled={monthlyLoading || !monthlyData}
-                                            className="dusk-btn-primary h-10 px-4 text-xs sm:text-sm"
+                                            className="h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/25 transition-all flex items-center gap-1.5 disabled:opacity-50"
                                         >
                                             <span className="material-symbols-outlined text-[18px]">download</span>
                                             <span>Download Rekap Bulanan</span>
@@ -607,16 +614,16 @@ export const DailySettlementPage = () => {
                                         </button>
 
                                         {isDownloadMenuOpen && (
-                                            <div className="absolute right-0 mt-2 w-60 rounded-xl bg-paper-2 border border-rule z-30 py-1 overflow-hidden motion-safe:animate-fade-in motion-reduce:animate-none">
+                                            <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#282839] shadow-xl z-30 py-1.5 overflow-hidden animate-fade-in">
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDownloadMonthly('xlsx')}
-                                                    className="w-full px-4 py-2.5 text-left text-xs font-medium text-ink hover:bg-paper-3 flex items-center gap-2.5 transition-colors"
+                                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2.5 transition-colors"
                                                 >
-                                                    <span className="material-symbols-outlined text-[18px] text-success">table_view</span>
+                                                    <span className="material-symbols-outlined text-[18px] text-emerald-600 dark:text-emerald-400">table_view</span>
                                                     <div>
                                                         <div>Download Excel (.xlsx)</div>
-                                                        <div className="text-[11px] font-normal text-muted">
+                                                        <div className="text-[10px] font-normal text-gray-400">
                                                             Rekap-Bulanan-{getMonthlyMonthName(selectedMonth)}-{selectedYear}.xlsx
                                                         </div>
                                                     </div>
@@ -624,12 +631,12 @@ export const DailySettlementPage = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDownloadMonthly('pdf')}
-                                                    className="w-full px-4 py-2.5 text-left text-xs font-medium text-ink hover:bg-paper-3 flex items-center gap-2.5 transition-colors border-t border-rule"
+                                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2.5 transition-colors border-t border-slate-100 dark:border-white/5"
                                                 >
-                                                    <span className="material-symbols-outlined text-[18px] text-danger">picture_as_pdf</span>
+                                                    <span className="material-symbols-outlined text-[18px] text-rose-600 dark:text-rose-400">picture_as_pdf</span>
                                                     <div>
                                                         <div>Download PDF (.pdf)</div>
-                                                        <div className="text-[11px] font-normal text-muted">
+                                                        <div className="text-[10px] font-normal text-gray-400">
                                                             Rekap-Bulanan-{getMonthlyMonthName(selectedMonth)}-{selectedYear}.pdf
                                                         </div>
                                                     </div>
@@ -640,16 +647,17 @@ export const DailySettlementPage = () => {
                                 </div>
                             </div>
 
-                            <div className="bg-paper-2 border border-rule rounded-xl overflow-hidden">
+                            {/* Tabel Rangkuman Per Tanggal */}
+                            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl overflow-hidden shadow-sm">
                                 {monthlyLoading ? (
-                                    <div className="p-16 flex flex-col items-center justify-center text-muted gap-3">
-                                        <span className="material-symbols-outlined animate-spin text-3xl text-primary">progress_activity</span>
-                                        <p className="text-sm font-medium">
-                                            Memuat rekap bulan {getMonthlyMonthName(selectedMonth)} {selectedYear}…
+                                    <div className="p-16 flex flex-col items-center justify-center text-gray-400 gap-3">
+                                        <span className="material-symbols-outlined animate-spin text-4xl text-primary">progress_activity</span>
+                                        <p className="text-sm font-semibold">
+                                            Memuat rekap bulan {getMonthlyMonthName(selectedMonth)} {selectedYear}...
                                         </p>
                                     </div>
                                 ) : !monthlyData ? (
-                                    <div className="p-12 text-center text-xs text-muted">
+                                    <div className="p-12 text-center text-xs text-gray-400">
                                         Tidak ada data rekap bulanan untuk periode ini.
                                     </div>
                                 ) : (() => {
@@ -662,7 +670,8 @@ export const DailySettlementPage = () => {
 
                                     return (
                                     <div>
-                                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-rule bg-paper-3/60">
+                                        {/* Switch Kelompok Kas Rekap Bulanan: Utama / HVS / Peci */}
+                                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-[#282839] bg-slate-50/70 dark:bg-background-dark/40">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 {[
                                                     { key: 'utama' as const, label: 'Penjualan Utama', total: monthlyData.totals.total_sales },
@@ -673,60 +682,60 @@ export const DailySettlementPage = () => {
                                                         key={tab.key}
                                                         type="button"
                                                         onClick={() => setMonthlyLedger(tab.key)}
-                                                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 border ${
+                                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border ${
                                                             monthlyLedger === tab.key
-                                                                ? 'bg-primary text-primary-ink border-primary'
-                                                                : 'bg-paper-2 text-ink-2 border-rule hover:border-primary/50'
+                                                                ? 'bg-primary text-white border-primary shadow-sm'
+                                                                : 'bg-white dark:bg-[#1c1c27] text-gray-700 dark:text-gray-300 border-slate-200 dark:border-[#282839] hover:border-primary/50'
                                                         }`}
                                                     >
                                                         <span>{tab.label}</span>
-                                                        <span className={`text-xs num ${monthlyLedger === tab.key ? 'text-primary-ink/90' : 'text-muted'}`}>
+                                                        <span className={`text-[11px] font-semibold ${monthlyLedger === tab.key ? 'text-white/90' : 'text-gray-500'}`}>
                                                             {formatMonthlyRupiah(tab.total)}
                                                         </span>
                                                     </button>
                                                 ))}
                                             </div>
-                                            <span className="text-xs text-muted">
-                                                Rincian bulanan kelompok <strong>{monthlyLedger === 'hvs' ? 'HVS' : monthlyLedger === 'peci' ? 'Peci' : 'Utama'}</strong>
+                                            <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                                Menampilkan rincian bulanan khusus kelompok <strong>{monthlyLedger.toUpperCase()}</strong>
                                             </span>
                                         </div>
 
                                         <div className="overflow-x-auto">
                                         <table className="w-full text-left text-xs sm:text-sm">
-                                            <thead className="bg-paper-3 text-muted border-b border-rule">
+                                            <thead className="bg-gray-50 dark:bg-background-dark/60 text-gray-600 dark:text-gray-300 border-b border-slate-200 dark:border-[#282839]">
                                                 <tr>
-                                                    <th className="py-3 px-4 font-medium whitespace-nowrap">Tanggal</th>
-                                                    <th className="py-3 px-4 font-medium text-right whitespace-nowrap">Total Modal Barang Laku</th>
-                                                    <th className="py-3 px-4 font-medium text-right whitespace-nowrap">Total Barang Laku</th>
-                                                    <th className="py-3 px-4 font-medium text-right whitespace-nowrap">Pengeluaran</th>
-                                                    <th className="py-3 px-4 font-medium text-right whitespace-nowrap">Laba Bersih</th>
+                                                    <th className="py-3.5 px-4 font-bold whitespace-nowrap">Tanggal</th>
+                                                    <th className="py-3.5 px-4 font-bold text-right whitespace-nowrap">Total Modal Barang Laku</th>
+                                                    <th className="py-3.5 px-4 font-bold text-right whitespace-nowrap">Total Barang Laku</th>
+                                                    <th className="py-3.5 px-4 font-bold text-right whitespace-nowrap">Pengeluaran</th>
+                                                    <th className="py-3.5 px-4 font-bold text-right whitespace-nowrap">Laba Bersih</th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-rule">
+                                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                                 {activeMonthlyView.days.map((row) => (
                                                     <tr
                                                         key={row.date}
-                                                        className="hover:bg-paper-3/60 transition-colors"
+                                                        className="hover:bg-gray-50/80 dark:hover:bg-white/5 transition-colors"
                                                     >
-                                                        <td className="py-3 px-4 font-medium text-ink whitespace-nowrap num">
+                                                        <td className="py-3 px-4 font-bold text-gray-900 dark:text-white whitespace-nowrap">
                                                             Tanggal {row.day}
                                                         </td>
-                                                        <td className="py-3 px-4 text-right font-medium text-apricot-ink whitespace-nowrap num">
+                                                        <td className="py-3 px-4 text-right font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap tabular-nums">
                                                             {formatMonthlyRupiah(row.total_cogs)}
                                                         </td>
-                                                        <td className="py-3 px-4 text-right font-medium text-ink whitespace-nowrap num">
+                                                        <td className="py-3 px-4 text-right font-semibold text-gray-900 dark:text-white whitespace-nowrap tabular-nums">
                                                             {formatMonthlyRupiah(row.total_sales)}
                                                         </td>
-                                                        <td className="py-3 px-4 text-right font-medium text-danger-ink whitespace-nowrap num">
+                                                        <td className="py-3 px-4 text-right font-medium text-red-600 dark:text-red-400 whitespace-nowrap tabular-nums">
                                                             {formatMonthlyRupiah(row.total_expenses)}
                                                         </td>
                                                         <td
-                                                            className={`py-3 px-4 text-right font-medium whitespace-nowrap num ${
+                                                            className={`py-3 px-4 text-right font-bold whitespace-nowrap tabular-nums ${
                                                                 row.net_profit < 0
-                                                                    ? 'text-danger-ink'
+                                                                    ? 'text-red-600 dark:text-red-400'
                                                                     : row.net_profit > 0
-                                                                    ? 'text-success-ink'
-                                                                    : 'text-muted'
+                                                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                                                    : 'text-gray-500 dark:text-gray-400'
                                                             }`}
                                                         >
                                                             {formatMonthlyRupiah(row.net_profit)}
@@ -734,25 +743,25 @@ export const DailySettlementPage = () => {
                                                     </tr>
                                                 ))}
                                             </tbody>
-                                            <tfoot className="bg-success-bg/60 border-t border-rule">
+                                            <tfoot className="bg-emerald-50/80 dark:bg-emerald-950/30 border-t-2 border-emerald-200 dark:border-emerald-800/60">
                                                 <tr>
-                                                    <td className="py-3.5 px-4 font-medium text-ink whitespace-nowrap">
+                                                    <td className="py-3.5 px-4 font-extrabold text-gray-900 dark:text-white whitespace-nowrap">
                                                         Total Keseluruhan (1 Bulan)
                                                     </td>
-                                                    <td className="py-3.5 px-4 text-right font-medium text-apricot-ink whitespace-nowrap num">
+                                                    <td className="py-3.5 px-4 text-right font-extrabold text-amber-700 dark:text-amber-300 whitespace-nowrap tabular-nums">
                                                         {formatMonthlyRupiah(activeMonthlyView.totals.total_cogs)}
                                                     </td>
-                                                    <td className="py-3.5 px-4 text-right font-medium text-ink whitespace-nowrap num">
+                                                    <td className="py-3.5 px-4 text-right font-extrabold text-gray-900 dark:text-white whitespace-nowrap tabular-nums">
                                                         {formatMonthlyRupiah(activeMonthlyView.totals.total_sales)}
                                                     </td>
-                                                    <td className="py-3.5 px-4 text-right font-medium text-danger-ink whitespace-nowrap num">
+                                                    <td className="py-3.5 px-4 text-right font-extrabold text-red-600 dark:text-red-400 whitespace-nowrap tabular-nums">
                                                         {formatMonthlyRupiah(activeMonthlyView.totals.total_expenses)}
                                                     </td>
                                                     <td
-                                                        className={`py-3.5 px-4 text-right font-medium whitespace-nowrap num ${
+                                                        className={`py-3.5 px-4 text-right font-extrabold whitespace-nowrap tabular-nums ${
                                                             activeMonthlyView.totals.net_profit < 0
-                                                                ? 'text-danger-ink'
-                                                                : 'text-success-ink'
+                                                                ? 'text-red-600 dark:text-red-400'
+                                                                : 'text-emerald-700 dark:text-emerald-300'
                                                         }`}
                                                     >
                                                         {formatMonthlyRupiah(activeMonthlyView.totals.net_profit)}
@@ -767,25 +776,28 @@ export const DailySettlementPage = () => {
                             </div>
                         </div>
                     ) : loading ? (
-                        <div className="p-16 flex flex-col items-center justify-center text-muted gap-3">
-                            <span className="material-symbols-outlined animate-spin text-3xl text-primary">progress_activity</span>
-                            <p className="text-sm font-medium num">Memuat rekap data tanggal {selectedDate}…</p>
+                        <div className="p-16 flex flex-col items-center justify-center text-gray-400 gap-3">
+                            <span className="material-symbols-outlined animate-spin text-4xl text-primary">progress_activity</span>
+                            <p className="text-sm font-semibold">Memuat rekap data tanggal {selectedDate}...</p>
                         </div>
                     ) : !settlementData ? (
-                        <div className="p-12 text-center text-muted">
+                        <div className="p-12 text-center text-gray-400">
                             Tidak ada data untuk tanggal ini.
                         </div>
                     ) : (
                         <>
+                            {/* Banner Notifikasi QRIS Pending */}
                             {(settlementData.qris?.pending_count || 0) > 0 && (
-                                <div className="bg-apricot-bg border border-apricot/40 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div className="flex items-start sm:items-center gap-3">
-                                        <span className="material-symbols-outlined text-[22px] text-apricot-ink shrink-0">hourglass_top</span>
+                                        <div className="size-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                            <span className="material-symbols-outlined text-[22px]">hourglass_top</span>
+                                        </div>
                                         <div>
-                                            <h4 className="text-sm font-medium text-apricot-ink num">
+                                            <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
                                                 {settlementData.qris.pending_count} Transaksi QRIS Menunggu Konfirmasi ({formatRupiah(settlementData.qris.pending_amount || 0)})
                                             </h4>
-                                            <p className="text-xs text-apricot-ink/90 mt-0.5">
+                                            <p className="text-xs text-amber-700 dark:text-amber-300/90 mt-0.5">
                                                 Belum dihitung ke penjualan lunas. Periksa mutasi QRIS lalu klik <strong>Uang Masuk &amp; Lunas</strong> di tab Transaksi QRIS.
                                             </p>
                                         </div>
@@ -793,116 +805,134 @@ export const DailySettlementPage = () => {
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('qris')}
-                                        className="px-3.5 py-2 rounded-lg bg-apricot text-shade text-xs font-medium shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
+                                        className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 self-start sm:self-center shadow-sm"
                                     >
-                                        <span>Buka Pending QRIS</span>
-                                        <span className="material-symbols-outlined text-[15px]">arrow_forward</span>
+                                        Buka Pending QRIS →
                                     </button>
                                 </div>
                             )}
 
-                            {/* Ruled KPI Summary Bar */}
-                            <div className="bg-paper-2 border border-rule rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-rule overflow-hidden">
-                                <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                                    <div className="flex items-center gap-2 text-muted text-xs font-medium">
-                                        <span className="material-symbols-outlined text-[18px] text-primary">payments</span>
-                                        <span>Penjualan Utama (Non-HVS/Peci)</span>
+                            {/* Kartu Ringkasan KPI Utama */}
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                                {/* Total Omset Bersih (Penjualan Utama) */}
+                                <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm">
+                                    <div className="flex items-center justify-between text-gray-500 mb-2">
+                                        <span className="text-xs font-semibold">Penjualan Utama (Non-HVS/Peci)</span>
+                                        <div className="size-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                                            <span className="material-symbols-outlined text-[18px]">payments</span>
+                                        </div>
                                     </div>
-                                    <p className="font-display text-xl sm:text-2xl font-medium text-ink num">
+                                    <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                         {formatRupiah(settlementData.summary.net_sales)}
                                     </p>
-                                    <p className="text-xs text-muted num">
+                                    <p className="text-[11px] text-gray-400 mt-1">
                                         {settlementData.summary.total_orders} Transaksi Utama
                                     </p>
                                 </div>
 
+                                {/* Modal Barang Terjual (HPP) / Transaksi */}
                                 {canViewProfit ? (
-                                    <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                                        <div className="flex items-center gap-2 text-muted text-xs font-medium">
-                                            <span className="material-symbols-outlined text-[18px] text-apricot">inventory</span>
-                                            <span>Modal Barang (HPP)</span>
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm">
+                                        <div className="flex items-center justify-between text-gray-500 mb-2">
+                                            <span className="text-xs font-semibold">Modal Barang (HPP)</span>
+                                            <div className="size-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                                                <span className="material-symbols-outlined text-[18px]">inventory</span>
+                                            </div>
                                         </div>
-                                        <p className="font-display text-xl sm:text-2xl font-medium text-ink num">
+                                        <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white">
                                             {formatRupiah(settlementData.summary.total_cogs)}
                                         </p>
-                                        <p className="text-xs text-muted">
+                                        <p className="text-[11px] text-gray-400 mt-1">
                                             Modal kulakan produk
                                         </p>
                                     </div>
                                 ) : (
-                                    <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                                        <div className="flex items-center gap-2 text-muted text-xs font-medium">
-                                            <span className="material-symbols-outlined text-[18px] text-success">attach_money</span>
-                                            <span>Penjualan Tunai</span>
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm">
+                                        <div className="flex items-center justify-between text-gray-500 mb-2">
+                                            <span className="text-xs font-semibold">Penjualan Tunai</span>
+                                            <div className="size-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                                                <span className="material-symbols-outlined text-[18px]">attach_money</span>
+                                            </div>
                                         </div>
-                                        <p className="font-display text-xl sm:text-2xl font-medium text-success-ink num">
+                                        <p className="text-lg sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
                                             {formatRupiah(settlementData.summary.cash_sales)}
                                         </p>
-                                        <p className="text-xs text-muted">
+                                        <p className="text-[11px] text-gray-400 mt-1">
                                             Uang tunai diterima kasir
                                         </p>
                                     </div>
                                 )}
 
-                                <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                                    <div className="flex items-center gap-2 text-muted text-xs font-medium">
-                                        <span className="material-symbols-outlined text-[18px] text-danger">shopping_cart_checkout</span>
-                                        <span>Kas Keluar Toko</span>
+                                {/* Pengeluaran Kasir / Kas Keluar */}
+                                <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm">
+                                    <div className="flex items-center justify-between text-gray-500 mb-2">
+                                        <span className="text-xs font-semibold">Kas Keluar Toko</span>
+                                        <div className="size-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center">
+                                            <span className="material-symbols-outlined text-[18px]">shopping_cart_checkout</span>
+                                        </div>
                                     </div>
-                                    <p className="font-display text-xl sm:text-2xl font-medium text-danger-ink num">
+                                    <p className="text-lg sm:text-2xl font-black text-red-600 dark:text-red-400">
                                         {formatRupiah(settlementData.summary.total_expenses)}
                                     </p>
-                                    <p className="text-xs text-muted num">
+                                    <p className="text-[11px] text-gray-400 mt-1">
                                         {settlementData.expenses.length} Catatan Biaya Toko
                                     </p>
                                 </div>
 
+                                {/* Laba Bersih Hari Ini / Non-Tunai */}
                                 {canViewProfit ? (
-                                    <div className="p-4 sm:p-5 flex flex-col justify-between gap-2 bg-success-bg/50">
-                                        <div className="flex items-center gap-2 text-success-ink text-xs font-medium">
-                                            <span className="material-symbols-outlined text-[18px]">trending_up</span>
-                                            <span>Laba Bersih Hari Ini</span>
+                                    <div className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-emerald-500/20">
+                                        <div className="flex items-center justify-between text-white/80 mb-2">
+                                            <span className="text-xs font-bold uppercase tracking-wider">Laba Bersih Hari Ini</span>
+                                            <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center">
+                                                <span className="material-symbols-outlined text-[18px]">trending_up</span>
+                                            </div>
                                         </div>
-                                        <p className="font-display text-xl sm:text-2xl font-medium text-success-ink num">
+                                        <p className="text-lg sm:text-2xl font-black text-white">
                                             {formatRupiah(settlementData.summary.net_profit)}
                                         </p>
-                                        <p className="text-xs text-success-ink/80">
-                                            Keuntungan bersih masuk kas
+                                        <p className="text-[11px] text-white/80 mt-1">
+                                            Keuntungan riil masuk kantong
                                         </p>
                                     </div>
                                 ) : (
-                                    <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                                        <div className="flex items-center gap-2 text-muted text-xs font-medium">
-                                            <span className="material-symbols-outlined text-[18px] text-primary">qr_code_2</span>
-                                            <span>Non-Tunai (QRIS / Transfer)</span>
+                                    <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm">
+                                        <div className="flex items-center justify-between text-gray-500 mb-2">
+                                            <span className="text-xs font-semibold">Non-Tunai (QRIS / Transfer)</span>
+                                            <div className="size-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+                                                <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
+                                            </div>
                                         </div>
-                                        <p className="font-display text-xl sm:text-2xl font-medium text-primary num">
+                                        <p className="text-lg sm:text-2xl font-black text-indigo-600 dark:text-indigo-400">
                                             {formatRupiah(settlementData.summary.non_cash_sales)}
                                         </p>
-                                        <p className="text-xs text-muted">
-                                            Pembayaran via QRIS &amp; Transfer
+                                        <p className="text-[11px] text-gray-400 mt-1">
+                                            Pembayaran via QRIS & Transfer
                                         </p>
                                     </div>
                                 )}
                             </div>
 
+                            {/* Strip Ringkas Sub-Kas Terpisah (HVS & Peci) */}
                             {settlementData.sub_ledgers && (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                                     {([
                                         {
                                             key: 'hvs' as const,
                                             title: 'Kas Terpisah: Kertas HVS',
+                                            badge: 'Kotak Uang HVS',
                                             icon: 'description',
-                                            toneClass: 'border-primary/35 bg-primary-soft/50',
-                                            iconClass: 'text-primary',
+                                            accentBg: 'bg-sky-50/70 dark:bg-sky-950/20 border-sky-200 dark:border-sky-800/50',
+                                            iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
                                             data: settlementData.sub_ledgers.hvs,
                                         },
                                         {
                                             key: 'peci' as const,
                                             title: 'Kas Terpisah: Peci',
+                                            badge: 'Kotak Uang Peci',
                                             icon: 'checkroom',
-                                            toneClass: 'border-apricot/40 bg-apricot-bg/60',
-                                            iconClass: 'text-apricot-ink',
+                                            accentBg: 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/50',
+                                            iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
                                             data: settlementData.sub_ledgers.peci,
                                         },
                                     ]).map((card) => (
@@ -910,140 +940,144 @@ export const DailySettlementPage = () => {
                                             key={card.key}
                                             type="button"
                                             onClick={() => setActiveTab(card.key)}
-                                            className={`text-left border rounded-xl p-4 transition-colors hover:border-primary flex items-center justify-between gap-4 ${card.toneClass}`}
+                                            className={`text-left border rounded-2xl p-4 transition-all hover:shadow-md flex items-center justify-between gap-4 ${card.accentBg}`}
                                         >
                                             <div className="flex items-center gap-3 min-w-0">
-                                                <span className={`material-symbols-outlined text-[22px] shrink-0 ${card.iconClass}`}>{card.icon}</span>
+                                                <div className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
+                                                    <span className="material-symbols-outlined text-[20px]">{card.icon}</span>
+                                                </div>
                                                 <div className="min-w-0">
                                                     <div className="flex items-center gap-2">
-                                                        <h4 className="text-xs sm:text-sm font-medium text-ink truncate">{card.title}</h4>
-                                                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-paper-2 border border-rule text-ink-2 num">
+                                                        <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">{card.title}</h4>
+                                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/80 dark:bg-black/20 text-gray-600 dark:text-gray-300">
                                                             {card.data?.orders?.length || 0} nota
                                                         </span>
                                                     </div>
-                                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-2 mt-1 num">
-                                                        <span>Tunai: <strong>{formatRupiah(card.data?.summary?.cash_sales || 0)}</strong></span>
-                                                        <span>Non-Tunai: <strong>{formatRupiah(card.data?.summary?.non_cash_sales || 0)}</strong></span>
+                                                    <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5">
+                                                        Tunai: <strong>{formatRupiah(card.data?.summary?.cash_sales || 0)}</strong>
+                                                        {' · '}Non-Tunai: <strong>{formatRupiah(card.data?.summary?.non_cash_sales || 0)}</strong>
                                                         {canViewProfit && (
-                                                            <span>Laba: <strong>{formatRupiah(card.data?.summary?.net_profit || 0)}</strong></span>
+                                                            <> · Laba: <strong>{formatRupiah(card.data?.summary?.net_profit || 0)}</strong></>
                                                         )}
-                                                    </div>
+                                                    </p>
                                                 </div>
                                             </div>
                                             <div className="text-right shrink-0">
-                                                <div className="font-display text-sm sm:text-lg font-medium text-ink num">
+                                                <div className="text-sm sm:text-lg font-black text-gray-900 dark:text-white">
                                                     {formatRupiah(card.data?.summary?.net_sales || 0)}
                                                 </div>
-                                                <div className="text-xs font-medium text-primary inline-flex items-center gap-1">
-                                                    <span>Lihat rincian</span>
-                                                    <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-                                                </div>
+                                                <div className="text-[10px] font-semibold text-primary">Lihat rincian →</div>
                                             </div>
                                         </button>
                                     ))}
                                 </div>
                             )}
 
+                            {/* Strip Ringkas Terpisah: Pembayaran via QRIS */}
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('qris')}
-                                className="w-full text-left border border-rule bg-paper-2 hover:border-primary rounded-xl p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                                className="w-full text-left border border-indigo-200 dark:border-indigo-800/50 bg-indigo-50/70 dark:bg-indigo-950/20 rounded-2xl p-4 transition-all hover:shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                             >
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <span className="material-symbols-outlined text-[22px] text-primary shrink-0">qr_code_2</span>
+                                    <div className="size-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                        <span className="material-symbols-outlined text-[20px]">qr_code_2</span>
+                                    </div>
                                     <div className="min-w-0">
                                         <div className="flex items-center flex-wrap gap-2">
-                                            <h4 className="text-xs sm:text-sm font-medium text-ink">
+                                            <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
                                                 Rekap Pembayaran QRIS (Terpisah dari Uang Tunai Laci)
                                             </h4>
                                             {(settlementData.qris?.pending_count || 0) > 0 && (
-                                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-apricot-bg text-apricot-ink num">
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
                                                     {settlementData.qris.pending_count} pending ({formatRupiah(settlementData.qris.pending_amount || 0)})
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted mt-1 num">
-                                            <span>QRIS Lunas:</span>
-                                            <span>Utama <strong className="text-ink">{formatRupiah(settlementData.qris?.by_group?.utama?.completed || 0)}</strong></span>
-                                            <span>HVS <strong className="text-ink">{formatRupiah(settlementData.qris?.by_group?.hvs?.completed || 0)}</strong></span>
-                                            <span>Peci <strong className="text-ink">{formatRupiah(settlementData.qris?.by_group?.peci?.completed || 0)}</strong></span>
-                                        </div>
+                                        <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5">
+                                            QRIS Lunas — Utama: <strong>{formatRupiah(settlementData.qris?.by_group?.utama?.completed || 0)}</strong>
+                                            {' · '}HVS: <strong>{formatRupiah(settlementData.qris?.by_group?.hvs?.completed || 0)}</strong>
+                                            {' · '}Peci: <strong>{formatRupiah(settlementData.qris?.by_group?.peci?.completed || 0)}</strong>
+                                        </p>
                                     </div>
                                 </div>
                                 <div className="text-left sm:text-right shrink-0">
-                                    <div className="font-display text-sm sm:text-lg font-medium text-primary num">
+                                    <div className="text-sm sm:text-lg font-black text-indigo-700 dark:text-indigo-300">
                                         {formatRupiah(settlementData.qris?.completed_amount || 0)}
                                     </div>
-                                    <div className="text-xs font-medium text-primary inline-flex items-center gap-1 num">
-                                        <span>{settlementData.qris?.completed_count || 0} QRIS Lunas</span>
-                                        <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                                    <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                        {settlementData.qris?.completed_count || 0} QRIS Lunas · Kelola QRIS →
                                     </div>
                                 </div>
                             </button>
 
+                            {/* Kotak Rekonsiliasi Kas Laci (Sinkronisasi Uang Orang Tua) */}
                             {canViewCash && (
-                            <div className="bg-paper-2 border border-rule rounded-xl p-5 sm:p-6">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-rule">
+                            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-5 sm:p-6 shadow-sm">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-white/5">
                                     <div className="flex items-center gap-3">
-                                        <span className="material-symbols-outlined text-[22px] text-primary">point_of_sale</span>
+                                        <div className="size-10 rounded-xl bg-primary/10 text-primary dark:text-indigo-400 flex items-center justify-center">
+                                            <span className="material-symbols-outlined text-[22px]">point_of_sale</span>
+                                        </div>
                                         <div>
-                                            <h3 className="font-display font-medium text-ink text-base">Rekonsiliasi Kas Laci Kasir</h3>
-                                            <p className="text-xs text-muted">Pencocokan uang fisik di laci dengan catatan otomatis aplikasi</p>
+                                            <h3 className="font-bold text-gray-900 dark:text-white text-base">Rekonsiliasi Kas Laci Kasir</h3>
+                                            <p className="text-xs text-gray-500 dark:text-text-secondary">Pencocokan uang fisik di laci dengan catatan otomatis aplikasi</p>
                                         </div>
                                     </div>
 
+                                    {/* Badge Status Selisih */}
                                     {settlementData.cash_drawer.actual_cash !== null ? (
-                                        <div className={`px-3 py-1.5 rounded-lg border flex items-center gap-2 text-xs font-medium num ${
+                                        <div className={`px-3 py-1.5 rounded-xl border flex items-center gap-2 text-xs font-bold ${
                                             settlementData.cash_drawer.cash_difference === 0
-                                                ? 'bg-success-bg border-success/35 text-success-ink'
+                                                ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 text-emerald-700'
                                                 : settlementData.cash_drawer.cash_difference < 0
-                                                ? 'bg-danger-bg border-danger/35 text-danger-ink'
-                                                : 'bg-primary-soft border-primary/35 text-primary'
+                                                ? 'bg-rose-50 dark:bg-rose-950/20 border-rose-200 text-rose-700'
+                                                : 'bg-blue-50 dark:bg-blue-950/20 border-blue-200 text-blue-700'
                                         }`}>
                                             <span className="material-symbols-outlined text-[18px]">
                                                 {settlementData.cash_drawer.cash_difference === 0 ? 'verified' : 'error'}
                                             </span>
                                             <span>
                                                 {settlementData.cash_drawer.cash_difference === 0
-                                                    ? 'Uang laci pas (selisih Rp 0)'
-                                                    : `Selisih ${settlementData.cash_drawer.cash_difference > 0 ? '+' : ''}${formatRupiah(settlementData.cash_drawer.cash_difference)}`}
+                                                    ? 'UANG LACI PAS (SELISIH RP 0)'
+                                                    : `SELISIH ${settlementData.cash_drawer.cash_difference > 0 ? '+' : ''}${formatRupiah(settlementData.cash_drawer.cash_difference)}`}
                                             </span>
                                         </div>
                                     ) : (
-                                        <span className="text-xs font-medium px-3 py-1 rounded-lg bg-apricot-bg text-apricot-ink border border-apricot/35">
+                                        <span className="text-xs font-semibold px-3 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/20 text-amber-600 border border-amber-200 dark:border-amber-800">
                                             Kasir Masih Terbuka (Belum Tutup Shift)
                                         </span>
                                     )}
                                 </div>
 
                                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-4 text-xs">
-                                    <div className="p-3 bg-paper-3 rounded-lg border border-rule">
-                                        <p className="text-muted mb-1">Modal Kas Awal</p>
-                                        <p className="text-sm font-medium text-ink num">
+                                    <div className="p-3 bg-gray-50 dark:bg-background-dark rounded-xl border border-slate-100 dark:border-[#282839]">
+                                        <p className="text-gray-500 mb-1">Modal Kas Awal</p>
+                                        <p className="text-sm font-bold text-gray-900 dark:text-white">
                                             {formatRupiah(settlementData.cash_drawer.total_opening_cash)}
                                         </p>
                                     </div>
-                                    <div className="p-3 bg-paper-3 rounded-lg border border-rule">
-                                        <p className="text-muted mb-1">Penjualan Tunai (+)</p>
-                                        <p className="text-sm font-medium text-success-ink num">
+                                    <div className="p-3 bg-gray-50 dark:bg-background-dark rounded-xl border border-slate-100 dark:border-[#282839]">
+                                        <p className="text-gray-500 mb-1">Penjualan Tunai (+)</p>
+                                        <p className="text-sm font-bold text-green-600">
                                             {formatRupiah(settlementData.cash_drawer.cash_sales)}
                                         </p>
                                     </div>
-                                    <div className="p-3 bg-paper-3 rounded-lg border border-rule">
-                                        <p className="text-muted mb-1">Kas Keluar Toko (-)</p>
-                                        <p className="text-sm font-medium text-danger-ink num">
+                                    <div className="p-3 bg-gray-50 dark:bg-background-dark rounded-xl border border-slate-100 dark:border-[#282839]">
+                                        <p className="text-gray-500 mb-1">Kas Keluar Toko (-)</p>
+                                        <p className="text-sm font-bold text-red-600">
                                             -{formatRupiah(settlementData.cash_drawer.total_expenses)}
                                         </p>
                                     </div>
-                                    <div className="p-3 bg-primary-soft rounded-lg border border-primary/35">
-                                        <p className="text-primary font-medium mb-1">Uang Sistem di Laci</p>
-                                        <p className="text-sm font-medium text-primary num">
+                                    <div className="p-3 bg-primary/5 dark:bg-primary/10 rounded-xl border border-primary/20">
+                                        <p className="text-primary dark:text-indigo-400 font-semibold mb-1">Uang Sistem di Laci</p>
+                                        <p className="text-sm font-black text-primary dark:text-indigo-400">
                                             {formatRupiah(settlementData.cash_drawer.expected_cash)}
                                         </p>
                                     </div>
-                                    <div className="p-3 bg-paper-3 rounded-lg border border-rule">
-                                        <p className="text-muted mb-1">Uang Fisik Dihitung</p>
-                                        <p className="text-sm font-medium text-ink num">
+                                    <div className="p-3 bg-gray-50 dark:bg-background-dark rounded-xl border border-slate-100 dark:border-[#282839]">
+                                        <p className="text-gray-500 mb-1">Uang Fisik Dihitung</p>
+                                        <p className="text-sm font-black text-gray-900 dark:text-white">
                                             {settlementData.cash_drawer.actual_cash !== null
                                                 ? formatRupiah(settlementData.cash_drawer.actual_cash)
                                                 : '-'}
@@ -1053,58 +1087,58 @@ export const DailySettlementPage = () => {
                             </div>
                             )}
 
-                            {/* Tabs Rincian Transaksi, Sub-Kategori HVS & Peci, QRIS, Pengeluaran, dan Shift */}
-                            <div className="bg-paper-2 border border-rule rounded-xl overflow-hidden">
-                                <div className="flex border-b border-rule px-4 pt-2 gap-2 overflow-x-auto">
+                            {/* Tabs Rincian Transaksi, Sub-Kategori HVS & Peci, Pengeluaran, dan Shift */}
+                            <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl overflow-hidden shadow-sm">
+                                <div className="flex border-b border-slate-200 dark:border-[#282839] px-4 pt-3 gap-2 overflow-x-auto">
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('orders')}
-                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                                             activeTab === 'orders'
-                                                ? 'border-primary text-primary'
-                                                : 'border-transparent text-muted hover:text-ink'
+                                                ? 'border-primary text-primary dark:text-indigo-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                                         }`}
                                     >
                                         <span className="material-symbols-outlined text-[18px]">receipt</span>
-                                        <span>Daftar Transaksi ({settlementData.orders.length})</span>
+                                        Daftar Transaksi ({settlementData.orders.length})
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('hvs')}
-                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                                             activeTab === 'hvs'
-                                                ? 'border-primary text-primary'
-                                                : 'border-transparent text-muted hover:text-ink'
+                                                ? 'border-sky-600 text-sky-600 dark:text-sky-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                                         }`}
                                     >
                                         <span className="material-symbols-outlined text-[18px]">description</span>
-                                        <span>Transaksi HVS ({settlementData.sub_ledgers?.hvs?.orders?.length || 0})</span>
+                                        Transaksi HVS ({settlementData.sub_ledgers?.hvs?.orders?.length || 0})
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('peci')}
-                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                                             activeTab === 'peci'
-                                                ? 'border-apricot text-apricot-ink'
-                                                : 'border-transparent text-muted hover:text-ink'
+                                                ? 'border-amber-600 text-amber-600 dark:text-amber-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                                         }`}
                                     >
                                         <span className="material-symbols-outlined text-[18px]">checkroom</span>
-                                        <span>Transaksi Peci ({settlementData.sub_ledgers?.peci?.orders?.length || 0})</span>
+                                        Transaksi Peci ({settlementData.sub_ledgers?.peci?.orders?.length || 0})
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('qris')}
-                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                                             activeTab === 'qris'
-                                                ? 'border-primary text-primary'
-                                                : 'border-transparent text-muted hover:text-ink'
+                                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                                         }`}
                                     >
                                         <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
                                         <span>Transaksi QRIS ({(settlementData.qris?.pending_count || 0) + (settlementData.qris?.completed_count || 0)})</span>
                                         {(settlementData.qris?.pending_count || 0) > 0 && (
-                                            <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-apricot-bg text-apricot-ink num">
+                                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
                                                 {settlementData.qris.pending_count} pending
                                             </span>
                                         )}
@@ -1112,29 +1146,30 @@ export const DailySettlementPage = () => {
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('expenses')}
-                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                                             activeTab === 'expenses'
-                                                ? 'border-primary text-primary'
-                                                : 'border-transparent text-muted hover:text-ink'
+                                                ? 'border-primary text-primary dark:text-indigo-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                                         }`}
                                     >
                                         <span className="material-symbols-outlined text-[18px]">payments</span>
-                                        <span>Uang Kas Keluar ({settlementData.expenses.length})</span>
+                                        Uang Kas Keluar ({settlementData.expenses.length})
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('shifts')}
-                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                                             activeTab === 'shifts'
-                                                ? 'border-primary text-primary'
-                                                : 'border-transparent text-muted hover:text-ink'
+                                                ? 'border-primary text-primary dark:text-indigo-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                                         }`}
                                     >
                                         <span className="material-symbols-outlined text-[18px]">lock_clock</span>
-                                        <span>Riwayat Shift ({settlementData.shifts.length})</span>
+                                        Riwayat Shift ({settlementData.shifts.length})
                                     </button>
                                 </div>
 
+                                {/* Tab 1, HVS & Peci: Tabel Transaksi (dibagi bersih per pos kas) */}
                                 {(activeTab === 'orders' || activeTab === 'hvs' || activeTab === 'peci') && (() => {
                                     const activeSub =
                                         activeTab === 'hvs'
@@ -1153,30 +1188,30 @@ export const DailySettlementPage = () => {
                                     return (
                                         <div>
                                             {activeSub?.summary && (
-                                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 border-b border-rule bg-paper-3/60 text-xs">
-                                                    <div className="p-3 rounded-lg bg-paper-2 border border-rule">
-                                                        <span className="text-muted block">Total Penjualan {activeTab === 'hvs' ? 'HVS' : 'Peci'}</span>
-                                                        <span className="text-sm font-medium text-ink mt-0.5 block num">
+                                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 border-b border-slate-100 dark:border-white/5 bg-slate-50/70 dark:bg-background-dark/40 text-xs">
+                                                    <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                        <span className="text-gray-500 block">Total Penjualan {activeTab === 'hvs' ? 'HVS' : 'Peci'}</span>
+                                                        <span className="text-sm font-black text-gray-900 dark:text-white mt-0.5 block">
                                                             {formatRupiah(activeSub.summary.net_sales)}
                                                         </span>
                                                     </div>
-                                                    <div className="p-3 rounded-lg bg-paper-2 border border-rule">
-                                                        <span className="text-muted block">Uang Tunai (Kotak {activeTab === 'hvs' ? 'HVS' : 'Peci'})</span>
-                                                        <span className="text-sm font-medium text-success-ink mt-0.5 block num">
+                                                    <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                        <span className="text-gray-500 block">Uang Tunai (Kotak {activeTab === 'hvs' ? 'HVS' : 'Peci'})</span>
+                                                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">
                                                             {formatRupiah(activeSub.summary.cash_sales)}
                                                         </span>
                                                     </div>
-                                                    <div className="p-3 rounded-lg bg-paper-2 border border-rule">
-                                                        <span className="text-muted block">Non-Tunai (QRIS/TF)</span>
-                                                        <span className="text-sm font-medium text-primary mt-0.5 block num">
+                                                    <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                        <span className="text-gray-500 block">Non-Tunai (QRIS/TF)</span>
+                                                        <span className="text-sm font-black text-indigo-600 dark:text-indigo-400 mt-0.5 block">
                                                             {formatRupiah(activeSub.summary.non_cash_sales)}
                                                         </span>
                                                     </div>
-                                                    <div className="p-3 rounded-lg bg-paper-2 border border-rule">
-                                                        <span className="text-muted block">
+                                                    <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                        <span className="text-gray-500 block">
                                                             {canViewProfit ? 'Laba Bersih' : 'Total Item Terjual'}
                                                         </span>
-                                                        <span className="text-sm font-medium text-ink mt-0.5 block num">
+                                                        <span className="text-sm font-black text-gray-900 dark:text-white mt-0.5 block">
                                                             {canViewProfit
                                                                 ? formatRupiah(activeSub.summary.net_profit)
                                                                 : `${activeSub.summary.total_qty || 0} item`}
@@ -1187,61 +1222,61 @@ export const DailySettlementPage = () => {
 
                                             <div className="overflow-x-auto">
                                                 {displayedOrders.length === 0 ? (
-                                                    <p className="p-8 text-center text-xs text-muted">{emptyMsg}</p>
+                                                    <p className="p-8 text-center text-xs text-gray-400">{emptyMsg}</p>
                                                 ) : (
                                                     <table className="w-full text-left text-xs">
-                                                        <thead className="bg-paper-3 text-muted border-b border-rule">
+                                                        <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
                                                             <tr>
-                                                                <th className="py-3 px-4 font-medium">No. Nota</th>
-                                                                <th className="py-3 px-4 font-medium">Jam</th>
-                                                                <th className="py-3 px-4 font-medium">Kasir</th>
-                                                                <th className="py-3 px-4 font-medium">Produk Dibeli</th>
-                                                                <th className="py-3 px-4 font-medium">Metode</th>
-                                                                <th className="py-3 px-4 font-medium text-right">
+                                                                <th className="py-3 px-4 font-semibold">No. Nota</th>
+                                                                <th className="py-3 px-4 font-semibold">Jam</th>
+                                                                <th className="py-3 px-4 font-semibold">Kasir</th>
+                                                                <th className="py-3 px-4 font-semibold">Produk Dibeli</th>
+                                                                <th className="py-3 px-4 font-semibold">Metode</th>
+                                                                <th className="py-3 px-4 font-semibold text-right">
                                                                     {activeTab === 'hvs' ? 'Total HVS' : activeTab === 'peci' ? 'Total Peci' : 'Total Utama'}
                                                                 </th>
-                                                                <th className="py-3 px-4 font-medium text-center">Aksi</th>
+                                                                <th className="py-3 px-4 font-semibold text-center">Aksi</th>
                                                             </tr>
                                                         </thead>
-                                                        <tbody className="divide-y divide-rule">
+                                                        <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                                             {displayedOrders.map((ord: any) => (
-                                                                <tr key={`${activeTab}-${ord.id}`} className="hover:bg-paper-3/60 transition-colors">
-                                                                    <td className="py-3 px-4 font-medium text-ink">
-                                                                        <div className="font-mono">{ord.order_number}</div>
+                                                                <tr key={`${activeTab}-${ord.id}`} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                                    <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
+                                                                        <div>{ord.order_number}</div>
                                                                         {ord.is_mixed_order && (
-                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-primary-soft text-primary text-xs font-medium num">
-                                                                                Nota Campur, Utuh {formatRupiah(ord.full_total_amount ?? ord.total_amount)}
+                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 text-[10px] font-semibold">
+                                                                                Nota Campur · Utuh {formatRupiah(ord.full_total_amount ?? ord.total_amount)}
                                                                             </span>
                                                                         )}
                                                                     </td>
-                                                                    <td className="py-3 px-4 text-muted num">
+                                                                    <td className="py-3 px-4 text-gray-500">
                                                                         {formatTime(ord.created_at)}
                                                                     </td>
-                                                                    <td className="py-3 px-4 text-ink-2 font-medium">
+                                                                    <td className="py-3 px-4 text-gray-700 dark:text-gray-300 font-medium">
                                                                         {ord.cashier_name || 'Admin'}
                                                                     </td>
-                                                                    <td className="py-3 px-4 max-w-xs truncate text-ink-2">
+                                                                    <td className="py-3 px-4 max-w-xs truncate text-gray-600 dark:text-gray-400">
                                                                         {ord.items && ord.items.length > 0
                                                                             ? ord.items.map((it: any) => `${it.product_name} (${it.quantity})`).join(', ')
                                                                             : '-'}
                                                                     </td>
                                                                     <td className="py-3 px-4">
-                                                                        <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                                                                        <span className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
                                                                             ord.payment_method === 'cash'
-                                                                                ? 'bg-success-bg text-success-ink'
-                                                                                : 'bg-primary-soft text-primary'
+                                                                                ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300'
+                                                                                : 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
                                                                         }`}>
-                                                                            {ord.payment_method === 'qris' ? 'QRIS' : ord.payment_method === 'cash' ? 'Tunai' : ord.payment_method}
+                                                                            {ord.payment_method}
                                                                         </span>
                                                                     </td>
-                                                                    <td className="py-3 px-4 font-medium text-right text-ink num">
+                                                                    <td className="py-3 px-4 font-bold text-right text-gray-900 dark:text-white">
                                                                         {formatRupiah(ord.group_total ?? ord.total_amount)}
                                                                     </td>
                                                                     <td className="py-3 px-4 text-center">
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => handleOpenReceiptModal(ord)}
-                                                                            className="px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary-soft rounded-lg transition-colors"
+                                                                            className="px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors"
                                                                         >
                                                                             Lihat Nota
                                                                         </button>
@@ -1256,6 +1291,7 @@ export const DailySettlementPage = () => {
                                     );
                                 })()}
 
+                                {/* Tab QRIS: Pending QRIS & QRIS Lunas Terpisah */}
                                 {activeTab === 'qris' && (() => {
                                     const qris = settlementData.qris || {
                                         pending_count: 0,
@@ -1276,21 +1312,21 @@ export const DailySettlementPage = () => {
                                     const renderBreakdownBadges = (ord: any) => {
                                         const breakdown = ord.group_breakdown || {};
                                         const entries = Object.entries(breakdown).filter(([, val]) => Number(val) > 0);
-                                        if (entries.length === 0) return <span className="text-muted">Utama</span>;
+                                        if (entries.length === 0) return <span className="text-gray-400">Utama</span>;
                                         return (
                                             <div className="flex flex-wrap gap-1">
                                                 {entries.map(([grp, amt]) => (
                                                     <span
                                                         key={grp}
-                                                        className={`px-2 py-0.5 rounded text-xs font-medium num ${
+                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
                                                             grp === 'hvs'
-                                                                ? 'bg-primary-soft text-primary'
+                                                                ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
                                                                 : grp === 'peci'
-                                                                ? 'bg-apricot-bg text-apricot-ink'
-                                                                : 'bg-paper-3 text-ink-2'
+                                                                ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                                                : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-gray-300'
                                                         }`}
                                                     >
-                                                        {grp === 'hvs' ? 'HVS' : grp === 'peci' ? 'Peci' : 'Utama'}: {formatRupiah(Number(amt))}
+                                                        {grp}: {formatRupiah(Number(amt))}
                                                     </span>
                                                 ))}
                                             </div>
@@ -1298,88 +1334,90 @@ export const DailySettlementPage = () => {
                                     };
 
                                     return (
-                                        <div className="divide-y divide-rule">
-                                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 bg-paper-3/60 text-xs">
-                                                <div className="p-3 rounded-lg bg-apricot-bg border border-apricot/40">
-                                                    <span className="text-apricot-ink font-medium block">QRIS Pending ({qris.pending_count})</span>
-                                                    <span className="text-sm font-medium text-apricot-ink mt-0.5 block num">
+                                        <div className="divide-y divide-slate-100 dark:divide-white/5">
+                                            {/* Ringkasan QRIS */}
+                                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 bg-slate-50/70 dark:bg-background-dark/40 text-xs">
+                                                <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50">
+                                                    <span className="text-amber-700 dark:text-amber-300 font-semibold block">QRIS Pending ({qris.pending_count})</span>
+                                                    <span className="text-sm font-black text-amber-800 dark:text-amber-200 mt-0.5 block">
                                                         {formatRupiah(qris.pending_amount || 0)}
                                                     </span>
                                                 </div>
-                                                <div className="p-3 rounded-lg bg-paper-2 border border-rule">
-                                                    <span className="text-muted block">Total QRIS Lunas ({qris.completed_count})</span>
-                                                    <span className="text-sm font-medium text-primary mt-0.5 block num">
+                                                <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                    <span className="text-gray-500 block">Total QRIS Lunas ({qris.completed_count})</span>
+                                                    <span className="text-sm font-black text-indigo-600 dark:text-indigo-400 mt-0.5 block">
                                                         {formatRupiah(qris.completed_amount || 0)}
                                                     </span>
                                                 </div>
-                                                <div className="p-3 rounded-lg bg-paper-2 border border-rule">
-                                                    <span className="text-muted block">QRIS Lunas Utama</span>
-                                                    <span className="text-sm font-medium text-ink mt-0.5 block num">
+                                                <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                    <span className="text-gray-500 block">QRIS Lunas Utama</span>
+                                                    <span className="text-sm font-black text-gray-900 dark:text-white mt-0.5 block">
                                                         {formatRupiah(qris.by_group?.utama?.completed || 0)}
                                                     </span>
                                                 </div>
-                                                <div className="p-3 rounded-lg bg-paper-2 border border-rule">
-                                                    <span className="text-muted block">QRIS Lunas HVS</span>
-                                                    <span className="text-sm font-medium text-primary mt-0.5 block num">
+                                                <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                    <span className="text-gray-500 block">QRIS Lunas HVS</span>
+                                                    <span className="text-sm font-black text-sky-600 dark:text-sky-400 mt-0.5 block">
                                                         {formatRupiah(qris.by_group?.hvs?.completed || 0)}
                                                     </span>
                                                 </div>
-                                                <div className="p-3 rounded-lg bg-paper-2 border border-rule">
-                                                    <span className="text-muted block">QRIS Lunas Peci</span>
-                                                    <span className="text-sm font-medium text-apricot-ink mt-0.5 block num">
+                                                <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                    <span className="text-gray-500 block">QRIS Lunas Peci</span>
+                                                    <span className="text-sm font-black text-amber-600 dark:text-amber-400 mt-0.5 block">
                                                         {formatRupiah(qris.by_group?.peci?.completed || 0)}
                                                     </span>
                                                 </div>
                                             </div>
 
+                                            {/* Bagian 1: Pending QRIS */}
                                             <div>
-                                                <div className="px-4 py-3 bg-apricot-bg/50 flex flex-wrap items-center justify-between gap-2">
+                                                <div className="px-4 py-3 bg-amber-50/50 dark:bg-amber-950/15 flex items-center justify-between">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="material-symbols-outlined text-[18px] text-apricot-ink">hourglass_top</span>
-                                                        <h4 className="text-xs font-medium text-ink">
+                                                        <span className="material-symbols-outlined text-[18px] text-amber-600">hourglass_top</span>
+                                                        <h4 className="text-xs font-bold text-gray-900 dark:text-white">
                                                             Antrean Pending QRIS ({pendingOrders.length})
                                                         </h4>
                                                     </div>
-                                                    <span className="text-xs text-apricot-ink">
+                                                    <span className="text-[11px] text-amber-700 dark:text-amber-300">
                                                         Klik Uang Masuk &amp; Lunas setelah dana masuk ke rekening QRIS
                                                     </span>
                                                 </div>
                                                 <div className="overflow-x-auto">
                                                     {pendingOrders.length === 0 ? (
-                                                        <p className="p-6 text-center text-xs text-muted">
+                                                        <p className="p-6 text-center text-xs text-gray-400">
                                                             Tidak ada transaksi QRIS yang masih pending pada tanggal ini.
                                                         </p>
                                                     ) : (
                                                         <table className="w-full text-left text-xs">
-                                                            <thead className="bg-paper-3 text-muted border-b border-rule">
+                                                            <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
                                                                 <tr>
-                                                                    <th className="py-3 px-4 font-medium">No. Nota</th>
-                                                                    <th className="py-3 px-4 font-medium">Jam</th>
-                                                                    <th className="py-3 px-4 font-medium">Kasir</th>
-                                                                    <th className="py-3 px-4 font-medium">Produk Dibeli</th>
-                                                                    <th className="py-3 px-4 font-medium">Kelompok Kas</th>
-                                                                    <th className="py-3 px-4 font-medium text-right">Total QRIS</th>
-                                                                    <th className="py-3 px-4 font-medium text-center">Aksi</th>
+                                                                    <th className="py-3 px-4 font-semibold">No. Nota</th>
+                                                                    <th className="py-3 px-4 font-semibold">Jam</th>
+                                                                    <th className="py-3 px-4 font-semibold">Kasir</th>
+                                                                    <th className="py-3 px-4 font-semibold">Produk Dibeli</th>
+                                                                    <th className="py-3 px-4 font-semibold">Kelompok Kas</th>
+                                                                    <th className="py-3 px-4 font-semibold text-right">Total QRIS</th>
+                                                                    <th className="py-3 px-4 font-semibold text-center">Aksi</th>
                                                                 </tr>
                                                             </thead>
-                                                            <tbody className="divide-y divide-rule">
+                                                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                                                 {pendingOrders.map((ord: any) => (
-                                                                    <tr key={`qris-pending-${ord.id}`} className="bg-apricot-bg/25 hover:bg-apricot-bg/45 transition-colors">
-                                                                        <td className="py-3 px-4 font-medium text-ink">
-                                                                            <div className="font-mono">{ord.order_number}</div>
-                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-apricot-bg text-apricot-ink text-xs font-medium">
-                                                                                Pending
+                                                                    <tr key={`qris-pending-${ord.id}`} className="bg-amber-50/20 dark:bg-amber-950/10 hover:bg-amber-50/50 dark:hover:bg-white/5 transition-colors">
+                                                                        <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
+                                                                            <div>{ord.order_number}</div>
+                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 text-[10px] font-bold">
+                                                                                PENDING
                                                                             </span>
                                                                         </td>
-                                                                        <td className="py-3 px-4 text-muted num">{formatTime(ord.created_at)}</td>
-                                                                        <td className="py-3 px-4 text-ink-2 font-medium">{ord.cashier_name || 'Kasir'}</td>
-                                                                        <td className="py-3 px-4 max-w-xs truncate text-ink-2">
+                                                                        <td className="py-3 px-4 text-gray-500">{formatTime(ord.created_at)}</td>
+                                                                        <td className="py-3 px-4 text-gray-700 dark:text-gray-300 font-medium">{ord.cashier_name || 'Kasir'}</td>
+                                                                        <td className="py-3 px-4 max-w-xs truncate text-gray-600 dark:text-gray-400">
                                                                             {ord.items && ord.items.length > 0
                                                                                 ? ord.items.map((it: any) => `${it.product_name} (${it.quantity})`).join(', ')
                                                                                 : '-'}
                                                                         </td>
                                                                         <td className="py-3 px-4">{renderBreakdownBadges(ord)}</td>
-                                                                        <td className="py-3 px-4 font-medium text-right text-apricot-ink num">
+                                                                        <td className="py-3 px-4 font-black text-right text-amber-700 dark:text-amber-300">
                                                                             {formatRupiah(ord.total_amount)}
                                                                         </td>
                                                                         <td className="py-3 px-4">
@@ -1390,15 +1428,15 @@ export const DailySettlementPage = () => {
                                                                                             type="button"
                                                                                             disabled={qrisActionId === ord.id}
                                                                                             onClick={() => handleConfirmQrisPayment(ord)}
-                                                                                            className="px-2.5 py-1.5 rounded-lg bg-success text-paper text-xs font-medium disabled:opacity-55"
+                                                                                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm disabled:opacity-50"
                                                                                         >
-                                                                                            {qrisActionId === ord.id ? 'Memproses…' : 'Uang Masuk & Lunas'}
+                                                                                            {qrisActionId === ord.id ? 'Memproses...' : 'Uang Masuk & Lunas'}
                                                                                         </button>
                                                                                         <button
                                                                                             type="button"
                                                                                             disabled={qrisActionId === ord.id}
                                                                                             onClick={() => setPendingCancelQris(ord)}
-                                                                                            className="px-2.5 py-1.5 rounded-lg bg-danger-bg text-danger-ink border border-danger/30 text-xs font-medium disabled:opacity-55"
+                                                                                            className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300 text-[11px] font-bold disabled:opacity-50"
                                                                                         >
                                                                                             Batalkan
                                                                                         </button>
@@ -1407,7 +1445,7 @@ export const DailySettlementPage = () => {
                                                                                 <button
                                                                                     type="button"
                                                                                     onClick={() => handleOpenReceiptModal(ord)}
-                                                                                    className="px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary-soft rounded-lg transition-colors"
+                                                                                    className="px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors"
                                                                                 >
                                                                                     Lihat Nota
                                                                                 </button>
@@ -1421,58 +1459,59 @@ export const DailySettlementPage = () => {
                                                 </div>
                                             </div>
 
+                                            {/* Bagian 2: QRIS Sudah Lunas */}
                                             <div>
-                                                <div className="px-4 py-3 bg-primary-soft/45 flex items-center justify-between">
+                                                <div className="px-4 py-3 bg-indigo-50/40 dark:bg-indigo-950/15 flex items-center justify-between">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="material-symbols-outlined text-[18px] text-primary">verified</span>
-                                                        <h4 className="text-xs font-medium text-ink">
+                                                        <span className="material-symbols-outlined text-[18px] text-indigo-600">verified</span>
+                                                        <h4 className="text-xs font-bold text-gray-900 dark:text-white">
                                                             Riwayat Pembayaran QRIS Lunas ({completedOrders.length})
                                                         </h4>
                                                     </div>
                                                 </div>
                                                 <div className="overflow-x-auto">
                                                     {completedOrders.length === 0 ? (
-                                                        <p className="p-6 text-center text-xs text-muted">
+                                                        <p className="p-6 text-center text-xs text-gray-400">
                                                             Belum ada transaksi QRIS yang dilunasi pada tanggal ini.
                                                         </p>
                                                     ) : (
                                                         <table className="w-full text-left text-xs">
-                                                            <thead className="bg-paper-3 text-muted border-b border-rule">
+                                                            <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
                                                                 <tr>
-                                                                    <th className="py-3 px-4 font-medium">No. Nota</th>
-                                                                    <th className="py-3 px-4 font-medium">Jam</th>
-                                                                    <th className="py-3 px-4 font-medium">Kasir</th>
-                                                                    <th className="py-3 px-4 font-medium">Produk Dibeli</th>
-                                                                    <th className="py-3 px-4 font-medium">Kelompok Kas</th>
-                                                                    <th className="py-3 px-4 font-medium text-right">Total QRIS</th>
-                                                                    <th className="py-3 px-4 font-medium text-center">Aksi</th>
+                                                                    <th className="py-3 px-4 font-semibold">No. Nota</th>
+                                                                    <th className="py-3 px-4 font-semibold">Jam</th>
+                                                                    <th className="py-3 px-4 font-semibold">Kasir</th>
+                                                                    <th className="py-3 px-4 font-semibold">Produk Dibeli</th>
+                                                                    <th className="py-3 px-4 font-semibold">Kelompok Kas</th>
+                                                                    <th className="py-3 px-4 font-semibold text-right">Total QRIS</th>
+                                                                    <th className="py-3 px-4 font-semibold text-center">Aksi</th>
                                                                 </tr>
                                                             </thead>
-                                                            <tbody className="divide-y divide-rule">
+                                                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                                                 {completedOrders.map((ord: any) => (
-                                                                    <tr key={`qris-done-${ord.id}`} className="hover:bg-paper-3/60 transition-colors">
-                                                                        <td className="py-3 px-4 font-medium text-ink">
-                                                                            <div className="font-mono">{ord.order_number}</div>
-                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-success-bg text-success-ink text-xs font-medium">
-                                                                                Lunas
+                                                                    <tr key={`qris-done-${ord.id}`} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                                        <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
+                                                                            <div>{ord.order_number}</div>
+                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 text-[10px] font-bold">
+                                                                                LUNAS
                                                                             </span>
                                                                         </td>
-                                                                        <td className="py-3 px-4 text-muted num">{formatTime(ord.created_at)}</td>
-                                                                        <td className="py-3 px-4 text-ink-2 font-medium">{ord.cashier_name || 'Kasir'}</td>
-                                                                        <td className="py-3 px-4 max-w-xs truncate text-ink-2">
+                                                                        <td className="py-3 px-4 text-gray-500">{formatTime(ord.created_at)}</td>
+                                                                        <td className="py-3 px-4 text-gray-700 dark:text-gray-300 font-medium">{ord.cashier_name || 'Kasir'}</td>
+                                                                        <td className="py-3 px-4 max-w-xs truncate text-gray-600 dark:text-gray-400">
                                                                             {ord.items && ord.items.length > 0
                                                                                 ? ord.items.map((it: any) => `${it.product_name} (${it.quantity})`).join(', ')
                                                                                 : '-'}
                                                                         </td>
                                                                         <td className="py-3 px-4">{renderBreakdownBadges(ord)}</td>
-                                                                        <td className="py-3 px-4 font-medium text-right text-primary num">
+                                                                        <td className="py-3 px-4 font-bold text-right text-indigo-600 dark:text-indigo-400">
                                                                             {formatRupiah(ord.total_amount)}
                                                                         </td>
                                                                         <td className="py-3 px-4 text-center">
                                                                             <button
                                                                                 type="button"
                                                                                 onClick={() => handleOpenReceiptModal(ord)}
-                                                                                className="px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary-soft rounded-lg transition-colors"
+                                                                                className="px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors"
                                                                             >
                                                                                 Lihat Nota
                                                                             </button>
@@ -1488,48 +1527,49 @@ export const DailySettlementPage = () => {
                                     );
                                 })()}
 
+                                {/* Tab 2: Tabel Pengeluaran Kasir */}
                                 {activeTab === 'expenses' && (
                                     <div className="overflow-x-auto">
                                         {settlementData.expenses.length === 0 ? (
-                                            <p className="p-8 text-center text-xs text-muted">Tidak ada pengeluaran kas tercatat pada tanggal ini.</p>
+                                            <p className="p-8 text-center text-xs text-gray-400">Tidak ada pengeluaran kas tercatat pada tanggal ini.</p>
                                         ) : (
                                             <table className="w-full text-left text-xs">
-                                                <thead className="bg-paper-3 text-muted border-b border-rule">
+                                                <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
                                                     <tr>
-                                                        <th className="py-3 px-4 font-medium">Jam</th>
-                                                        <th className="py-3 px-4 font-medium">Kasir</th>
-                                                        <th className="py-3 px-4 font-medium">Kategori</th>
-                                                        <th className="py-3 px-4 font-medium">Keterangan / Keperluan</th>
-                                                        <th className="py-3 px-4 font-medium text-right">Nominal</th>
+                                                        <th className="py-3 px-4 font-semibold">Jam</th>
+                                                        <th className="py-3 px-4 font-semibold">Kasir</th>
+                                                        <th className="py-3 px-4 font-semibold">Kategori</th>
+                                                        <th className="py-3 px-4 font-semibold">Keterangan / Keperluan</th>
+                                                        <th className="py-3 px-4 font-semibold text-right">Nominal</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-rule">
+                                                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                                     {settlementData.expenses.map((exp: any) => (
-                                                        <tr key={exp.id} className="hover:bg-paper-3/60 transition-colors">
-                                                            <td className="py-3 px-4 text-muted num">
+                                                        <tr key={exp.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                            <td className="py-3 px-4 text-gray-500">
                                                                 {exp.created_at ? formatTime(exp.created_at) : '-'}
                                                             </td>
-                                                            <td className="py-3 px-4 font-medium text-ink-2">
+                                                            <td className="py-3 px-4 font-medium text-gray-700 dark:text-gray-300">
                                                                 {exp.user_name || 'Kasir'}
                                                             </td>
                                                             <td className="py-3 px-4">
-                                                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-paper-3 border border-rule text-ink">
+                                                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-background-dark border border-slate-200 dark:border-[#282839]">
                                                                     {exp.category}
                                                                 </span>
                                                                 {exp.cash_source && exp.cash_source !== 'utama' && (
-                                                                    <span className={`ml-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${
+                                                                    <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                                                                         exp.cash_source === 'hvs'
-                                                                            ? 'bg-primary-soft text-primary'
-                                                                            : 'bg-apricot-bg text-apricot-ink'
+                                                                            ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                                                                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
                                                                     }`}>
-                                                                        Kas {exp.cash_source === 'hvs' ? 'HVS' : 'Peci'}
+                                                                        Kas {exp.cash_source}
                                                                     </span>
                                                                 )}
                                                             </td>
-                                                            <td className="py-3 px-4 text-ink">
+                                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-200">
                                                                 {exp.description || '-'}
                                                             </td>
-                                                            <td className="py-3 px-4 font-medium text-right text-danger-ink num">
+                                                            <td className="py-3 px-4 font-bold text-right text-red-600 dark:text-red-400">
                                                                 {formatRupiah(exp.amount)}
                                                             </td>
                                                         </tr>
@@ -1540,45 +1580,46 @@ export const DailySettlementPage = () => {
                                     </div>
                                 )}
 
+                                {/* Tab 3: Tabel Riwayat Shift */}
                                 {activeTab === 'shifts' && (
                                     <div className="overflow-x-auto">
                                         {settlementData.shifts.length === 0 ? (
-                                            <p className="p-8 text-center text-xs text-muted">Tidak ada data shift kasir pada tanggal ini.</p>
+                                            <p className="p-8 text-center text-xs text-gray-400">Tidak ada data shift kasir pada tanggal ini.</p>
                                         ) : (
                                             <table className="w-full text-left text-xs">
-                                                <thead className="bg-paper-3 text-muted border-b border-rule">
+                                                <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
                                                     <tr>
-                                                        <th className="py-3 px-4 font-medium">Kasir</th>
-                                                        <th className="py-3 px-4 font-medium">Waktu Buka</th>
-                                                        <th className="py-3 px-4 font-medium">Waktu Tutup</th>
-                                                        <th className="py-3 px-4 font-medium">Modal Awal</th>
-                                                        <th className="py-3 px-4 font-medium">Kas Akhir</th>
-                                                        <th className="py-3 px-4 font-medium">Status</th>
+                                                        <th className="py-3 px-4 font-semibold">Kasir</th>
+                                                        <th className="py-3 px-4 font-semibold">Waktu Buka</th>
+                                                        <th className="py-3 px-4 font-semibold">Waktu Tutup</th>
+                                                        <th className="py-3 px-4 font-semibold">Modal Awal</th>
+                                                        <th className="py-3 px-4 font-semibold">Kas Akhir</th>
+                                                        <th className="py-3 px-4 font-semibold">Status</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-rule">
+                                                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                                     {settlementData.shifts.map((s: any) => (
-                                                        <tr key={s.id} className="hover:bg-paper-3/60 transition-colors">
-                                                            <td className="py-3 px-4 font-medium text-ink">
+                                                        <tr key={s.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                            <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
                                                                 {s.user_name || 'Kasir'}
                                                             </td>
-                                                            <td className="py-3 px-4 text-muted num">
+                                                            <td className="py-3 px-4 text-gray-500">
                                                                 {new Date(s.started_at).toLocaleTimeString('id-ID')}
                                                             </td>
-                                                            <td className="py-3 px-4 text-muted num">
+                                                            <td className="py-3 px-4 text-gray-500">
                                                                 {s.ended_at ? new Date(s.ended_at).toLocaleTimeString('id-ID') : '-'}
                                                             </td>
-                                                            <td className="py-3 px-4 font-medium text-ink num">
+                                                            <td className="py-3 px-4 font-semibold">
                                                                 {formatRupiah(s.opening_cash)}
                                                             </td>
-                                                            <td className="py-3 px-4 font-medium text-ink num">
+                                                            <td className="py-3 px-4 font-semibold">
                                                                 {s.closing_cash !== null ? formatRupiah(s.closing_cash) : '-'}
                                                             </td>
                                                             <td className="py-3 px-4">
-                                                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                                                                <span className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
                                                                     s.status === 'open'
-                                                                        ? 'bg-apricot-bg text-apricot-ink'
-                                                                        : 'bg-success-bg text-success-ink'
+                                                                        ? 'bg-amber-100 text-amber-700'
+                                                                        : 'bg-green-100 text-green-700'
                                                                 }`}>
                                                                     {s.status === 'open' ? 'Sedang Aktif' : 'Sudah Ditutup'}
                                                                 </span>
@@ -1596,22 +1637,25 @@ export const DailySettlementPage = () => {
                 </div>
             </div>
 
+            {/* Modal Konfirmasi Pembatalan QRIS Pending */}
             {pendingCancelQris && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-shade/70 p-4"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
                     role="dialog"
                     aria-modal="true"
                     aria-label="Konfirmasi Batalkan QRIS Pending"
                 >
-                    <div className="bg-paper-2 w-full max-w-md rounded-xl border border-rule p-5 space-y-4">
+                    <div className="bg-white dark:bg-surface-dark w-full max-w-md rounded-2xl border border-slate-200 dark:border-[#282839] shadow-2xl p-5 space-y-4">
                         <div className="flex items-start gap-3">
-                            <span className="material-symbols-outlined text-[22px] text-danger shrink-0 mt-0.5">warning</span>
+                            <div className="size-10 rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                <span className="material-symbols-outlined text-[22px]">warning</span>
+                            </div>
                             <div>
-                                <h3 className="font-display text-sm font-medium text-ink">
+                                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
                                     Batalkan Transaksi QRIS Pending #{pendingCancelQris.order_number}?
                                 </h3>
-                                <p className="text-xs text-muted mt-1 leading-relaxed">
-                                    Pesanan sebesar <strong className="num">{formatRupiah(pendingCancelQris.total_amount)}</strong> akan ditandai batal dan seluruh stok produk otomatis dikembalikan.
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                                    Pesanan sebesar <strong>{formatRupiah(pendingCancelQris.total_amount)}</strong> akan ditandai batal dan seluruh stok produk otomatis dikembalikan.
                                 </p>
                             </div>
                         </div>
@@ -1620,7 +1664,7 @@ export const DailySettlementPage = () => {
                                 type="button"
                                 disabled={Boolean(qrisActionId)}
                                 onClick={() => setPendingCancelQris(null)}
-                                className="px-4 h-9 rounded-lg border border-rule text-xs font-medium text-ink-2 hover:bg-paper-3 transition-colors"
+                                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-[#282839] text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5"
                             >
                                 Tutup
                             </button>
@@ -1628,9 +1672,9 @@ export const DailySettlementPage = () => {
                                 type="button"
                                 disabled={Boolean(qrisActionId)}
                                 onClick={handleCancelPendingQris}
-                                className="px-4 h-9 rounded-lg bg-danger text-paper text-xs font-medium disabled:opacity-55"
+                                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
                             >
-                                {qrisActionId === pendingCancelQris.id ? 'Membatalkan…' : 'Ya, Batalkan & Kembalikan Stok'}
+                                {qrisActionId === pendingCancelQris.id ? 'Membatalkan...' : 'Ya, Batalkan & Kembalikan Stok'}
                             </button>
                         </div>
                     </div>

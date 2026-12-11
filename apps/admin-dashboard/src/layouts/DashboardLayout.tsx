@@ -12,7 +12,7 @@ const DashboardLayout = () => {
     const toggleSidebar = () => setIsSidebarOpen(prev => !prev);
 
     return (
-        <div className="flex h-dvh w-full overflow-x-clip bg-paper text-ink print:h-auto print:overflow-visible print:block">
+        <div className="flex h-screen w-full overflow-hidden bg-background-light dark:bg-background-dark print:h-auto print:overflow-visible print:block">
             {/* Sidebar */}
             <div className="print:hidden">
                 <Sidebar
@@ -24,6 +24,7 @@ const DashboardLayout = () => {
             {/* Main Content */}
             <main className="flex-1 h-full overflow-y-auto relative flex flex-col print:h-auto print:overflow-visible print:block print:static">
                 <div className="h-full w-full print:h-auto print:overflow-visible print:block">
+                    {/* Page Content */}
                     <Outlet context={{ toggleSidebar }} />
                 </div>
             </main>

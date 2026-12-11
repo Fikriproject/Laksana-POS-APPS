@@ -78,13 +78,13 @@ const UserFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing }: Us
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-shade/70">
-            <div className="bg-paper-2 border border-rule rounded-2xl w-full max-w-lg transition-colors">
-                <div className="p-6 border-b border-rule flex justify-between items-center">
-                    <h2 className="font-display text-xl font-medium text-ink">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <div className="bg-white dark:bg-[#1c1c27] border border-slate-200 dark:border-[#282839] rounded-xl w-full max-w-lg shadow-2xl transition-colors">
+                <div className="p-6 border-b border-slate-200 dark:border-[#282839] flex justify-between items-center">
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                         {isEditing ? 'Edit Pengguna' : 'Tambah Pengguna Baru'}
                     </h2>
-                    <button onClick={onClose} className="text-muted hover:text-ink transition-colors">
+                    <button onClick={onClose} className="text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white transition-colors">
                         <span className="material-symbols-outlined">close</span>
                     </button>
                 </div>
@@ -92,33 +92,33 @@ const UserFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing }: Us
                 <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="col-span-2">
-                            <label className="block text-xs font-semibold text-muted mb-1">Nama Lengkap</label>
+                            <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1">Nama Lengkap</label>
                             <input
                                 type="text"
                                 required
                                 value={formData.full_name}
                                 onChange={e => setFormData({ ...formData, full_name: e.target.value })}
-                                className="dusk-input py-2.5"
+                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-muted mb-1">Username</label>
+                            <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1">Username</label>
                             <input
                                 type="text"
                                 required
                                 value={formData.username}
                                 onChange={e => setFormData({ ...formData, username: e.target.value })}
-                                className="dusk-input py-2.5"
+                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-muted mb-1">Peran (Role)</label>
+                            <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1">Peran (Role)</label>
                             <select
                                 value={formData.role}
                                 onChange={e => setFormData({ ...formData, role: e.target.value })}
-                                className="dusk-input py-2.5"
+                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
                             >
                                 <option value="cashier">Kasir</option>
                                 <option value="manager">Manajer</option>
@@ -127,32 +127,32 @@ const UserFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing }: Us
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-muted mb-1">ID Karyawan</label>
+                            <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1">ID Karyawan</label>
                             <input
                                 type="text"
                                 value={formData.employee_id}
                                 onChange={e => setFormData({ ...formData, employee_id: e.target.value })}
-                                className="dusk-input py-2.5 tabular-nums"
+                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
                                 placeholder="Cth: EMP001"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-muted mb-1">Email (Opsional)</label>
+                            <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1">Email (Opsional)</label>
                             <input
                                 type="email"
                                 value={formData.email}
                                 onChange={e => setFormData({ ...formData, email: e.target.value })}
-                                className="dusk-input py-2.5"
+                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
                             />
                         </div>
 
                         <div className="col-span-2">
-                            <div className="h-px bg-rule my-2" />
+                            <div className="h-px bg-slate-200 dark:bg-[#282839] my-2" />
                         </div>
 
                         <div className="col-span-2">
-                            <label className="block text-xs font-semibold text-muted mb-1">
+                            <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1">
                                 {isEditing ? 'Password Baru (Kosongkan jika tidak ubah)' : 'Password'}
                             </label>
                             <input
@@ -160,23 +160,23 @@ const UserFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing }: Us
                                 required={!isEditing}
                                 value={formData.password}
                                 onChange={e => setFormData({ ...formData, password: e.target.value })}
-                                className="dusk-input py-2.5"
+                                className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary transition-colors"
                             />
                         </div>
 
                         {formData.role === 'cashier' && (
                             <div className="col-span-2">
-                                <label className="block text-xs font-semibold text-muted mb-1">PIN Akses (4 Digit)</label>
+                                <label className="block text-xs font-bold text-gray-500 dark:text-[#9d9db9] uppercase mb-1">PIN Akses (4 Digit)</label>
                                 <input
                                     type="text"
                                     maxLength={4}
                                     pattern="\d{4}"
                                     value={formData.pin_code}
                                     onChange={e => setFormData({ ...formData, pin_code: e.target.value.replace(/\D/g, '') })}
-                                    className="dusk-input py-2.5 tracking-[0.5em] tabular-nums text-center"
+                                    className="w-full bg-gray-50 dark:bg-[#111118] border border-slate-200 dark:border-[#282839] rounded-lg px-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:border-primary tracking-[0.5em] font-mono text-center transition-colors"
                                     placeholder="----"
                                 />
-                                <p className="text-xs text-muted mt-1">Digunakan untuk login cepat di POS Terminal.</p>
+                                <p className="text-xs text-gray-500 dark:text-[#585870] mt-1">Digunakan untuk login cepat di POS Terminal.</p>
                             </div>
                         )}
                     </div>
@@ -185,16 +185,16 @@ const UserFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing }: Us
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 text-muted hover:text-ink transition-colors text-sm font-medium"
+                            className="px-4 py-2 text-gray-500 dark:text-[#9d9db9] hover:text-gray-900 dark:hover:text-white transition-colors"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="dusk-btn-primary px-6 py-2 min-h-0 text-sm"
+                            className="px-6 py-2 bg-primary text-white font-bold rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
                         >
-                            {submitting ? 'Menyimpan…' : 'Simpan'}
+                            {submitting ? 'Menyimpan...' : 'Simpan'}
                         </button>
                     </div>
                 </form>

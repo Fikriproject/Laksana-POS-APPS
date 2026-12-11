@@ -65,11 +65,11 @@ const PrintableReceipt: React.FC<PrintableReceiptProps> = ({ order, className = 
                     style={copyIdx < copyLabels.length - 1 ? { pageBreakAfter: 'always' } : undefined}
                 >
                     <div className="text-center mb-3">
-                        <h2 className="font-bold text-lg sm:text-xl">{printerConfig.storeName || 'Kasir Laksana'}</h2>
+                        <h2 className="font-bold text-lg sm:text-xl uppercase">{printerConfig.storeName || 'KASIR LAKSANA'}</h2>
                         {printerConfig.storeAddress && <p className="text-xs sm:text-sm">{printerConfig.storeAddress}</p>}
                         {printerConfig.storePhone && <p className="text-xs sm:text-sm">Telp: {printerConfig.storePhone}</p>}
                         {copyLabel && (
-                            <p className="text-[10px] font-bold mt-1 border border-black inline-block px-2 py-0.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider mt-1 border border-black inline-block px-2 py-0.5">
                                 {copyLabel}
                             </p>
                         )}
@@ -102,7 +102,7 @@ const PrintableReceipt: React.FC<PrintableReceiptProps> = ({ order, className = 
                                     <span>
                                         {item.quantity} {item.unit_name && item.unit_name !== 'pcs' ? item.unit_name : 'x'} {formatRupiah(Number(item.unit_price || item.price || 0))}
                                         {item.price_tier && item.price_tier !== 'retail' ? (
-                                            <span className="text-[10px] ml-1 text-gray-700">({item.price_tier})</span>
+                                            <span className="text-[10px] ml-1 uppercase text-gray-700">({item.price_tier})</span>
                                         ) : null}
                                     </span>
                                     <span>{formatRupiah(Number(item.subtotal))}</span>
@@ -148,9 +148,9 @@ const PrintableReceipt: React.FC<PrintableReceiptProps> = ({ order, className = 
                             </>
                         )}
                         {order.payment_method && (
-                            <div className="flex justify-between mt-1 text-xs">
+                            <div className="flex justify-between mt-1 text-xs uppercase">
                                 <span>Metode</span>
-                                <span>{String(order.payment_method).toUpperCase()}</span>
+                                <span>{order.payment_method}</span>
                             </div>
                         )}
                     </div>

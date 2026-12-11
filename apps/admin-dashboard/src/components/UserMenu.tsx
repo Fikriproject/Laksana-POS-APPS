@@ -8,6 +8,7 @@ export const UserMenu: React.FC = () => {
     const menuRef = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
 
+    // Tutup saat klik di luar popover
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -32,10 +33,10 @@ export const UserMenu: React.FC = () => {
             : 'Kasir';
 
     const roleBadgeColor = user?.role === 'admin'
-        ? 'bg-primary-soft text-primary border-primary/25'
+        ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20'
         : user?.role === 'manager'
-            ? 'bg-apricot-bg text-apricot-ink border-apricot/25'
-            : 'bg-success-bg text-success-ink border-success/25';
+            ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
+            : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
 
     const initials = (user?.full_name || user?.username || 'U')
         .split(' ')
@@ -46,75 +47,81 @@ export const UserMenu: React.FC = () => {
 
     return (
         <div className="relative shrink-0" ref={menuRef}>
+            {/* User Trigger Button */}
             <button
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
-                className={`flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border transition-colors text-left ${
+                className={`flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border transition-all text-left ${
                     isOpen
-                        ? 'border-primary bg-primary-soft'
-                        : 'border-rule bg-paper-2 hover:bg-paper-3'
+                        ? 'border-primary bg-primary/10 shadow-sm'
+                        : 'border-slate-200 dark:border-[#282839] bg-white dark:bg-surface-dark hover:bg-slate-50 dark:hover:bg-white/5'
                 }`}
                 title={`Login sebagai: ${user?.full_name || 'Pengguna'}`}
             >
-                <div className="size-7 rounded-md bg-primary-soft text-primary flex items-center justify-center font-medium text-xs shrink-0 border border-primary/20">
+                <div className="size-8 rounded-lg bg-primary/10 text-primary dark:text-indigo-400 flex items-center justify-center font-black text-xs shrink-0 border border-primary/20">
                     {initials}
                 </div>
                 <div className="hidden md:flex flex-col text-left pr-1">
-                    <span className="text-xs font-medium text-ink truncate max-w-[120px]">
+                    <span className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[120px]">
                         {user?.full_name || 'Pengguna'}
                     </span>
-                    <span className="text-[11px] text-muted font-normal">
+                    <span className="text-[10px] text-gray-400 font-medium">
                         {roleName}
                     </span>
                 </div>
-                <span className="material-symbols-outlined text-muted text-[18px] hidden sm:inline">
+                <span className="material-symbols-outlined text-gray-400 text-[18px] hidden sm:inline">
                     {isOpen ? 'expand_less' : 'expand_more'}
                 </span>
             </button>
 
+            {/* Popover Dropdown */}
             {isOpen && (
-                <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-paper-2 border border-rule rounded-xl py-1 z-50 motion-safe:animate-fade-in motion-reduce:animate-none divide-y divide-rule">
+                <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl shadow-2xl py-2 z-50 animate-fade-in divide-y divide-slate-100 dark:divide-[#282839]">
+                    {/* Header Profil */}
                     <div className="p-4 flex items-center gap-3">
-                        <div className="size-11 rounded-lg bg-primary text-primary-ink flex items-center justify-center font-display font-medium text-base shrink-0">
+                        <div className="size-12 rounded-xl bg-gradient-to-br from-primary to-indigo-600 text-white flex items-center justify-center font-black text-base shadow-md shadow-primary/25 shrink-0">
                             {initials}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <h4 className="text-sm font-medium text-ink truncate">
+                            <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">
                                 {user?.full_name || 'Pengguna Toko'}
                             </h4>
-                            <p className="text-xs text-muted truncate">
+                            <p className="text-xs text-gray-400 truncate">
                                 @{user?.username || 'user'}
                             </p>
-                            <div className="mt-1.5 flex items-center gap-2">
-                                <span className={`text-xs font-medium px-2 py-0.5 rounded-md border ${roleBadgeColor}`}>
+                            <div className="mt-1 flex items-center gap-1.5">
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${roleBadgeColor}`}>
                                     {roleName}
                                 </span>
-                                <span className="text-xs text-success-ink font-medium">
+                                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                                    <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                                     Aktif
                                 </span>
                             </div>
                         </div>
                     </div>
 
-                    <div className="p-3 text-xs space-y-1.5 text-ink-2">
+                    {/* Informasi Akun */}
+                    <div className="p-3 text-xs space-y-1.5 text-gray-600 dark:text-gray-300">
                         {user?.employee_id && (
-                            <div className="flex items-center justify-between px-1">
-                                <span className="text-muted">ID Karyawan</span>
-                                <span className="font-medium text-ink num">{user.employee_id}</span>
+                            <div className="flex items-center justify-between text-[11px] px-1">
+                                <span className="text-gray-400">ID Karyawan:</span>
+                                <span className="font-semibold text-gray-700 dark:text-gray-200">{user.employee_id}</span>
                             </div>
                         )}
                         {user?.email && (
-                            <div className="flex items-center justify-between px-1">
-                                <span className="text-muted">Email</span>
-                                <span className="font-medium text-ink truncate max-w-[170px]">{user.email}</span>
+                            <div className="flex items-center justify-between text-[11px] px-1">
+                                <span className="text-gray-400">Email:</span>
+                                <span className="font-semibold text-gray-700 dark:text-gray-200 truncate max-w-[170px]">{user.email}</span>
                             </div>
                         )}
-                        <div className="flex items-center justify-between px-1">
-                            <span className="text-muted">Sistem</span>
-                            <span className="font-medium text-ink">Laksana POS</span>
+                        <div className="flex items-center justify-between text-[11px] px-1">
+                            <span className="text-gray-400">Sistem Aplikasi:</span>
+                            <span className="font-semibold text-gray-700 dark:text-gray-200">Laksana POS</span>
                         </div>
                     </div>
 
+                    {/* Menu Aksi */}
                     <div className="p-2 space-y-1">
                         {(user?.role === 'admin' || hasPermission('users.manage')) && (
                             <button
@@ -123,7 +130,7 @@ export const UserMenu: React.FC = () => {
                                     setIsOpen(false);
                                     navigate('/profile?tab=management');
                                 }}
-                                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-success-ink hover:bg-success-bg transition-colors"
+                                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors"
                             >
                                 <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
                                 <span>Kelola Karyawan & Hak Akses</span>
@@ -136,7 +143,7 @@ export const UserMenu: React.FC = () => {
                                 setIsOpen(false);
                                 navigate('/profile');
                             }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-ink hover:bg-paper-3 transition-colors"
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
                         >
                             <span className="material-symbols-outlined text-[18px] text-primary">account_circle</span>
                             <span>Profil Pengguna</span>
@@ -148,9 +155,9 @@ export const UserMenu: React.FC = () => {
                                 setIsOpen(false);
                                 navigate('/settings/printer');
                             }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-ink hover:bg-paper-3 transition-colors"
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
                         >
-                            <span className="material-symbols-outlined text-[18px] text-muted">print</span>
+                            <span className="material-symbols-outlined text-[18px] text-gray-400">print</span>
                             <span>Pengaturan Printer</span>
                         </button>
 
@@ -160,9 +167,9 @@ export const UserMenu: React.FC = () => {
                                 setIsOpen(false);
                                 logout();
                             }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-danger-ink hover:bg-danger-bg transition-colors"
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                         >
-                            <span className="material-symbols-outlined text-[18px]">logout</span>
+                            <span className="material-symbols-outlined text-[18px] text-red-500">logout</span>
                             <span>Keluar Akun</span>
                         </button>
                     </div>

@@ -8,6 +8,7 @@ import {
 } from 'recharts';
 
 import { formatRupiah } from '../utils/format';
+import { useTheme } from '../context/ThemeContext';
 
 interface ChartSectionProps {
     data: {
@@ -17,6 +18,10 @@ interface ChartSectionProps {
 }
 
 const ChartSection = ({ data }: ChartSectionProps) => {
+    const { theme } = useTheme();
+    const isDark = theme === 'dark';
+
+    // Format tanggal untuk sumbu X (misal: "Sen", "Sel", "Rab")
     const formatXAxis = (dateStr: string) => {
         const date = new Date(dateStr.includes('T') ? dateStr : `${dateStr}T12:00:00`);
         return date.toLocaleDateString('id-ID', { weekday: 'short' });
@@ -27,15 +32,15 @@ const ChartSection = ({ data }: ChartSectionProps) => {
     };
 
     return (
-        <section className="bg-paper-2 rounded-xl border border-rule p-5 sm:p-6">
+        <section className="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-[#282839] shadow-sm p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
                 <div>
-                    <h3 className="font-display text-base sm:text-lg font-medium text-ink">Tren Penjualan Mingguan</h3>
-                    <p className="text-muted text-xs sm:text-sm">Performa omset penjualan selama 7 hari terakhir</p>
+                    <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">Tren Penjualan Mingguan</h3>
+                    <p className="text-gray-500 dark:text-text-secondary text-xs sm:text-sm">Performa omset penjualan selama 7 hari terakhir</p>
                 </div>
                 <a
                     href="/reports"
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary bg-primary-soft hover:bg-primary/20 border border-primary/25 px-3.5 py-2 rounded-lg transition-colors"
+                    className="flex items-center gap-1.5 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 px-3.5 py-2 rounded-xl transition-colors shadow-sm"
                 >
                     <span className="material-symbols-outlined text-[16px]">bar_chart</span>
                     <span>Lihat Laporan Lengkap</span>
@@ -46,36 +51,36 @@ const ChartSection = ({ data }: ChartSectionProps) => {
                     <AreaChart data={data}>
                         <defs>
                             <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.28} />
-                                <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0} />
+                                <stop offset="5%" stopColor="#6467f2" stopOpacity={0.3} />
+                                <stop offset="95%" stopColor="#6467f2" stopOpacity={0} />
                             </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-rule)" opacity={0.65} />
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#282839" : "#e2e8f0"} opacity={isDark ? 0.2 : 0.5} />
                         <XAxis
                             dataKey="date"
                             tickFormatter={formatXAxis}
                             axisLine={false}
                             tickLine={false}
-                            tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
+                            tick={{ fill: isDark ? '#94a3b8' : '#64748b', fontSize: 12 }}
                             dy={10}
                         />
                         <Tooltip
                             formatter={formatTooltip}
                             contentStyle={{
-                                backgroundColor: 'var(--color-paper-2)',
-                                border: '1px solid var(--color-rule)',
-                                borderRadius: '10px',
-                                color: 'var(--color-ink)'
+                                backgroundColor: isDark ? '#1e1e2d' : '#ffffff',
+                                border: isDark ? '1px solid #282839' : '1px solid #e2e8f0',
+                                borderRadius: '12px',
+                                color: isDark ? '#fff' : '#1e293b'
                             }}
-                            itemStyle={{ color: 'var(--color-accent)' }}
-                            labelStyle={{ color: 'var(--color-muted)', marginBottom: '4px' }}
+                            itemStyle={{ color: isDark ? '#fff' : '#6467f2' }}
+                            labelStyle={{ color: '#94a3b8', marginBottom: '4px' }}
                             labelFormatter={(label: any) => new Date(String(label)).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                         />
                         <Area
                             type="monotone"
                             dataKey="revenue"
-                            stroke="var(--color-accent)"
-                            strokeWidth={2.5}
+                            stroke="#6467f2"
+                            strokeWidth={3}
                             fillOpacity={1}
                             fill="url(#chartGradient)"
                         />

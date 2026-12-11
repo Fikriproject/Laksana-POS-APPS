@@ -73,11 +73,11 @@ export const PrintableZReport: React.FC<PrintableZReportProps> = ({ data, classN
             <div className={`${maxWidthClass} mx-auto text-xs leading-relaxed`}>
                 {/* Toko Header */}
                 <div className="text-center mb-2">
-                    <h2 className="font-bold text-sm">{printerConfig.storeName || 'Kasir Laksana'}</h2>
+                    <h2 className="font-bold text-sm uppercase">{printerConfig.storeName || 'KASIR LAKSANA'}</h2>
                     {printerConfig.storeAddress && <p className="text-[11px]">{printerConfig.storeAddress}</p>}
                     {printerConfig.storePhone && <p className="text-[11px]">Telp: {printerConfig.storePhone}</p>}
                     <div className="border-b border-black border-dashed my-1.5"></div>
-                    <p className="font-bold text-xs">{data.title || 'Laporan Rekap Tutup Kasir (Z-Report)'}</p>
+                    <p className="font-bold text-xs uppercase tracking-wider">{data.title || 'LAPORAN REKAP TUTUP KASIR (Z-REPORT)'}</p>
                 </div>
 
                 {/* Metadata Waktu & Kasir */}
@@ -106,7 +106,7 @@ export const PrintableZReport: React.FC<PrintableZReportProps> = ({ data, classN
 
                 {/* 1. KAS LACI KASIR */}
                 <div className="mb-2">
-                    <p className="font-bold text-[11px] mb-1">--- Rekonsiliasi Kas Laci ---</p>
+                    <p className="font-bold uppercase text-[11px] mb-1">--- REKONSILIASI KAS LACI ---</p>
                     <div className="space-y-0.5">
                         <div className="flex justify-between">
                             <span>Modal Kas Awal:</span>
@@ -142,7 +142,7 @@ export const PrintableZReport: React.FC<PrintableZReportProps> = ({ data, classN
 
                 {/* 2. RINGKASAN PENJUALAN */}
                 <div className="mb-2">
-                    <p className="font-bold text-[11px] mb-1">--- Ringkasan Penjualan ---</p>
+                    <p className="font-bold uppercase text-[11px] mb-1">--- RINGKASAN PENJUALAN ---</p>
                     <div className="space-y-0.5">
                         <div className="flex justify-between">
                             <span>Total Transaksi / Nota:</span>
@@ -178,7 +178,7 @@ export const PrintableZReport: React.FC<PrintableZReportProps> = ({ data, classN
 
                 {/* 3. ESTIMASI KEUNTUNGAN TOKO */}
                 <div className="mb-2">
-                    <p className="font-bold text-[11px] mb-1">--- Keuntungan Bersih ---</p>
+                    <p className="font-bold uppercase text-[11px] mb-1">--- KEUNTUNGAN BERSIH ---</p>
                     <div className="space-y-0.5">
                         <div className="flex justify-between">
                             <span>Penjualan Bersih:</span>
@@ -205,7 +205,7 @@ export const PrintableZReport: React.FC<PrintableZReportProps> = ({ data, classN
                     <>
                         <div className="border-b border-black border-dashed my-1.5"></div>
                         <div className="mb-2">
-                            <p className="font-bold text-[11px] mb-1">Rincian Kas Keluar ({data.expenses.length}):</p>
+                            <p className="font-bold uppercase text-[11px] mb-1">RINCIAN KAS KELUAR ({data.expenses.length}):</p>
                             <div className="space-y-1">
                                 {data.expenses.map((exp, idx) => (
                                     <div key={idx} className="flex justify-between text-[10px]">
@@ -234,7 +234,7 @@ export const PrintableZReport: React.FC<PrintableZReportProps> = ({ data, classN
                             <p>( .................... )</p>
                         </div>
                     </div>
-                    <p className="text-black/70 mt-2">Dicetak otomatis oleh Sistem Kasir Laksana</p>
+                    <p className="text-gray-600 mt-2">Dicetak otomatis oleh Sistem Kasir Laksana</p>
                 </div>
             </div>
         </div>

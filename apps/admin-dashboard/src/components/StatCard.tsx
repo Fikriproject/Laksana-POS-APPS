@@ -1,7 +1,7 @@
 interface StatCardProps {
     icon: string;
-    iconBgColor?: string;
-    iconColor?: string;
+    iconBgColor: string;
+    iconColor: string;
     label: string;
     value: string;
     change: string;
@@ -10,23 +10,23 @@ interface StatCardProps {
     actionable?: boolean;
 }
 
-const StatCard = ({ icon, iconColor = 'text-primary', label, value, change, changePositive, onClick, actionable }: StatCardProps) => {
+const StatCard = ({ icon, iconBgColor, iconColor, label, value, change, changePositive, onClick, actionable }: StatCardProps) => {
     return (
         <div
             onClick={onClick}
-            className={`bg-paper-2 p-5 rounded-xl border border-rule flex flex-col justify-between gap-4 ${actionable ? 'cursor-pointer hover:border-primary transition-colors' : ''}`}
+            className={`bg-surface-light dark:bg-surface-dark p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col gap-4 ${actionable ? 'cursor-pointer hover:border-primary transition-colors' : ''}`}
         >
-            <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                    <span className={`material-symbols-outlined text-[18px] shrink-0 ${iconColor}`}>{icon}</span>
-                    <span className="text-muted text-sm font-medium truncate">{label}</span>
+            <div className="flex justify-between items-start">
+                <div className={`p-2 ${iconBgColor} rounded-lg ${iconColor}`}>
+                    <span className="material-symbols-outlined">{icon}</span>
                 </div>
-                <span className={`${changePositive ? 'text-success-ink bg-success-bg' : 'text-danger-ink bg-danger-bg'} text-xs font-medium px-2 py-0.5 rounded-md shrink-0 num`}>
+                <span className={`${changePositive ? 'text-emerald-500 bg-emerald-500/10' : 'text-red-500 bg-red-500/10'} text-xs font-bold px-2 py-1 rounded-full`}>
                     {change}
                 </span>
             </div>
             <div>
-                <h3 className="font-display text-2xl font-medium text-ink num">{value}</h3>
+                <p className="text-gray-500 dark:text-text-secondary text-sm font-medium">{label}</p>
+                <h3 className="text-2xl font-bold mt-1">{value}</h3>
             </div>
         </div>
     );

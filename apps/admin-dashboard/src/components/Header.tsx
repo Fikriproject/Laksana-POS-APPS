@@ -24,33 +24,33 @@ const Header = ({ onMenuClick }: HeaderProps) => {
     });
 
     return (
-        <header className="flex flex-col md:flex-row justify-between md:items-center gap-4 pb-4 border-b border-rule">
+        <header className="flex flex-col md:flex-row justify-between md:items-center gap-4 pb-2 border-b border-slate-200/80 dark:border-[#282839]">
             <div className="flex items-center gap-3 sm:gap-4">
+                {/* Mobile Menu Button */}
                 <button
-                    type="button"
                     onClick={onMenuClick}
-                    className="inline-flex items-center justify-center size-10 -ml-1 text-muted hover:text-ink transition-colors rounded-lg hover:bg-paper-3 shrink-0"
+                    className="p-2 -ml-2 text-gray-500 dark:text-text-secondary hover:text-primary transition-colors rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 shrink-0"
                     title="Buka Menu"
                 >
-                    <span className="material-symbols-outlined text-[22px]">menu</span>
+                    <span className="material-symbols-outlined text-[24px]">menu</span>
                 </button>
 
-                <div className="min-w-0">
-                    <h2 className="font-display text-xl sm:text-2xl font-medium text-ink">
+                <div>
+                    <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
                         {getGreeting()}, {user?.full_name || 'Pengguna'}
                     </h2>
-                    <p className="text-muted mt-0.5 text-sm">
+                    <p className="text-gray-500 dark:text-text-secondary mt-0.5 text-xs sm:text-sm">
                         {user?.role === 'admin' || user?.role === 'manager'
-                            ? 'Ringkasan operasional dan performa toko Anda hari ini.'
-                            : 'Ringkasan transaksi dan status persediaan stok toko hari ini.'}
+                            ? "Ringkasan operasional dan performa toko Anda hari ini."
+                            : "Ringkasan transaksi dan status persediaan stok toko hari ini."}
                     </p>
                 </div>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto md:ml-0">
-                <div className="flex items-center gap-2 text-ink-2 bg-paper-2 px-3 h-10 rounded-lg border border-rule">
+                <div className="flex items-center gap-2 text-gray-600 dark:text-text-secondary bg-white dark:bg-surface-dark px-3 py-1.5 rounded-xl shadow-sm border border-slate-200 dark:border-[#282839]">
                     <span className="material-symbols-outlined text-[18px] text-primary">calendar_today</span>
-                    <span className="text-xs font-medium num">{todayDate}</span>
+                    <span className="text-xs font-semibold">{todayDate}</span>
                 </div>
                 <ThemeToggle />
                 <UserMenu />

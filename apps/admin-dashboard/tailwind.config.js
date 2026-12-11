@@ -8,56 +8,29 @@ export default {
     theme: {
         extend: {
             colors: {
-                "paper": "var(--color-paper)",
-                "paper-2": "var(--color-paper-2)",
-                "paper-3": "var(--color-paper-3)",
-                "ink": "var(--color-ink)",
-                "ink-2": "var(--color-ink-2)",
-                "muted": "var(--color-muted)",
-                "rule": "var(--color-rule)",
-                "shade": "var(--color-shade)",
-
-                "primary": "var(--color-accent)",
-                "primary-dark": "var(--color-accent-deep)",
-                "primary-hi": "var(--color-accent-hi)",
-                "primary-ink": "var(--color-accent-ink)",
-                "primary-soft": "var(--color-accent-soft)",
-
-                "apricot": "var(--color-accent-2)",
-                "apricot-bg": "var(--color-apricot-bg)",
-                "apricot-ink": "var(--color-apricot-ink)",
-
-                "success": "var(--color-success)",
-                "success-bg": "var(--color-success-bg)",
-                "success-ink": "var(--color-success-ink)",
-
-                "danger": "var(--color-error)",
-                "danger-bg": "var(--color-error-bg)",
-                "danger-ink": "var(--color-error-ink)",
-
-                /* Compatibility semantic aliases mapped onto Dusk tokens */
-                "background-light": "var(--color-paper)",
-                "background-dark": "var(--color-paper)",
-                "surface-light": "var(--color-paper-2)",
-                "surface-dark": "var(--color-paper-2)",
-                "surface-dark-alt": "var(--color-paper-3)",
-                "border-dark": "var(--color-rule)",
-                "border-light": "var(--color-rule)",
-                "text-secondary": "var(--color-muted)",
-                "text-primary-light": "var(--color-ink)",
-                "text-primary-dark": "var(--color-ink)",
+                "primary": "#6467f2",
+                "primary-dark": "#4f51c9",
+                "background-light": "#f6f6f8",
+                "background-dark": "#101122",
+                "surface-light": "#ffffff",
+                "surface-dark": "#1e1e2d",
+                "surface-dark-alt": "#16161e",
+                "border-dark": "#282839",
+                "border-light": "#e2e8f0",
+                "text-secondary": "#9d9db9",
+                "text-primary-light": "#1a202c",
+                "text-primary-dark": "#ffffff",
             },
             fontFamily: {
-                "display": ["Wix Madefor Display", "ui-sans-serif", "system-ui", "sans-serif"],
-                "sans": ["Wix Madefor Text", "ui-sans-serif", "system-ui", "sans-serif"],
+                "display": ["Inter", "sans-serif"]
             },
             borderRadius: {
-                "DEFAULT": "0.5rem",
-                "lg": "0.625rem",
-                "xl": "0.875rem",
-                "full": "9999px",
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
             },
         },
     },
     plugins: [],
-};
+}
