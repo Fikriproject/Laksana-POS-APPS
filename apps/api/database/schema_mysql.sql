@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS categories (
     name VARCHAR(50) NOT NULL,
     icon VARCHAR(50),
     slug VARCHAR(50) NOT NULL,
+    settlement_group VARCHAR(20) NOT NULL DEFAULT 'utama',
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY idx_uniq_cat_store_name (store_id, name),
@@ -197,6 +198,7 @@ CREATE TABLE IF NOT EXISTS order_items (
     purchase_price DECIMAL(15, 2) NOT NULL DEFAULT 0,
     quantity INTEGER NOT NULL DEFAULT 1,
     subtotal DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    settlement_group VARCHAR(20) DEFAULT NULL,
     INDEX idx_order_items_store (store_id),
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id)
@@ -246,6 +248,7 @@ CREATE TABLE IF NOT EXISTS expenses (
     title VARCHAR(255),
     category VARCHAR(100) NOT NULL DEFAULT 'Lainnya',
     amount DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    cash_source VARCHAR(20) NOT NULL DEFAULT 'utama',
     description TEXT,
     date DATE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

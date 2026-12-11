@@ -7,12 +7,9 @@ use App\Utils\Response;
 use App\Utils\Validator;
 
 return function ($method, $path, $authService, $shiftService, $user = null) {
-    $clientIp = $_SERVER['HTTP_CF_CONNECTING_IP']
-        ?? $_SERVER['HTTP_X_FORWARDED_FOR']
-        ?? $_SERVER['REMOTE_ADDR']
-        ?? 'unknown';
-    if (str_contains($clientIp, ',')) {
-        $clientIp = trim(explode(',', $clientIp)[0]);
+    $clientIp = trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
+    if (!filter_var($clientIp, FILTER_VALIDATE_IP)) {
+        $clientIp = '0.0.0.0';
     }
 
     // POST /api/auth/login - Admin / Staff login

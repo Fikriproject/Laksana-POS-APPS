@@ -184,8 +184,8 @@ CREATE TABLE `orders` (
   `discount_amount` decimal(10,2) DEFAULT '0.00',
   `total_amount` decimal(10,2) NOT NULL,
   `amount_paid` decimal(15,2) NOT NULL DEFAULT '0.00',
-  `payment_method` enum('cash','card','e-wallet','other') NOT NULL,
-  `status` enum('pending','completed','refunded','cancelled') DEFAULT 'completed',
+  `payment_method` varchar(50) NOT NULL DEFAULT 'cash',
+  `status` varchar(20) NOT NULL DEFAULT 'completed',
   `notes` text,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

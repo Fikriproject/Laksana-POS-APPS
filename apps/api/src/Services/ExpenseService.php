@@ -62,7 +62,7 @@ class ExpenseService
         return false;
     }
 
-    private function generateUuid(): string 
+    private function generateUuid(): string
     {
         return sprintf(
             '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
@@ -76,6 +76,12 @@ class ExpenseService
 
     public function createExpense(array $data)
     {
+        $amount = isset($data['amount']) && is_numeric($data['amount']) ? (float) $data['amount'] : 0.0;
+        if ($amount <= 0) {
+            throw new \InvalidArgumentException('Nominal pengeluaran harus lebih dari 0');
+        }
+        $data['amount'] = $amount;
+
         // 1. Proactively ensure category column allows arbitrary category strings
         $this->ensureCategoryColumnType();
 
@@ -94,7 +100,11 @@ class ExpenseService
         $hasTitle = in_array('title', $columns);
         $hasDate = in_array('date', $columns);
         $hasStoreId = in_array('store_id', $columns);
+        $hasCashSource = in_array('cash_source', $columns);
         $needsUuid = $this->needsUuidId();
+
+        $rawCashSource = strtolower(trim((string) ($data['cash_source'] ?? 'utama')));
+        $cashSource = in_array($rawCashSource, ['utama', 'hvs', 'peci'], true) ? $rawCashSource : 'utama';
 
         $fields = ['user_id', 'category', 'amount', 'description', 'created_at'];
         $params = [
@@ -124,6 +134,11 @@ class ExpenseService
         if ($hasDate) {
             $fields[] = 'date';
             $params['date'] = $formattedDate;
+        }
+
+        if ($hasCashSource) {
+            $fields[] = 'cash_source';
+            $params['cash_source'] = $cashSource;
         }
 
         $fieldNames = implode(', ', $fields);
@@ -161,12 +176,10 @@ class ExpenseService
         }
     }
 
-    // Removed unused generateUuid method
-
     public function getExpenses(string $startDate, string $endDate)
     {
         $stmt = $this->db->prepare(
-            "SELECT e.*, u.full_name as user_name 
+            "SELECT e.*, u.full_name as user_name
              FROM expenses e
              JOIN users u ON e.user_id = u.id
              WHERE e.store_id = :store_id AND e.created_at BETWEEN :start_date AND :end_date
@@ -179,7 +192,7 @@ class ExpenseService
         ]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
-    
+
     public function getExpenseSummary(string $startDate, string $endDate)
     {
         $stmt = $this->db->prepare(

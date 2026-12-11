@@ -83,6 +83,11 @@ return function ($method, $path, $productService, $user) {
     // GET /api/products/low-stock - Get low stock products
     if ($method === 'GET' && $path === '/low-stock') {
         $products = $productService->getLowStock();
+        if (!RoleMiddleware::hasPermission($user, 'products.view_cost')) {
+            foreach ($products as &$p) {
+                $p['purchase_price'] = null;
+            }
+        }
         Response::success($products);
     }
     
@@ -93,6 +98,11 @@ return function ($method, $path, $productService, $user) {
         $endDate = $_GET['end_date'] ?? null;
         
         $products = $productService->getTopSelling($limit, $startDate, $endDate);
+        if (!RoleMiddleware::hasPermission($user, 'products.view_cost')) {
+            foreach ($products as &$p) {
+                $p['purchase_price'] = null;
+            }
+        }
         Response::success($products);
     }
     

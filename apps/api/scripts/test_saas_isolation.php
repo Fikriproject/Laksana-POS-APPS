@@ -290,17 +290,23 @@ $lastSql = $pdo->queries[count($pdo->queries) - 1];
 assertTrue(str_contains($lastSql['sql'], 'store_id = :store_id') && ($lastSql['params']['store_id'] ?? null) === $storeB['id'], 'ExpenseService::getExpenses scopes expenses by Store B store_id');
 
 $pdo->queries = [];
-$pdo->queuedResults = [[], [], [], []];
+$pdo->queuedResults = [[], [], [], [], [], []];
 $reportService = new ReportService($pdo);
 $reportService->getMonthlySettlement(2026, 12);
-$allSettlementHaveStoreB = !empty($pdo->queries);
+$dataQueriesCount = 0;
+$allSettlementHaveStoreB = true;
 foreach ($pdo->queries as $q) {
+    if (stripos(trim($q['sql']), 'SHOW COLUMNS') === 0) {
+        continue;
+    }
+    $dataQueriesCount++;
     $boundStore = $q['params']['store_id'] ?? null;
     if ($boundStore !== $storeB['id'] || !str_contains($q['sql'], 'store_id')) {
         $allSettlementHaveStoreB = false;
         break;
     }
 }
+$allSettlementHaveStoreB = $allSettlementHaveStoreB && $dataQueriesCount > 0;
 assertTrue($allSettlementHaveStoreB, 'ReportService::getMonthlySettlement filters every aggregate query (orders, cogs, expenses, trend) by Store B store_id');
 
 // 5. AuthService Multi-Tenant JWT Claims + Rate Limiter + Tenant Switch

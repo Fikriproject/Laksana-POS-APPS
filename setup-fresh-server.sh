@@ -64,12 +64,13 @@ npm install -g pnpm || true
 echo -e "${GREEN}✓ Node.js & pnpm berhasil dipasang.${NC}"
 
 echo -e "\n${YELLOW}[5/10] Menyiapkan Database MySQL (pos_cashier)...${NC}"
+DB_PASS="${DB_PASSWORD:-$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 20)}"
 mysql -e "CREATE DATABASE IF NOT EXISTS pos_cashier CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -e "CREATE USER IF NOT EXISTS 'laksana'@'localhost' IDENTIFIED BY 'laksana123';"
-mysql -e "ALTER USER 'laksana'@'localhost' IDENTIFIED BY 'laksana123';"
+mysql -e "CREATE USER IF NOT EXISTS 'laksana'@'localhost' IDENTIFIED BY '${DB_PASS}';"
+mysql -e "ALTER USER 'laksana'@'localhost' IDENTIFIED BY '${DB_PASS}';"
 mysql -e "GRANT ALL PRIVILEGES ON pos_cashier.* TO 'laksana'@'localhost';"
 mysql -e "FLUSH PRIVILEGES;"
-echo -e "${GREEN}✓ Database pos_cashier & user laksana siap.${NC}"
+echo -e "${GREEN}✓ Database pos_cashier & user laksana siap (password acak dibuat, simpan ke apps/api/.env).${NC}"
 
 echo -e "\n${YELLOW}[6/10] Mengunduh repository Laksana POS...${NC}"
 if [ -d "$TARGET_DIR" ]; then
@@ -96,13 +97,13 @@ if [ -f "$TARGET_DIR/apps/api/migrate.php" ]; then
     php "$TARGET_DIR/apps/api/migrate.php" || true
 fi
 
-# Folder upload & permissions
+# Folder upload & permissions (hindari chmod 777)
 chmod 755 "/home/$TARGET_USER"
 chmod -R 755 "$TARGET_DIR"
 mkdir -p "$TARGET_DIR/apps/api/public/uploads"
 mkdir -p "$TARGET_DIR/apps/api/public/storage/receipts"
-chmod -R 777 "$TARGET_DIR/apps/api/public/uploads"
-chmod -R 777 "$TARGET_DIR/apps/api/public/storage"
+chmod -R 775 "$TARGET_DIR/apps/api/public/uploads"
+chmod -R 775 "$TARGET_DIR/apps/api/public/storage"
 chown -R www-data:www-data "$TARGET_DIR/apps/api/public/uploads"
 chown -R www-data:www-data "$TARGET_DIR/apps/api/public/storage"
 
@@ -131,12 +132,19 @@ echo -e "\n${YELLOW}[10/10] Memasang Cloudflare Tunnel (Menghubungkan Domain)...
 curl -L --output /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
 dpkg -i /tmp/cloudflared.deb || apt-get install -f -y
 
-TOKEN="eyJhIjoiYzA0Nzg0YjZmMGYxN2ZhOTJjZjczN2ZmNmRkNTJiNWYiLCJ0IjoiODE5Y2Y1MTgtZjQ4My00ZjE3LTk3ZmMtMzcyMDFhYWUzMWYwIiwicyI6Ik56Um1OalJtTWprdFlqQTVNQzAwTUdVeExUa3hOV1F0TVRsaU56VmlaVE5sWVRFeCJ9"
-cloudflared service uninstall 2>/dev/null || true
-cloudflared service install "$TOKEN"
-systemctl daemon-reload
-systemctl enable --now cloudflared
-systemctl restart cloudflared
+TOKEN="${CLOUDFLARE_TUNNEL_TOKEN:-}"
+if [ -z "$TOKEN" ]; then
+    read -r -p "Masukkan Cloudflare Tunnel Token (dari Zero Trust Dashboard): " TOKEN
+fi
+if [ -n "$TOKEN" ]; then
+    cloudflared service uninstall 2>/dev/null || true
+    cloudflared service install "$TOKEN"
+    systemctl daemon-reload
+    systemctl enable --now cloudflared
+    systemctl restart cloudflared
+else
+    echo -e "${YELLOW}[INFO] Tunnel token kosong, lewati pemasangan service cloudflared.${NC}"
+fi
 
 echo -e "\n${BLUE}========================================================${NC}"
 echo -e "${GREEN}   ✓ SEMUA SISTEM LAKSANA POS BERHASIL DIPULIHKAN!      ${NC}"

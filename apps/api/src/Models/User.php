@@ -19,6 +19,11 @@ class User extends Model
         } catch (\Exception $e) {
             // Column already exists or handled by DBMS
         }
+        try {
+            $this->db->exec("ALTER TABLE {$this->table} ADD COLUMN token_version INT NOT NULL DEFAULT 1");
+        } catch (\Exception $e) {
+            // Column already exists or handled by DBMS
+        }
     }
 
     public function findByUsername(string $username, ?string $storeId = null): ?array
@@ -149,7 +154,7 @@ class User extends Model
     public function updatePin(string $userId, string $pin): bool
     {
         $stmt = $this->db->prepare(
-            "UPDATE {$this->table} SET pin_code = :pin, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND store_id = :store_id"
+            "UPDATE {$this->table} SET pin_code = :pin, token_version = COALESCE(token_version, 1) + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND store_id = :store_id"
         );
 
         return $stmt->execute(['pin' => $pin, 'id' => $userId, 'store_id' => $this->getStoreId()]);
@@ -161,6 +166,11 @@ class User extends Model
             "UPDATE {$this->table} SET token_version = COALESCE(token_version, 1) + 1 WHERE id = :id"
         );
         return $stmt->execute(['id' => $userId]);
+    }
+
+    public function incrementTokenVersion(string $userId): bool
+    {
+        return $this->bumpTokenVersion($userId);
     }
 
     public function findAllWithStats(): array
@@ -189,10 +199,10 @@ class User extends Model
 
     public function update(string $id, array $data): bool
     {
+        $bumpToken = isset($data['password']) || isset($data['pin_code']) || isset($data['role']) || array_key_exists('is_active', $data);
         if (isset($data['password'])) {
             $data['password_hash'] = password_hash($data['password'], PASSWORD_BCRYPT);
             unset($data['password']);
-            $data['token_version'] = 1; // Updated password resets sessions cleanly if explicitly set or via updatePassword
         }
 
         if (isset($data['permissions'])) {
@@ -201,6 +211,10 @@ class User extends Model
             }
         }
 
-        return parent::update($id, $data);
+        $ok = parent::update($id, $data);
+        if ($ok && $bumpToken) {
+            $this->bumpTokenVersion($id);
+        }
+        return $ok;
     }
 }

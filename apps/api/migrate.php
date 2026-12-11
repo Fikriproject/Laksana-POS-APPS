@@ -898,6 +898,24 @@ $columnPatches = [
         'column' => 'token_version',
         'type' => 'INT NOT NULL DEFAULT 1',
         'after' => 'is_active'
+    ],
+    [
+        'table' => 'categories',
+        'column' => 'settlement_group',
+        'type' => "VARCHAR(20) NOT NULL DEFAULT 'utama'",
+        'after' => 'slug'
+    ],
+    [
+        'table' => 'order_items',
+        'column' => 'settlement_group',
+        'type' => 'VARCHAR(20) DEFAULT NULL',
+        'after' => 'subtotal'
+    ],
+    [
+        'table' => 'expenses',
+        'column' => 'cash_source',
+        'type' => "VARCHAR(20) NOT NULL DEFAULT 'utama'",
+        'after' => 'amount'
     ]
 ];
 
@@ -1212,6 +1230,21 @@ if ($catCount === 0) {
     echo " [✓] Berhasil menambahkan {$addedCats} kategori standar awal ke tabel categories.\n";
 } else {
     echo " [•] Tabel categories sudah memiliki {$catCount} kategori (dilewati).\n";
+}
+
+// Auto-tag kategori HVS & Peci ke kelompok kas terpisah masing-masing
+if (tableExists($db, $driver, 'categories') && columnExists($db, $driver, 'categories', 'settlement_group')) {
+    try {
+        $db->exec("UPDATE categories SET settlement_group = 'peci' WHERE settlement_group = 'utama' AND LOWER(TRIM(name)) LIKE '%peci%'");
+        $db->exec("UPDATE categories SET settlement_group = 'hvs' WHERE settlement_group = 'utama' AND LOWER(TRIM(name)) LIKE '%hvs%'");
+        echo " [✓] Pemetaan otomatis kategori kas terpisah (HVS & Peci) diterapkan.\n";
+    } catch (\Exception $e) {}
+}
+
+// Upgrade kolom orders.payment_method & orders.status dari ENUM lama agar mendukung QRIS & status Pending
+if (tableExists($db, $driver, 'orders')) {
+    \App\Services\SettlementHelper::ensureOrderPaymentColumns($db, true);
+    echo " [✓] Kolom orders.payment_method & orders.status dipastikan mendukung QRIS & Pending.\n";
 }
 
 // Optional sample products if empty and requested or table has 0 products

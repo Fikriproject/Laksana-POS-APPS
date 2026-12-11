@@ -34,6 +34,80 @@ class OrderService
         $this->db = $db;
     }
 
+    private function lockAndFindProduct(string $productId): ?array
+    {
+        $driver = strtolower((string) $this->db->getAttribute(PDO::ATTR_DRIVER_NAME));
+        if ($driver === 'mysql' || $driver === 'pgsql') {
+            $stmt = $this->db->prepare("SELECT * FROM products WHERE id = :id AND store_id = :store_id FOR UPDATE");
+            $stmt->execute([
+                'id' => $productId,
+                'store_id' => TenantContext::getStoreId(),
+            ]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            return $row ?: null;
+        }
+        return $this->productModel->findById($productId);
+    }
+
+    private function resolveAuthoritativeItemPricing(array $product, array $item, int $qty): array
+    {
+        $requestedUnit = trim((string) ($item['unit_name'] ?? ''));
+        $baseUnit = trim((string) ($product['base_unit'] ?? 'pcs')) ?: 'pcs';
+        $tier = strtolower(trim((string) ($item['price_tier'] ?? 'retail')));
+        if (!in_array($tier, ['retail', 'wholesale', 'reseller'], true)) {
+            $tier = 'retail';
+        }
+
+        $matchedUnit = null;
+        if ($requestedUnit !== '') {
+            try {
+                $stmt = $this->db->prepare(
+                    "SELECT unit_name, conversion_factor, price, wholesale_price, reseller_price
+                     FROM product_units WHERE product_id = :pid"
+                );
+                $stmt->execute(['pid' => $product['id']]);
+                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $u) {
+                    if (strcasecmp((string) ($u['unit_name'] ?? ''), $requestedUnit) === 0) {
+                        $matchedUnit = $u;
+                        break;
+                    }
+                }
+            } catch (\Throwable $e) {
+                $matchedUnit = null;
+            }
+        }
+
+        if ($matchedUnit !== null) {
+            $conversionFactor = max(1, (int) ($matchedUnit['conversion_factor'] ?? 1));
+            $unitName = (string) $matchedUnit['unit_name'];
+            if ($tier === 'reseller' && isset($matchedUnit['reseller_price']) && $matchedUnit['reseller_price'] !== null) {
+                $unitPrice = (float) $matchedUnit['reseller_price'];
+            } elseif ($tier === 'wholesale' && isset($matchedUnit['wholesale_price']) && $matchedUnit['wholesale_price'] !== null) {
+                $unitPrice = (float) $matchedUnit['wholesale_price'];
+            } else {
+                $unitPrice = (float) ($matchedUnit['price'] ?? 0);
+            }
+            return [$unitName, $conversionFactor, $tier, max(0.0, $unitPrice)];
+        }
+
+        $conversionFactor = 1;
+        $unitName = $baseUnit;
+        if ($tier === 'reseller' && isset($product['reseller_price']) && $product['reseller_price'] !== null) {
+            $unitPrice = (float) $product['reseller_price'];
+        } elseif ($tier === 'wholesale' && isset($product['wholesale_price']) && $product['wholesale_price'] !== null) {
+            $unitPrice = (float) $product['wholesale_price'];
+        } else {
+            $minQty = max(1, (int) ($product['wholesale_min_qty'] ?? 12));
+            if (isset($product['wholesale_price']) && $product['wholesale_price'] !== null && $qty >= $minQty) {
+                $unitPrice = (float) $product['wholesale_price'];
+            } else {
+                $unitPrice = (float) ($product['price'] ?? 0);
+            }
+        }
+
+        return [$unitName, $conversionFactor, $tier, max(0.0, $unitPrice)];
+    }
+
     public function createOrder(
         string $userId,
         array $items,
@@ -45,53 +119,108 @@ class OrderService
         float $amountPaid = 0,
         float $taxAmount = 0
     ): array {
+        // Pastikan kolom orders.payment_method tidak terkunci oleh ENUM lama (harus di luar transaksi)
+        SettlementHelper::ensureOrderPaymentColumns($this->db);
+
+        $storeId = TenantContext::getStoreId();
+
         $this->db->beginTransaction();
         
         try {
+            // Muat peta kategori -> settlement_group sekali per order khusus toko ini
+            $categoryGroupMap = [];
+            $hasOrderItemSettlementCol = false;
+            try {
+                $catStmt = $this->db->prepare("SELECT id, name, settlement_group FROM categories WHERE store_id = :store_id");
+                $catStmt->execute(['store_id' => $storeId]);
+                foreach ($catStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $catRow) {
+                    $group = strtolower(trim((string) ($catRow['settlement_group'] ?? '')));
+                    if (!in_array($group, ['utama', 'hvs', 'peci'], true) || $group === 'utama') {
+                        $catNameLower = strtolower(trim((string) ($catRow['name'] ?? '')));
+                        if (str_contains($catNameLower, 'hvs')) {
+                            $group = 'hvs';
+                        } elseif (str_contains($catNameLower, 'peci')) {
+                            $group = 'peci';
+                        } else {
+                            $group = 'utama';
+                        }
+                    }
+                    $categoryGroupMap[(string) $catRow['id']] = $group;
+                }
+            } catch (\Exception $e) {
+                try {
+                    $catStmt = $this->db->prepare("SELECT id, name FROM categories WHERE store_id = :store_id");
+                    $catStmt->execute(['store_id' => $storeId]);
+                    foreach ($catStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $catRow) {
+                        $catNameLower = strtolower(trim((string) ($catRow['name'] ?? '')));
+                        $categoryGroupMap[(string) $catRow['id']] = str_contains($catNameLower, 'hvs')
+                            ? 'hvs'
+                            : (str_contains($catNameLower, 'peci') ? 'peci' : 'utama');
+                    }
+                } catch (\Exception $ex) {}
+            }
+
+            try {
+                $colCheck = $this->db->query("SHOW COLUMNS FROM order_items LIKE 'settlement_group'");
+                $hasOrderItemSettlementCol = (bool) ($colCheck && $colCheck->fetch(PDO::FETCH_ASSOC));
+            } catch (\Exception $e) {}
+
             // Calculate totals
             $subtotal = 0;
             $orderItems = [];
             
             foreach ($items as $item) {
-                $product = $this->productModel->findById($item['product_id']);
+                $qty = isset($item['quantity']) && is_numeric($item['quantity']) ? (int) $item['quantity'] : 0;
+                if ($qty <= 0 || $qty > 100000) {
+                    throw new \Exception('Kuantitas item harus lebih dari 0');
+                }
+
+                $product = $this->lockAndFindProduct((string) ($item['product_id'] ?? ''));
                 
                 if (!$product) {
                     throw new \Exception("Product not found: {$item['product_id']}");
                 }
 
-                $conversionFactor = isset($item['conversion_factor']) && (int)$item['conversion_factor'] > 0 
-                    ? (int)$item['conversion_factor'] 
-                    : 1;
-                $deductStock = $item['quantity'] * $conversionFactor;
+                [$unitName, $conversionFactor, $priceTier, $unitPrice] = $this->resolveAuthoritativeItemPricing($product, $item, $qty);
+                $deductStock = $qty * $conversionFactor;
                 
-                if ($product['stock_quantity'] < $deductStock) {
+                if ((int) $product['stock_quantity'] < $deductStock) {
                     throw new \Exception("Insufficient stock for: {$product['name']} (Stok: {$product['stock_quantity']}, Butuh: {$deductStock})");
                 }
-                
-                // Allow unit price from cart item (supporting wholesale/reseller/unit price)
-                $unitPrice = isset($item['price']) && $item['price'] !== null 
-                    ? (float)$item['price'] 
-                    : (float)$product['price'];
 
-                $itemSubtotal = $unitPrice * $item['quantity'];
+                $itemSubtotal = round($unitPrice * $qty, 2);
                 $subtotal += $itemSubtotal;
-                
-                $orderItems[] = [
+
+                $catIdKey = isset($product['category_id']) ? (string) $product['category_id'] : '';
+                $settlementGroup = $categoryGroupMap[$catIdKey] ?? 'utama';
+
+                $orderItemData = [
                     'product_id' => $product['id'],
                     'product_name' => $product['name'],
-                    'unit_name' => $item['unit_name'] ?? ($product['base_unit'] ?? 'pcs'),
+                    'unit_name' => $unitName,
                     'conversion_factor' => $conversionFactor,
-                    'price_tier' => $item['price_tier'] ?? 'retail',
+                    'price_tier' => $priceTier,
                     'unit_price' => $unitPrice,
-                    'purchase_price' => (float)($product['purchase_price'] ?? 0),
-                    'quantity' => $item['quantity'],
+                    'purchase_price' => round((float) ($product['purchase_price'] ?? 0) * $conversionFactor, 2),
+                    'quantity' => $qty,
                     'subtotal' => $itemSubtotal,
-                    'deduct_stock' => $deductStock
+                    'deduct_stock' => $deductStock,
+                    'current_stock' => (int) $product['stock_quantity'],
                 ];
+                if ($hasOrderItemSettlementCol) {
+                    $orderItemData['settlement_group'] = $settlementGroup;
+                }
+                
+                $orderItems[] = $orderItemData;
             }
             
-            // Calculate total
-            $totalAmount = $subtotal + $taxAmount - $discountAmount;
+            // Calculate & validate discount / total / cash payment
+            $discountAmount = max(0.0, round((float) $discountAmount, 2));
+            $taxAmount = max(0.0, round((float) $taxAmount, 2));
+            if ($discountAmount > ($subtotal + $taxAmount)) {
+                throw new \Exception('Diskon tidak boleh melebihi total belanja');
+            }
+            $totalAmount = round($subtotal + $taxAmount - $discountAmount, 2);
             
             // Generate order number
             $orderNumber = $this->orderModel->generateOrderNumber();
@@ -107,6 +236,15 @@ class OrderService
             }
 
             $storeId = TenantContext::getStoreId();
+            $normalizedMethod = strtolower(trim($paymentMethod));
+            $initialStatus = ($normalizedMethod === 'qris') ? 'pending' : 'completed';
+            $effectiveAmountPaid = ($normalizedMethod === 'qris' && (float)$amountPaid <= 0)
+                ? $totalAmount
+                : round((float) $amountPaid, 2);
+
+            if ($normalizedMethod === 'cash' && $effectiveAmountPaid < ($totalAmount - 0.01)) {
+                throw new \Exception('Jumlah pembayaran tunai kurang dari total tagihan');
+            }
 
             // Create order
             $orderId = $this->orderModel->create([
@@ -119,25 +257,35 @@ class OrderService
                 'tax_amount' => $taxAmount,
                 'discount_amount' => $discountAmount,
                 'total_amount' => $totalAmount,
-                'payment_method' => $paymentMethod,
-                'status' => 'completed',
+                'payment_method' => $normalizedMethod,
+                'status' => $initialStatus,
                 'notes' => $notes,
-                'amount_paid' => $amountPaid
+                'amount_paid' => $effectiveAmountPaid
             ]);
             
-            // Create order items and update stock
+            // Create order items and atomically decrement stock
+            $stmtDecStock = $this->db->prepare(
+                "UPDATE products SET stock_quantity = stock_quantity - :qty WHERE id = :id AND store_id = :store_id AND stock_quantity >= :qty_check"
+            );
             foreach ($orderItems as $item) {
-                $deductQty = $item['deduct_stock'];
-                unset($item['deduct_stock']);
+                $deductQty = (int) $item['deduct_stock'];
+                $prevStock = (int) $item['current_stock'];
+                unset($item['deduct_stock'], $item['current_stock']);
 
                 $item['order_id'] = $orderId;
                 $item['store_id'] = $storeId;
                 $this->orderItemModel->create($item);
-                
-                // Update product stock in base unit (pcs)
-                $product = $this->productModel->findById($item['product_id']);
-                $newStock = $product['stock_quantity'] - $deductQty;
-                $this->productModel->updateStock($item['product_id'], -$deductQty);
+
+                $stmtDecStock->execute([
+                    'qty' => $deductQty,
+                    'qty_check' => $deductQty,
+                    'id' => $item['product_id'],
+                    'store_id' => $storeId,
+                ]);
+                if ($stmtDecStock->rowCount() !== 1) {
+                    throw new \Exception("Stok tidak mencukupi untuk: {$item['product_name']}");
+                }
+                $newStock = $prevStock - $deductQty;
                 
                 // Log inventory change
                 $unitNote = $item['conversion_factor'] > 1 ? " ({$item['quantity']} {$item['unit_name']} = {$deductQty} pcs)" : "";
@@ -233,8 +381,8 @@ class OrderService
             $color = $color ?? $black;
             $len = strlen($text);
             $fontWidth = imagefontwidth($font);
-            $x = ($width - ($len * $fontWidth)) / 2;
-            imagestring($img, $font, $x, $y, $text, $color);
+            $x = (int) round(($width - ($len * $fontWidth)) / 2);
+            imagestring($img, $font, $x, (int) $y, $text, $color);
         };
 
         // Helper for Left-Right Text
@@ -389,43 +537,119 @@ class OrderService
         ];
     }
 
+    private function restoreOrderStock(array $order, string $userId, string $reasonPrefix): void
+    {
+        foreach ($order['items'] as $item) {
+            $product = $this->productModel->findById($item['product_id']);
+            if (!$product) {
+                continue;
+            }
+            $conversionFactor = isset($item['conversion_factor']) && (int)$item['conversion_factor'] > 0
+                ? (int)$item['conversion_factor']
+                : 1;
+            $restoreStock = $item['quantity'] * $conversionFactor;
+            $newStock = $product['stock_quantity'] + $restoreStock;
+            $this->productModel->updateStock($item['product_id'], $restoreStock);
+
+            $unitNote = $conversionFactor > 1 ? " ({$item['quantity']} " . ($item['unit_name'] ?? 'unit') . " = {$restoreStock} pcs)" : "";
+            $this->inventoryLogModel->recordStockChange(
+                $item['product_id'],
+                $userId,
+                'adjustment',
+                $restoreStock,
+                $newStock,
+                null,
+                $order['order_number'],
+                "{$reasonPrefix}: Order {$order['order_number']}{$unitNote}"
+            );
+        }
+    }
+
+    private function transitionOrderStatusAtomically(string $orderId, string $expectedStatus, string $nextStatus): array
+    {
+        $storeId = TenantContext::getStoreId();
+        $driver = strtolower((string) $this->db->getAttribute(PDO::ATTR_DRIVER_NAME));
+        if ($driver === 'mysql' || $driver === 'pgsql') {
+            $lockStmt = $this->db->prepare("SELECT id, status FROM orders WHERE id = :id AND store_id = :store_id FOR UPDATE");
+            $lockStmt->execute(['id' => $orderId, 'store_id' => $storeId]);
+            $locked = $lockStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$locked) {
+                throw new \Exception('Pesanan tidak ditemukan');
+            }
+            if (($locked['status'] ?? '') !== $expectedStatus) {
+                throw new \Exception("Status pesanan sudah berubah menjadi '{$locked['status']}'");
+            }
+        }
+
+        $order = $this->orderModel->findWithDetails($orderId);
+        if (!$order) {
+            throw new \Exception('Pesanan tidak ditemukan');
+        }
+        if (($order['status'] ?? '') !== $expectedStatus) {
+            throw new \Exception("Transisi status pesanan tidak valid (status saat ini: {$order['status']})");
+        }
+
+        $upd = $this->db->prepare("UPDATE orders SET status = :next WHERE id = :id AND store_id = :store_id AND status = :expected");
+        $upd->execute([
+            'next' => $nextStatus,
+            'id' => $orderId,
+            'store_id' => $storeId,
+            'expected' => $expectedStatus,
+        ]);
+        if ($upd->rowCount() !== 1) {
+            throw new \Exception('Konflik pembaruan status pesanan. Silakan muat ulang halaman.');
+        }
+
+        return $order;
+    }
+
+    public function confirmPendingPayment(string $orderId): array
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $order = $this->transitionOrderStatusAtomically($orderId, 'pending', 'completed');
+
+            if ((float)($order['amount_paid'] ?? 0) <= 0) {
+                $stmt = $this->db->prepare("UPDATE orders SET amount_paid = :total WHERE id = :id AND store_id = :store_id");
+                $stmt->execute([
+                    'total' => (float)$order['total_amount'],
+                    'id' => $orderId,
+                    'store_id' => TenantContext::getStoreId(),
+                ]);
+            }
+
+            $this->db->commit();
+            return $this->getOrder($orderId) ?? [];
+        } catch (\Exception $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    public function cancelPendingOrder(string $orderId, string $userId): bool
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $order = $this->transitionOrderStatusAtomically($orderId, 'pending', 'cancelled');
+            $this->restoreOrderStock($order, $userId, 'Batal Pending');
+
+            $this->db->commit();
+            return true;
+        } catch (\Exception $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
     public function refundOrder(string $orderId, string $userId): bool
     {
         $this->db->beginTransaction();
         
         try {
-            $order = $this->orderModel->findWithDetails($orderId);
-            
-            if (!$order || $order['status'] !== 'completed') {
-                throw new \Exception('Order cannot be refunded');
-            }
-            
-            // Restore stock for each item
-            foreach ($order['items'] as $item) {
-                $product = $this->productModel->findById($item['product_id']);
-                $conversionFactor = isset($item['conversion_factor']) && (int)$item['conversion_factor'] > 0 
-                    ? (int)$item['conversion_factor'] 
-                    : 1;
-                $restoreStock = $item['quantity'] * $conversionFactor;
-                $newStock = $product['stock_quantity'] + $restoreStock;
-                $this->productModel->updateStock($item['product_id'], $restoreStock);
-                
-                // Log inventory change
-                $unitNote = $conversionFactor > 1 ? " ({$item['quantity']} " . ($item['unit_name'] ?? 'unit') . " = {$restoreStock} pcs)" : "";
-                $this->inventoryLogModel->recordStockChange(
-                    $item['product_id'],
-                    $userId,
-                    'adjustment',
-                    $restoreStock,
-                    $newStock,
-                    null,
-                    $order['order_number'],
-                    "Refund: Order {$order['order_number']}{$unitNote}"
-                );
-            }
-            
-            // Update order status
-            $this->orderModel->updateStatus($orderId, 'refunded');
+            $order = $this->transitionOrderStatusAtomically($orderId, 'completed', 'refunded');
+            $this->restoreOrderStock($order, $userId, 'Refund');
             
             $this->db->commit();
             return true;

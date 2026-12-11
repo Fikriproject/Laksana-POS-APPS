@@ -17,7 +17,14 @@ curl -L --output /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/
 dpkg -i /tmp/cloudflared.deb || apt-get install -f -y
 
 echo -e "\n[3/3] Memasang Cloudflare Service dengan Token..."
-TOKEN="eyJhIjoiYzA0Nzg0YjZmMGYxN2ZhOTJjZjczN2ZmNmRkNTJiNWYiLCJ0IjoiODE5Y2Y1MTgtZjQ4My00ZjE3LTk3ZmMtMzcyMDFhYWUzMWYwIiwicyI6Ik56Um1OalJtTWprdFlqQTVNQzAwTUdVeExUa3hOV1F0TVRsaU56VmlaVE5sWVRFeCJ9"
+TOKEN="${CLOUDFLARE_TUNNEL_TOKEN:-${1:-}}"
+if [ -z "$TOKEN" ]; then
+    read -r -p "Masukkan Cloudflare Tunnel Token: " TOKEN
+fi
+if [ -z "$TOKEN" ]; then
+    echo "Error: CLOUDFLARE_TUNNEL_TOKEN tidak boleh kosong."
+    exit 1
+fi
 
 cloudflared service uninstall 2>/dev/null || true
 cloudflared service install "$TOKEN"

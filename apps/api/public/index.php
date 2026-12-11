@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Error handling (never leak stack traces in SaaS mode)
 set_exception_handler(function ($e) {
-    $isDebug = !TenantContext::isSaasMode() && filter_var($_ENV['API_DEBUG'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $isDebug = !TenantContext::isSaasMode() && filter_var($_ENV['API_DEBUG'] ?? getenv('API_DEBUG') ?: false, FILTER_VALIDATE_BOOLEAN);
     Response::error(
         $isDebug ? $e->getMessage() : 'Terjadi kesalahan pada server.',
         500,

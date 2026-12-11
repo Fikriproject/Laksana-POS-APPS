@@ -11,8 +11,11 @@ Options +FollowSymLinks
     # Block access to hidden files (.env, .git, etc.)
     RewriteRule "(^|/)\.(?!well-known)" - [F]
 
+    # Block web execution/download of migration, debug test scripts, and sensitive data exports
+    RewriteRule ^(migrate|test_.*)\.php$ - [F,NC]
+
     # Block access to backup / database / sensitive extensions
-    RewriteRule \.(sql|json|lock|md|bat|sh|yaml|yml)$ - [F]
+    RewriteRule \.(sql|json|lock|md|bat|sh|yaml|yml|xlsx|csv|env)$ - [F,NC]
 
     # Redirect all non-file/directory requests to index.php
     RewriteCond %{REQUEST_FILENAME} !-f

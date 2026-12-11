@@ -32,6 +32,7 @@ export const DailySettlementPage = () => {
     const { user, hasPermission } = useAuth();
 
     const isAdmin = user?.role === 'admin';
+    const canConfirmQris = isAdmin || user?.role === 'manager';
     const canViewProfit = hasPermission('settlement.view_profit');
     const canViewCash = hasPermission('settlement.view_cash');
     const canCloseShift = hasPermission('settlement.close_shift');
@@ -39,24 +40,29 @@ export const DailySettlementPage = () => {
     // Mode section halaman: Rekap Harian (default) atau Rekap Bulanan (khusus Admin)
     const [pageSection, setPageSection] = useState<'daily' | 'monthly'>('daily');
     
-    // Default: Hari ini (YYYY-MM-DD)
-    const [selectedDate, setSelectedDate] = useState<string>(() => {
+    // Default: Hari ini (YYYY-MM-DD waktu lokal, bukan UTC)
+    const getLocalTodayDate = () => {
         const now = new Date();
         const year = now.getFullYear();
         const month = String(now.getMonth() + 1).padStart(2, '0');
         const day = String(now.getDate()).padStart(2, '0');
         return `${year}-${month}-${day}`;
-    });
+    };
+
+    const [selectedDate, setSelectedDate] = useState<string>(getLocalTodayDate);
 
     const [loading, setLoading] = useState<boolean>(true);
     const [settlementData, setSettlementData] = useState<any>(null);
-    const [activeTab, setActiveTab] = useState<'orders' | 'expenses' | 'shifts'>('orders');
+    const [activeTab, setActiveTab] = useState<'orders' | 'hvs' | 'peci' | 'qris' | 'expenses' | 'shifts'>('orders');
     const [selectedReceipt, setSelectedReceipt] = useState<any>(null);
+    const [qrisActionId, setQrisActionId] = useState<string | null>(null);
+    const [pendingCancelQris, setPendingCancelQris] = useState<any | null>(null);
 
     // State khusus Rekap Bulanan (Admin)
     const currentYear = new Date().getFullYear();
     const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
     const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
+    const [monthlyLedger, setMonthlyLedger] = useState<'utama' | 'hvs' | 'peci'>('utama');
     const [monthlyLoading, setMonthlyLoading] = useState<boolean>(false);
     const [monthlyData, setMonthlyData] = useState<MonthlySettlementData | null>(null);
     const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState<boolean>(false);
@@ -78,6 +84,38 @@ export const DailySettlementPage = () => {
             toast.error(error.response?.data?.message || 'Gagal memuat rekap harian');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleConfirmQrisPayment = async (ord: any) => {
+        if (!ord?.id || qrisActionId) return;
+        setQrisActionId(ord.id);
+        try {
+            await api.post(`/orders/${ord.id}/confirm-payment`);
+            toast.success(`QRIS #${ord.order_number} dikonfirmasi Masuk & Lunas!`);
+            await fetchSettlement(selectedDate);
+        } catch (error: any) {
+            console.error('Failed to confirm QRIS payment:', error);
+            toast.error(error.response?.data?.message || 'Gagal mengkonfirmasi pembayaran QRIS');
+        } finally {
+            setQrisActionId(null);
+        }
+    };
+
+    const handleCancelPendingQris = async () => {
+        if (!pendingCancelQris?.id || qrisActionId) return;
+        const target = pendingCancelQris;
+        setQrisActionId(target.id);
+        try {
+            await api.post(`/orders/${target.id}/cancel`);
+            toast.success(`Transaksi pending #${target.order_number} dibatalkan & stok dikembalikan.`);
+            setPendingCancelQris(null);
+            await fetchSettlement(selectedDate);
+        } catch (error: any) {
+            console.error('Failed to cancel pending QRIS order:', error);
+            toast.error(error.response?.data?.message || 'Gagal membatalkan transaksi pending');
+        } finally {
+            setQrisActionId(null);
         }
     };
 
@@ -131,15 +169,41 @@ export const DailySettlementPage = () => {
         }
         setIsDownloadMenuOpen(false);
         try {
+            const activeSub =
+                monthlyLedger === 'hvs'
+                    ? monthlyData.sub_ledgers?.hvs
+                    : monthlyLedger === 'peci'
+                    ? monthlyData.sub_ledgers?.peci
+                    : null;
+            const exportPayload: MonthlySettlementData = activeSub
+                ? {
+                      year: monthlyData.year,
+                      month: monthlyData.month,
+                      days_in_month: monthlyData.days_in_month,
+                      days: activeSub.days,
+                      totals: activeSub.totals,
+                  }
+                : monthlyData;
+            const ledgerLabel =
+                monthlyLedger === 'hvs' ? 'HVS' : monthlyLedger === 'peci' ? 'Peci' : undefined;
             const filename =
                 format === 'xlsx'
-                    ? exportMonthlyExcel(monthlyData)
-                    : exportMonthlyPdf(monthlyData);
+                    ? exportMonthlyExcel(exportPayload, ledgerLabel)
+                    : exportMonthlyPdf(exportPayload, ledgerLabel);
             toast.success(`Berhasil mengunduh ${filename}`);
         } catch (err) {
             console.error('Gagal mengunduh rekap bulanan:', err);
             toast.error('Gagal membuat file unduhan rekap bulanan.');
         }
+    };
+
+    const handleOpenReceiptModal = (ord: any) => {
+        const fullItems = ord.all_items && ord.all_items.length > 0 ? ord.all_items : ord.items;
+        setSelectedReceipt({
+            ...ord,
+            items: fullItems,
+            total_amount: ord.full_total_amount ?? ord.total_amount,
+        });
     };
 
     // Format tanggal ramah bahasa Indonesia
@@ -422,7 +486,7 @@ export const DailySettlementPage = () => {
                                         type="button"
                                         onClick={handleSetToday}
                                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                                            selectedDate === new Date().toISOString().split('T')[0]
+                                            selectedDate === getLocalTodayDate()
                                                 ? 'bg-primary text-white shadow-sm'
                                                 : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
                                         }`}
@@ -596,8 +660,47 @@ export const DailySettlementPage = () => {
                                     <div className="p-12 text-center text-xs text-gray-400">
                                         Tidak ada data rekap bulanan untuk periode ini.
                                     </div>
-                                ) : (
-                                    <div className="overflow-x-auto">
+                                ) : (() => {
+                                    const activeMonthlyView =
+                                        monthlyLedger === 'hvs' && monthlyData.sub_ledgers?.hvs
+                                            ? monthlyData.sub_ledgers.hvs
+                                            : monthlyLedger === 'peci' && monthlyData.sub_ledgers?.peci
+                                            ? monthlyData.sub_ledgers.peci
+                                            : { days: monthlyData.days, totals: monthlyData.totals };
+
+                                    return (
+                                    <div>
+                                        {/* Switch Kelompok Kas Rekap Bulanan: Utama / HVS / Peci */}
+                                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-[#282839] bg-slate-50/70 dark:bg-background-dark/40">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                {[
+                                                    { key: 'utama' as const, label: 'Penjualan Utama', total: monthlyData.totals.total_sales },
+                                                    { key: 'hvs' as const, label: 'Kas HVS', total: monthlyData.sub_ledgers?.hvs?.totals.total_sales ?? 0 },
+                                                    { key: 'peci' as const, label: 'Kas Peci', total: monthlyData.sub_ledgers?.peci?.totals.total_sales ?? 0 },
+                                                ].map((tab) => (
+                                                    <button
+                                                        key={tab.key}
+                                                        type="button"
+                                                        onClick={() => setMonthlyLedger(tab.key)}
+                                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border ${
+                                                            monthlyLedger === tab.key
+                                                                ? 'bg-primary text-white border-primary shadow-sm'
+                                                                : 'bg-white dark:bg-[#1c1c27] text-gray-700 dark:text-gray-300 border-slate-200 dark:border-[#282839] hover:border-primary/50'
+                                                        }`}
+                                                    >
+                                                        <span>{tab.label}</span>
+                                                        <span className={`text-[11px] font-semibold ${monthlyLedger === tab.key ? 'text-white/90' : 'text-gray-500'}`}>
+                                                            {formatMonthlyRupiah(tab.total)}
+                                                        </span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                                Menampilkan rincian bulanan khusus kelompok <strong>{monthlyLedger.toUpperCase()}</strong>
+                                            </span>
+                                        </div>
+
+                                        <div className="overflow-x-auto">
                                         <table className="w-full text-left text-xs sm:text-sm">
                                             <thead className="bg-gray-50 dark:bg-background-dark/60 text-gray-600 dark:text-gray-300 border-b border-slate-200 dark:border-[#282839]">
                                                 <tr>
@@ -609,7 +712,7 @@ export const DailySettlementPage = () => {
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                                                {monthlyData.days.map((row) => (
+                                                {activeMonthlyView.days.map((row) => (
                                                     <tr
                                                         key={row.date}
                                                         className="hover:bg-gray-50/80 dark:hover:bg-white/5 transition-colors"
@@ -646,28 +749,30 @@ export const DailySettlementPage = () => {
                                                         Total Keseluruhan (1 Bulan)
                                                     </td>
                                                     <td className="py-3.5 px-4 text-right font-extrabold text-amber-700 dark:text-amber-300 whitespace-nowrap tabular-nums">
-                                                        {formatMonthlyRupiah(monthlyData.totals.total_cogs)}
+                                                        {formatMonthlyRupiah(activeMonthlyView.totals.total_cogs)}
                                                     </td>
                                                     <td className="py-3.5 px-4 text-right font-extrabold text-gray-900 dark:text-white whitespace-nowrap tabular-nums">
-                                                        {formatMonthlyRupiah(monthlyData.totals.total_sales)}
+                                                        {formatMonthlyRupiah(activeMonthlyView.totals.total_sales)}
                                                     </td>
                                                     <td className="py-3.5 px-4 text-right font-extrabold text-red-600 dark:text-red-400 whitespace-nowrap tabular-nums">
-                                                        {formatMonthlyRupiah(monthlyData.totals.total_expenses)}
+                                                        {formatMonthlyRupiah(activeMonthlyView.totals.total_expenses)}
                                                     </td>
                                                     <td
                                                         className={`py-3.5 px-4 text-right font-extrabold whitespace-nowrap tabular-nums ${
-                                                            monthlyData.totals.net_profit < 0
+                                                            activeMonthlyView.totals.net_profit < 0
                                                                 ? 'text-red-600 dark:text-red-400'
                                                                 : 'text-emerald-700 dark:text-emerald-300'
                                                         }`}
                                                     >
-                                                        {formatMonthlyRupiah(monthlyData.totals.net_profit)}
+                                                        {formatMonthlyRupiah(activeMonthlyView.totals.net_profit)}
                                                     </td>
                                                 </tr>
                                             </tfoot>
                                         </table>
+                                        </div>
                                     </div>
-                                )}
+                                    );
+                                })()}
                             </div>
                         </div>
                     ) : loading ? (
@@ -681,12 +786,38 @@ export const DailySettlementPage = () => {
                         </div>
                     ) : (
                         <>
+                            {/* Banner Notifikasi QRIS Pending */}
+                            {(settlementData.qris?.pending_count || 0) > 0 && (
+                                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="flex items-start sm:items-center gap-3">
+                                        <div className="size-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                            <span className="material-symbols-outlined text-[22px]">hourglass_top</span>
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                                                {settlementData.qris.pending_count} Transaksi QRIS Menunggu Konfirmasi ({formatRupiah(settlementData.qris.pending_amount || 0)})
+                                            </h4>
+                                            <p className="text-xs text-amber-700 dark:text-amber-300/90 mt-0.5">
+                                                Belum dihitung ke penjualan lunas. Periksa mutasi QRIS lalu klik <strong>Uang Masuk &amp; Lunas</strong> di tab Transaksi QRIS.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('qris')}
+                                        className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 self-start sm:self-center shadow-sm"
+                                    >
+                                        Buka Pending QRIS →
+                                    </button>
+                                </div>
+                            )}
+
                             {/* Kartu Ringkasan KPI Utama */}
                             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                                {/* Total Omset Bersih */}
+                                {/* Total Omset Bersih (Penjualan Utama) */}
                                 <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-4 sm:p-5 shadow-sm">
                                     <div className="flex items-center justify-between text-gray-500 mb-2">
-                                        <span className="text-xs font-semibold">Penjualan Bersih (Omset)</span>
+                                        <span className="text-xs font-semibold">Penjualan Utama (Non-HVS/Peci)</span>
                                         <div className="size-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
                                             <span className="material-symbols-outlined text-[18px]">payments</span>
                                         </div>
@@ -695,7 +826,7 @@ export const DailySettlementPage = () => {
                                         {formatRupiah(settlementData.summary.net_sales)}
                                     </p>
                                     <p className="text-[11px] text-gray-400 mt-1">
-                                        {settlementData.summary.total_orders} Transaksi Sukses
+                                        {settlementData.summary.total_orders} Transaksi Utama
                                     </p>
                                 </div>
 
@@ -782,6 +913,104 @@ export const DailySettlementPage = () => {
                                 )}
                             </div>
 
+                            {/* Strip Ringkas Sub-Kas Terpisah (HVS & Peci) */}
+                            {settlementData.sub_ledgers && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                    {([
+                                        {
+                                            key: 'hvs' as const,
+                                            title: 'Kas Terpisah: Kertas HVS',
+                                            badge: 'Kotak Uang HVS',
+                                            icon: 'description',
+                                            accentBg: 'bg-sky-50/70 dark:bg-sky-950/20 border-sky-200 dark:border-sky-800/50',
+                                            iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+                                            data: settlementData.sub_ledgers.hvs,
+                                        },
+                                        {
+                                            key: 'peci' as const,
+                                            title: 'Kas Terpisah: Peci',
+                                            badge: 'Kotak Uang Peci',
+                                            icon: 'checkroom',
+                                            accentBg: 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/50',
+                                            iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+                                            data: settlementData.sub_ledgers.peci,
+                                        },
+                                    ]).map((card) => (
+                                        <button
+                                            key={card.key}
+                                            type="button"
+                                            onClick={() => setActiveTab(card.key)}
+                                            className={`text-left border rounded-2xl p-4 transition-all hover:shadow-md flex items-center justify-between gap-4 ${card.accentBg}`}
+                                        >
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
+                                                    <span className="material-symbols-outlined text-[20px]">{card.icon}</span>
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">{card.title}</h4>
+                                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/80 dark:bg-black/20 text-gray-600 dark:text-gray-300">
+                                                            {card.data?.orders?.length || 0} nota
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5">
+                                                        Tunai: <strong>{formatRupiah(card.data?.summary?.cash_sales || 0)}</strong>
+                                                        {' · '}Non-Tunai: <strong>{formatRupiah(card.data?.summary?.non_cash_sales || 0)}</strong>
+                                                        {canViewProfit && (
+                                                            <> · Laba: <strong>{formatRupiah(card.data?.summary?.net_profit || 0)}</strong></>
+                                                        )}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="text-right shrink-0">
+                                                <div className="text-sm sm:text-lg font-black text-gray-900 dark:text-white">
+                                                    {formatRupiah(card.data?.summary?.net_sales || 0)}
+                                                </div>
+                                                <div className="text-[10px] font-semibold text-primary">Lihat rincian →</div>
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Strip Ringkas Terpisah: Pembayaran via QRIS */}
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('qris')}
+                                className="w-full text-left border border-indigo-200 dark:border-indigo-800/50 bg-indigo-50/70 dark:bg-indigo-950/20 rounded-2xl p-4 transition-all hover:shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                            >
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="size-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                        <span className="material-symbols-outlined text-[20px]">qr_code_2</span>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="flex items-center flex-wrap gap-2">
+                                            <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
+                                                Rekap Pembayaran QRIS (Terpisah dari Uang Tunai Laci)
+                                            </h4>
+                                            {(settlementData.qris?.pending_count || 0) > 0 && (
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                                                    {settlementData.qris.pending_count} pending ({formatRupiah(settlementData.qris.pending_amount || 0)})
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5">
+                                            QRIS Lunas — Utama: <strong>{formatRupiah(settlementData.qris?.by_group?.utama?.completed || 0)}</strong>
+                                            {' · '}HVS: <strong>{formatRupiah(settlementData.qris?.by_group?.hvs?.completed || 0)}</strong>
+                                            {' · '}Peci: <strong>{formatRupiah(settlementData.qris?.by_group?.peci?.completed || 0)}</strong>
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="text-left sm:text-right shrink-0">
+                                    <div className="text-sm sm:text-lg font-black text-indigo-700 dark:text-indigo-300">
+                                        {formatRupiah(settlementData.qris?.completed_amount || 0)}
+                                    </div>
+                                    <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                        {settlementData.qris?.completed_count || 0} QRIS Lunas · Kelola QRIS →
+                                    </div>
+                                </div>
+                            </button>
+
                             {/* Kotak Rekonsiliasi Kas Laci (Sinkronisasi Uang Orang Tua) */}
                             {canViewCash && (
                             <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl p-5 sm:p-6 shadow-sm">
@@ -858,7 +1087,7 @@ export const DailySettlementPage = () => {
                             </div>
                             )}
 
-                            {/* Tabs Rincian Transaksi, Pengeluaran, dan Shift */}
+                            {/* Tabs Rincian Transaksi, Sub-Kategori HVS & Peci, Pengeluaran, dan Shift */}
                             <div className="bg-white dark:bg-surface-dark border border-slate-200 dark:border-[#282839] rounded-2xl overflow-hidden shadow-sm">
                                 <div className="flex border-b border-slate-200 dark:border-[#282839] px-4 pt-3 gap-2 overflow-x-auto">
                                     <button
@@ -872,6 +1101,47 @@ export const DailySettlementPage = () => {
                                     >
                                         <span className="material-symbols-outlined text-[18px]">receipt</span>
                                         Daftar Transaksi ({settlementData.orders.length})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('hvs')}
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
+                                            activeTab === 'hvs'
+                                                ? 'border-sky-600 text-sky-600 dark:text-sky-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                                        }`}
+                                    >
+                                        <span className="material-symbols-outlined text-[18px]">description</span>
+                                        Transaksi HVS ({settlementData.sub_ledgers?.hvs?.orders?.length || 0})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('peci')}
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
+                                            activeTab === 'peci'
+                                                ? 'border-amber-600 text-amber-600 dark:text-amber-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                                        }`}
+                                    >
+                                        <span className="material-symbols-outlined text-[18px]">checkroom</span>
+                                        Transaksi Peci ({settlementData.sub_ledgers?.peci?.orders?.length || 0})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('qris')}
+                                        className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
+                                            activeTab === 'qris'
+                                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                                        }`}
+                                    >
+                                        <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
+                                        <span>Transaksi QRIS ({(settlementData.qris?.pending_count || 0) + (settlementData.qris?.completed_count || 0)})</span>
+                                        {(settlementData.qris?.pending_count || 0) > 0 && (
+                                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                                                {settlementData.qris.pending_count} pending
+                                            </span>
+                                        )}
                                     </button>
                                     <button
                                         type="button"
@@ -899,69 +1169,363 @@ export const DailySettlementPage = () => {
                                     </button>
                                 </div>
 
-                                {/* Tab 1: Tabel Seluruh Transaksi / Nota */}
-                                {activeTab === 'orders' && (
-                                    <div className="overflow-x-auto">
-                                        {settlementData.orders.length === 0 ? (
-                                            <p className="p-8 text-center text-xs text-gray-400">Tidak ada transaksi penjualan pada tanggal ini.</p>
-                                        ) : (
-                                            <table className="w-full text-left text-xs">
-                                                <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
-                                                    <tr>
-                                                        <th className="py-3 px-4 font-semibold">No. Nota</th>
-                                                        <th className="py-3 px-4 font-semibold">Jam</th>
-                                                        <th className="py-3 px-4 font-semibold">Kasir</th>
-                                                        <th className="py-3 px-4 font-semibold">Produk Dibeli</th>
-                                                        <th className="py-3 px-4 font-semibold">Metode</th>
-                                                        <th className="py-3 px-4 font-semibold text-right">Total Nota</th>
-                                                        <th className="py-3 px-4 font-semibold text-center">Aksi</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                                                    {settlementData.orders.map((ord: any) => (
-                                                        <tr key={ord.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                                                            <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
-                                                                {ord.order_number}
-                                                            </td>
-                                                            <td className="py-3 px-4 text-gray-500">
-                                                                {formatTime(ord.created_at)}
-                                                            </td>
-                                                            <td className="py-3 px-4 text-gray-700 dark:text-gray-300 font-medium">
-                                                                {ord.cashier_name || 'Admin'}
-                                                            </td>
-                                                            <td className="py-3 px-4 max-w-xs truncate text-gray-600 dark:text-gray-400">
-                                                                {ord.items && ord.items.length > 0
-                                                                    ? ord.items.map((it: any) => `${it.product_name} (${it.quantity})`).join(', ')
-                                                                    : '-'}
-                                                            </td>
-                                                            <td className="py-3 px-4">
-                                                                <span className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
-                                                                    ord.payment_method === 'cash'
-                                                                        ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300'
-                                                                        : 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                                                                }`}>
-                                                                    {ord.payment_method}
-                                                                </span>
-                                                            </td>
-                                                            <td className="py-3 px-4 font-bold text-right text-gray-900 dark:text-white">
-                                                                {formatRupiah(ord.total_amount)}
-                                                            </td>
-                                                            <td className="py-3 px-4 text-center">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => setSelectedReceipt(ord)}
-                                                                    className="px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors"
-                                                                >
-                                                                    Lihat Nota
-                                                                </button>
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        )}
-                                    </div>
-                                )}
+                                {/* Tab 1, HVS & Peci: Tabel Transaksi (dibagi bersih per pos kas) */}
+                                {(activeTab === 'orders' || activeTab === 'hvs' || activeTab === 'peci') && (() => {
+                                    const activeSub =
+                                        activeTab === 'hvs'
+                                            ? settlementData.sub_ledgers?.hvs
+                                            : activeTab === 'peci'
+                                            ? settlementData.sub_ledgers?.peci
+                                            : null;
+                                    const displayedOrders = activeSub ? (activeSub.orders || []) : (settlementData.orders || []);
+                                    const emptyMsg =
+                                        activeTab === 'hvs'
+                                            ? 'Belum ada penjualan item HVS pada tanggal ini.'
+                                            : activeTab === 'peci'
+                                            ? 'Belum ada penjualan item Peci pada tanggal ini.'
+                                            : 'Tidak ada transaksi penjualan utama pada tanggal ini.';
+
+                                    return (
+                                        <div>
+                                            {activeSub?.summary && (
+                                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 border-b border-slate-100 dark:border-white/5 bg-slate-50/70 dark:bg-background-dark/40 text-xs">
+                                                    <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                        <span className="text-gray-500 block">Total Penjualan {activeTab === 'hvs' ? 'HVS' : 'Peci'}</span>
+                                                        <span className="text-sm font-black text-gray-900 dark:text-white mt-0.5 block">
+                                                            {formatRupiah(activeSub.summary.net_sales)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                        <span className="text-gray-500 block">Uang Tunai (Kotak {activeTab === 'hvs' ? 'HVS' : 'Peci'})</span>
+                                                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+                                                            {formatRupiah(activeSub.summary.cash_sales)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                        <span className="text-gray-500 block">Non-Tunai (QRIS/TF)</span>
+                                                        <span className="text-sm font-black text-indigo-600 dark:text-indigo-400 mt-0.5 block">
+                                                            {formatRupiah(activeSub.summary.non_cash_sales)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                        <span className="text-gray-500 block">
+                                                            {canViewProfit ? 'Laba Bersih' : 'Total Item Terjual'}
+                                                        </span>
+                                                        <span className="text-sm font-black text-gray-900 dark:text-white mt-0.5 block">
+                                                            {canViewProfit
+                                                                ? formatRupiah(activeSub.summary.net_profit)
+                                                                : `${activeSub.summary.total_qty || 0} item`}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            <div className="overflow-x-auto">
+                                                {displayedOrders.length === 0 ? (
+                                                    <p className="p-8 text-center text-xs text-gray-400">{emptyMsg}</p>
+                                                ) : (
+                                                    <table className="w-full text-left text-xs">
+                                                        <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
+                                                            <tr>
+                                                                <th className="py-3 px-4 font-semibold">No. Nota</th>
+                                                                <th className="py-3 px-4 font-semibold">Jam</th>
+                                                                <th className="py-3 px-4 font-semibold">Kasir</th>
+                                                                <th className="py-3 px-4 font-semibold">Produk Dibeli</th>
+                                                                <th className="py-3 px-4 font-semibold">Metode</th>
+                                                                <th className="py-3 px-4 font-semibold text-right">
+                                                                    {activeTab === 'hvs' ? 'Total HVS' : activeTab === 'peci' ? 'Total Peci' : 'Total Utama'}
+                                                                </th>
+                                                                <th className="py-3 px-4 font-semibold text-center">Aksi</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                                            {displayedOrders.map((ord: any) => (
+                                                                <tr key={`${activeTab}-${ord.id}`} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                                    <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
+                                                                        <div>{ord.order_number}</div>
+                                                                        {ord.is_mixed_order && (
+                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 text-[10px] font-semibold">
+                                                                                Nota Campur · Utuh {formatRupiah(ord.full_total_amount ?? ord.total_amount)}
+                                                                            </span>
+                                                                        )}
+                                                                    </td>
+                                                                    <td className="py-3 px-4 text-gray-500">
+                                                                        {formatTime(ord.created_at)}
+                                                                    </td>
+                                                                    <td className="py-3 px-4 text-gray-700 dark:text-gray-300 font-medium">
+                                                                        {ord.cashier_name || 'Admin'}
+                                                                    </td>
+                                                                    <td className="py-3 px-4 max-w-xs truncate text-gray-600 dark:text-gray-400">
+                                                                        {ord.items && ord.items.length > 0
+                                                                            ? ord.items.map((it: any) => `${it.product_name} (${it.quantity})`).join(', ')
+                                                                            : '-'}
+                                                                    </td>
+                                                                    <td className="py-3 px-4">
+                                                                        <span className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
+                                                                            ord.payment_method === 'cash'
+                                                                                ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300'
+                                                                                : 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+                                                                        }`}>
+                                                                            {ord.payment_method}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td className="py-3 px-4 font-bold text-right text-gray-900 dark:text-white">
+                                                                        {formatRupiah(ord.group_total ?? ord.total_amount)}
+                                                                    </td>
+                                                                    <td className="py-3 px-4 text-center">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleOpenReceiptModal(ord)}
+                                                                            className="px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors"
+                                                                        >
+                                                                            Lihat Nota
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+
+                                {/* Tab QRIS: Pending QRIS & QRIS Lunas Terpisah */}
+                                {activeTab === 'qris' && (() => {
+                                    const qris = settlementData.qris || {
+                                        pending_count: 0,
+                                        pending_amount: 0,
+                                        pending_orders: [],
+                                        completed_count: 0,
+                                        completed_amount: 0,
+                                        completed_orders: [],
+                                        by_group: {
+                                            utama: { pending: 0, completed: 0 },
+                                            hvs: { pending: 0, completed: 0 },
+                                            peci: { pending: 0, completed: 0 },
+                                        },
+                                    };
+                                    const pendingOrders = qris.pending_orders || [];
+                                    const completedOrders = qris.completed_orders || [];
+
+                                    const renderBreakdownBadges = (ord: any) => {
+                                        const breakdown = ord.group_breakdown || {};
+                                        const entries = Object.entries(breakdown).filter(([, val]) => Number(val) > 0);
+                                        if (entries.length === 0) return <span className="text-gray-400">Utama</span>;
+                                        return (
+                                            <div className="flex flex-wrap gap-1">
+                                                {entries.map(([grp, amt]) => (
+                                                    <span
+                                                        key={grp}
+                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                                            grp === 'hvs'
+                                                                ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                                                                : grp === 'peci'
+                                                                ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                                                : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-gray-300'
+                                                        }`}
+                                                    >
+                                                        {grp}: {formatRupiah(Number(amt))}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        );
+                                    };
+
+                                    return (
+                                        <div className="divide-y divide-slate-100 dark:divide-white/5">
+                                            {/* Ringkasan QRIS */}
+                                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 bg-slate-50/70 dark:bg-background-dark/40 text-xs">
+                                                <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50">
+                                                    <span className="text-amber-700 dark:text-amber-300 font-semibold block">QRIS Pending ({qris.pending_count})</span>
+                                                    <span className="text-sm font-black text-amber-800 dark:text-amber-200 mt-0.5 block">
+                                                        {formatRupiah(qris.pending_amount || 0)}
+                                                    </span>
+                                                </div>
+                                                <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                    <span className="text-gray-500 block">Total QRIS Lunas ({qris.completed_count})</span>
+                                                    <span className="text-sm font-black text-indigo-600 dark:text-indigo-400 mt-0.5 block">
+                                                        {formatRupiah(qris.completed_amount || 0)}
+                                                    </span>
+                                                </div>
+                                                <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                    <span className="text-gray-500 block">QRIS Lunas Utama</span>
+                                                    <span className="text-sm font-black text-gray-900 dark:text-white mt-0.5 block">
+                                                        {formatRupiah(qris.by_group?.utama?.completed || 0)}
+                                                    </span>
+                                                </div>
+                                                <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                    <span className="text-gray-500 block">QRIS Lunas HVS</span>
+                                                    <span className="text-sm font-black text-sky-600 dark:text-sky-400 mt-0.5 block">
+                                                        {formatRupiah(qris.by_group?.hvs?.completed || 0)}
+                                                    </span>
+                                                </div>
+                                                <div className="p-3 rounded-xl bg-white dark:bg-surface-dark border border-slate-200/70 dark:border-[#282839]">
+                                                    <span className="text-gray-500 block">QRIS Lunas Peci</span>
+                                                    <span className="text-sm font-black text-amber-600 dark:text-amber-400 mt-0.5 block">
+                                                        {formatRupiah(qris.by_group?.peci?.completed || 0)}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {/* Bagian 1: Pending QRIS */}
+                                            <div>
+                                                <div className="px-4 py-3 bg-amber-50/50 dark:bg-amber-950/15 flex items-center justify-between">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="material-symbols-outlined text-[18px] text-amber-600">hourglass_top</span>
+                                                        <h4 className="text-xs font-bold text-gray-900 dark:text-white">
+                                                            Antrean Pending QRIS ({pendingOrders.length})
+                                                        </h4>
+                                                    </div>
+                                                    <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                                                        Klik Uang Masuk &amp; Lunas setelah dana masuk ke rekening QRIS
+                                                    </span>
+                                                </div>
+                                                <div className="overflow-x-auto">
+                                                    {pendingOrders.length === 0 ? (
+                                                        <p className="p-6 text-center text-xs text-gray-400">
+                                                            Tidak ada transaksi QRIS yang masih pending pada tanggal ini.
+                                                        </p>
+                                                    ) : (
+                                                        <table className="w-full text-left text-xs">
+                                                            <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
+                                                                <tr>
+                                                                    <th className="py-3 px-4 font-semibold">No. Nota</th>
+                                                                    <th className="py-3 px-4 font-semibold">Jam</th>
+                                                                    <th className="py-3 px-4 font-semibold">Kasir</th>
+                                                                    <th className="py-3 px-4 font-semibold">Produk Dibeli</th>
+                                                                    <th className="py-3 px-4 font-semibold">Kelompok Kas</th>
+                                                                    <th className="py-3 px-4 font-semibold text-right">Total QRIS</th>
+                                                                    <th className="py-3 px-4 font-semibold text-center">Aksi</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                                                {pendingOrders.map((ord: any) => (
+                                                                    <tr key={`qris-pending-${ord.id}`} className="bg-amber-50/20 dark:bg-amber-950/10 hover:bg-amber-50/50 dark:hover:bg-white/5 transition-colors">
+                                                                        <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
+                                                                            <div>{ord.order_number}</div>
+                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 text-[10px] font-bold">
+                                                                                PENDING
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="py-3 px-4 text-gray-500">{formatTime(ord.created_at)}</td>
+                                                                        <td className="py-3 px-4 text-gray-700 dark:text-gray-300 font-medium">{ord.cashier_name || 'Kasir'}</td>
+                                                                        <td className="py-3 px-4 max-w-xs truncate text-gray-600 dark:text-gray-400">
+                                                                            {ord.items && ord.items.length > 0
+                                                                                ? ord.items.map((it: any) => `${it.product_name} (${it.quantity})`).join(', ')
+                                                                                : '-'}
+                                                                        </td>
+                                                                        <td className="py-3 px-4">{renderBreakdownBadges(ord)}</td>
+                                                                        <td className="py-3 px-4 font-black text-right text-amber-700 dark:text-amber-300">
+                                                                            {formatRupiah(ord.total_amount)}
+                                                                        </td>
+                                                                        <td className="py-3 px-4">
+                                                                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                                                                                {canConfirmQris && (
+                                                                                    <>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            disabled={qrisActionId === ord.id}
+                                                                                            onClick={() => handleConfirmQrisPayment(ord)}
+                                                                                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm disabled:opacity-50"
+                                                                                        >
+                                                                                            {qrisActionId === ord.id ? 'Memproses...' : 'Uang Masuk & Lunas'}
+                                                                                        </button>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            disabled={qrisActionId === ord.id}
+                                                                                            onClick={() => setPendingCancelQris(ord)}
+                                                                                            className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300 text-[11px] font-bold disabled:opacity-50"
+                                                                                        >
+                                                                                            Batalkan
+                                                                                        </button>
+                                                                                    </>
+                                                                                )}
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => handleOpenReceiptModal(ord)}
+                                                                                    className="px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors"
+                                                                                >
+                                                                                    Lihat Nota
+                                                                                </button>
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Bagian 2: QRIS Sudah Lunas */}
+                                            <div>
+                                                <div className="px-4 py-3 bg-indigo-50/40 dark:bg-indigo-950/15 flex items-center justify-between">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="material-symbols-outlined text-[18px] text-indigo-600">verified</span>
+                                                        <h4 className="text-xs font-bold text-gray-900 dark:text-white">
+                                                            Riwayat Pembayaran QRIS Lunas ({completedOrders.length})
+                                                        </h4>
+                                                    </div>
+                                                </div>
+                                                <div className="overflow-x-auto">
+                                                    {completedOrders.length === 0 ? (
+                                                        <p className="p-6 text-center text-xs text-gray-400">
+                                                            Belum ada transaksi QRIS yang dilunasi pada tanggal ini.
+                                                        </p>
+                                                    ) : (
+                                                        <table className="w-full text-left text-xs">
+                                                            <thead className="bg-gray-50 dark:bg-background-dark/50 text-gray-500 border-b border-slate-200 dark:border-[#282839]">
+                                                                <tr>
+                                                                    <th className="py-3 px-4 font-semibold">No. Nota</th>
+                                                                    <th className="py-3 px-4 font-semibold">Jam</th>
+                                                                    <th className="py-3 px-4 font-semibold">Kasir</th>
+                                                                    <th className="py-3 px-4 font-semibold">Produk Dibeli</th>
+                                                                    <th className="py-3 px-4 font-semibold">Kelompok Kas</th>
+                                                                    <th className="py-3 px-4 font-semibold text-right">Total QRIS</th>
+                                                                    <th className="py-3 px-4 font-semibold text-center">Aksi</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                                                {completedOrders.map((ord: any) => (
+                                                                    <tr key={`qris-done-${ord.id}`} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                                                                        <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
+                                                                            <div>{ord.order_number}</div>
+                                                                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 text-[10px] font-bold">
+                                                                                LUNAS
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="py-3 px-4 text-gray-500">{formatTime(ord.created_at)}</td>
+                                                                        <td className="py-3 px-4 text-gray-700 dark:text-gray-300 font-medium">{ord.cashier_name || 'Kasir'}</td>
+                                                                        <td className="py-3 px-4 max-w-xs truncate text-gray-600 dark:text-gray-400">
+                                                                            {ord.items && ord.items.length > 0
+                                                                                ? ord.items.map((it: any) => `${it.product_name} (${it.quantity})`).join(', ')
+                                                                                : '-'}
+                                                                        </td>
+                                                                        <td className="py-3 px-4">{renderBreakdownBadges(ord)}</td>
+                                                                        <td className="py-3 px-4 font-bold text-right text-indigo-600 dark:text-indigo-400">
+                                                                            {formatRupiah(ord.total_amount)}
+                                                                        </td>
+                                                                        <td className="py-3 px-4 text-center">
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handleOpenReceiptModal(ord)}
+                                                                                className="px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors"
+                                                                            >
+                                                                                Lihat Nota
+                                                                            </button>
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
 
                                 {/* Tab 2: Tabel Pengeluaran Kasir */}
                                 {activeTab === 'expenses' && (
@@ -992,6 +1556,15 @@ export const DailySettlementPage = () => {
                                                                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-background-dark border border-slate-200 dark:border-[#282839]">
                                                                     {exp.category}
                                                                 </span>
+                                                                {exp.cash_source && exp.cash_source !== 'utama' && (
+                                                                    <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                                                        exp.cash_source === 'hvs'
+                                                                            ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                                                                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                                                                    }`}>
+                                                                        Kas {exp.cash_source}
+                                                                    </span>
+                                                                )}
                                                             </td>
                                                             <td className="py-3 px-4 text-gray-800 dark:text-gray-200">
                                                                 {exp.description || '-'}
@@ -1063,6 +1636,50 @@ export const DailySettlementPage = () => {
                     )}
                 </div>
             </div>
+
+            {/* Modal Konfirmasi Pembatalan QRIS Pending */}
+            {pendingCancelQris && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Konfirmasi Batalkan QRIS Pending"
+                >
+                    <div className="bg-white dark:bg-surface-dark w-full max-w-md rounded-2xl border border-slate-200 dark:border-[#282839] shadow-2xl p-5 space-y-4">
+                        <div className="flex items-start gap-3">
+                            <div className="size-10 rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                <span className="material-symbols-outlined text-[22px]">warning</span>
+                            </div>
+                            <div>
+                                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                                    Batalkan Transaksi QRIS Pending #{pendingCancelQris.order_number}?
+                                </h3>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                                    Pesanan sebesar <strong>{formatRupiah(pendingCancelQris.total_amount)}</strong> akan ditandai batal dan seluruh stok produk otomatis dikembalikan.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                disabled={Boolean(qrisActionId)}
+                                onClick={() => setPendingCancelQris(null)}
+                                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-[#282839] text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5"
+                            >
+                                Tutup
+                            </button>
+                            <button
+                                type="button"
+                                disabled={Boolean(qrisActionId)}
+                                onClick={handleCancelPendingQris}
+                                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+                            >
+                                {qrisActionId === pendingCancelQris.id ? 'Membatalkan...' : 'Ya, Batalkan & Kembalikan Stok'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 };

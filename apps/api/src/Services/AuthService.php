@@ -33,11 +33,18 @@ class AuthService
             $this->db = null;
         }
 
-        $envSecret = trim((string) ($_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?: ''));
-        if (TenantContext::isSaasMode() && ($envSecret === '' || $envSecret === 'your-super-secret-jwt-key-change-this-in-production' || $envSecret === 'default-secret-key')) {
-            throw new \RuntimeException('JWT_SECRET produksi wajib diatur sebelum menjalankan APP_MODE=saas.');
+        $configuredSecret = trim((string) ($_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?: ''));
+        $isDebug = filter_var($_ENV['API_DEBUG'] ?? getenv('API_DEBUG') ?: false, FILTER_VALIDATE_BOOLEAN);
+        $isWeakSecret = (
+            $configuredSecret === ''
+            || $configuredSecret === 'your-super-secret-jwt-key-change-this-in-production'
+            || $configuredSecret === 'default-secret-key'
+        );
+
+        if ($isWeakSecret && (TenantContext::isSaasMode() || (PHP_SAPI !== 'cli' && !$isDebug))) {
+            throw new \RuntimeException('JWT_SECRET produksi wajib dikonfigurasi dengan kunci rahasia yang kuat di .env');
         }
-        $this->jwtSecret = $envSecret !== '' ? $envSecret : 'default-secret-key';
+        $this->jwtSecret = $configuredSecret !== '' ? $configuredSecret : 'dev-local-only-secret-change-in-prod';
         // Default expiry extended to 24 hours (86400 seconds)
         $this->jwtExpiry = (int) ($_ENV['JWT_EXPIRY'] ?? 86400);
     }
@@ -46,7 +53,7 @@ class AuthService
     {
         $cleanLogin = trim($usernameOrEmployeeId);
         $cleanCode = strtolower(trim((string) $storeCode));
-        $rateKey = 'pass:' . ($cleanCode ?: 'email') . ':' . ($clientIp ?: 'local');
+        $rateKey = 'pass:' . ($cleanCode ?: 'email') . ':' . strtolower($cleanLogin) . ':' . ($clientIp ?: 'local');
 
         $this->assertNotRateLimited($rateKey);
 
@@ -186,8 +193,10 @@ class AuthService
                 return null;
             }
 
-            // Verify token version (revocation support)
-            if (isset($decoded->tv) && isset($user['token_version']) && (int) $decoded->tv !== (int) $user['token_version']) {
+            // Verify token version (revocation support; treat missing claim as 1 against bumped token_version)
+            $tokenVer = (int) ($decoded->tv ?? 1);
+            $currentVer = (int) ($user['token_version'] ?? 1);
+            if ($tokenVer !== $currentVer) {
                 return null;
             }
 
@@ -229,15 +238,21 @@ class AuthService
         return $this->issueTokenForStoreUser($user, $store);
     }
 
-    public function revokeUserTokens(string $userId): void
+    public function revokeUserTokens(string $userId): bool
     {
         if ($this->db && method_exists($this->userModel, 'bumpTokenVersion')) {
             try {
-                $this->userModel->bumpTokenVersion($userId);
+                return (bool) $this->userModel->bumpTokenVersion($userId);
             } catch (\Throwable $e) {
                 // Ignore if column doesn't exist yet
             }
         }
+        return false;
+    }
+
+    public function logout(string $userId): bool
+    {
+        return $this->revokeUserTokens($userId);
     }
 
     public function issueTokenForStoreUser(array $user, ?array $store = null): array

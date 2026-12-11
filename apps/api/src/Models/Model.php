@@ -1,6 +1,6 @@
 <?php
 /**
- * Base Model Class (Multi-Tenant Store-Scoped)
+ * Base Model Class (Multi-Tenant Store-Scoped + Column Identifier Guard)
  */
 
 namespace App\Models;
@@ -37,6 +37,14 @@ abstract class Model
             return $this->storeIdOverride;
         }
         return TenantContext::getStoreId();
+    }
+
+    protected function assertValidColumnName(string $column): string
+    {
+        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $column)) {
+            throw new \InvalidArgumentException("Invalid column identifier: {$column}");
+        }
+        return $column;
     }
 
     public function findAll(int $limit = 100, int $offset = 0): array
@@ -83,8 +91,9 @@ abstract class Model
             $data['store_id'] = $this->getStoreId();
         }
 
-        $columns = implode(', ', array_keys($data));
-        $placeholders = ':' . implode(', :', array_keys($data));
+        $safeCols = array_map(fn($col) => $this->assertValidColumnName((string)$col), array_keys($data));
+        $columns = implode(', ', $safeCols);
+        $placeholders = ':' . implode(', :', $safeCols);
 
         $stmt = $this->db->prepare(
             "INSERT INTO {$this->table} ({$columns}) VALUES ({$placeholders})"
@@ -102,7 +111,11 @@ abstract class Model
     {
         $sets = [];
         foreach (array_keys($data) as $key) {
-            $sets[] = "{$key} = :{$key}";
+            $safeKey = $this->assertValidColumnName((string)$key);
+            $sets[] = "{$safeKey} = :{$safeKey}";
+        }
+        if (empty($sets)) {
+            return false;
         }
         $setString = implode(', ', $sets);
 

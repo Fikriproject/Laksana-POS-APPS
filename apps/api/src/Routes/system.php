@@ -5,6 +5,7 @@
 
 use App\Utils\Response;
 use App\Config\TenantContext;
+use App\Middleware\RoleMiddleware;
 
 return function ($method, $path, $user = null) {
     
@@ -16,6 +17,7 @@ return function ($method, $path, $user = null) {
         if (!$user) {
             Response::error('Otentikasi diperlukan', 401);
         }
+        RoleMiddleware::requireAdmin($user);
 
         // Send success response BEFORE killing the server
         // We flush the buffer to ensure the frontend gets the 200 OK
