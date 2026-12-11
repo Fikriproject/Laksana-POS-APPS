@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Error handling
 set_exception_handler(function ($e) {
-    $debug = $_ENV['API_DEBUG'] ?? false;
+    $debug = filter_var($_ENV['API_DEBUG'] ?? getenv('API_DEBUG') ?: false, FILTER_VALIDATE_BOOLEAN);
     Response::error(
         $debug ? $e->getMessage() : 'Internal server error',
         500,

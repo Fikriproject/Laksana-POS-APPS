@@ -21,7 +21,8 @@ MIGRATION_SECRET=${MIG_KEY}
 CORS_ORIGIN=https://poslaksana.my.id
 API_DEBUG=false
 EOF
-chmod 600 /home/fikri/Laksana-POS-APPS/apps/api/.env
+chown fikri:www-data /home/fikri/Laksana-POS-APPS/apps/api/.env 2>/dev/null || true
+chmod 640 /home/fikri/Laksana-POS-APPS/apps/api/.env
 
 systemctl restart php8.3-fpm
 
