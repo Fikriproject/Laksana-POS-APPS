@@ -47,6 +47,42 @@ class OrderService
         $this->db->beginTransaction();
         
         try {
+            // Muat peta kategori -> settlement_group sekali per order
+            $categoryGroupMap = [];
+            $hasOrderItemSettlementCol = false;
+            try {
+                $catStmt = $this->db->query("SELECT id, name, settlement_group FROM categories");
+                foreach ($catStmt ? ($catStmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [] as $catRow) {
+                    $group = strtolower(trim((string) ($catRow['settlement_group'] ?? '')));
+                    if (!in_array($group, ['utama', 'hvs', 'peci'], true) || $group === 'utama') {
+                        $catNameLower = strtolower(trim((string) ($catRow['name'] ?? '')));
+                        if (str_contains($catNameLower, 'hvs')) {
+                            $group = 'hvs';
+                        } elseif (str_contains($catNameLower, 'peci')) {
+                            $group = 'peci';
+                        } else {
+                            $group = 'utama';
+                        }
+                    }
+                    $categoryGroupMap[(string) $catRow['id']] = $group;
+                }
+            } catch (\Exception $e) {
+                try {
+                    $catStmt = $this->db->query("SELECT id, name FROM categories");
+                    foreach ($catStmt ? ($catStmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [] as $catRow) {
+                        $catNameLower = strtolower(trim((string) ($catRow['name'] ?? '')));
+                        $categoryGroupMap[(string) $catRow['id']] = str_contains($catNameLower, 'hvs')
+                            ? 'hvs'
+                            : (str_contains($catNameLower, 'peci') ? 'peci' : 'utama');
+                    }
+                } catch (\Exception $ex) {}
+            }
+
+            try {
+                $colCheck = $this->db->query("SHOW COLUMNS FROM order_items LIKE 'settlement_group'");
+                $hasOrderItemSettlementCol = (bool) ($colCheck && $colCheck->fetch(PDO::FETCH_ASSOC));
+            } catch (\Exception $e) {}
+
             // Calculate totals
             $subtotal = 0;
             $orderItems = [];
@@ -74,8 +110,11 @@ class OrderService
 
                 $itemSubtotal = $unitPrice * $item['quantity'];
                 $subtotal += $itemSubtotal;
-                
-                $orderItems[] = [
+
+                $catIdKey = isset($product['category_id']) ? (string) $product['category_id'] : '';
+                $settlementGroup = $categoryGroupMap[$catIdKey] ?? 'utama';
+
+                $orderItemData = [
                     'product_id' => $product['id'],
                     'product_name' => $product['name'],
                     'unit_name' => $item['unit_name'] ?? ($product['base_unit'] ?? 'pcs'),
@@ -87,6 +126,11 @@ class OrderService
                     'subtotal' => $itemSubtotal,
                     'deduct_stock' => $deductStock
                 ];
+                if ($hasOrderItemSettlementCol) {
+                    $orderItemData['settlement_group'] = $settlementGroup;
+                }
+                
+                $orderItems[] = $orderItemData;
             }
             
             // Calculate total

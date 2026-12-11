@@ -328,9 +328,13 @@ class ReportService
 
     /**
      * Rekap Harian Transaksi & Kasir Lengkap (Daily Settlement & Cash Reconciliation)
+     * Memisahkan penjualan & kas antara Penjualan Utama, HVS, dan Peci.
      */
     public function getDailySettlement(string $date): array
     {
+        $flags = SettlementHelper::detectSchemaFlags($this->db);
+        $groupExpr = SettlementHelper::itemGroupSqlExpr($flags);
+
         // 1. Shifts pada tanggal ini
         $stmtShifts = $this->db->prepare(
             "SELECT s.*, u.full_name as user_name, u.role as user_role
@@ -342,43 +346,10 @@ class ReportService
         $stmtShifts->execute(['date' => $date]);
         $shifts = $stmtShifts->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        // 2. Ringkasan Penjualan pada tanggal ini
-        $stmtSales = $this->db->prepare(
-            "SELECT 
-                COUNT(*) as total_orders,
-                COALESCE(SUM(total_amount), 0) as gross_sales,
-                COALESCE(SUM(discount_amount), 0) as total_discount,
-                COALESCE(SUM(tax_amount), 0) as total_tax,
-                COALESCE(SUM(total_amount - tax_amount), 0) as net_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) as cash_sales,
-                COALESCE(SUM(CASE WHEN payment_method != 'cash' THEN total_amount ELSE 0 END), 0) as non_cash_sales
-             FROM orders
-             WHERE DATE(created_at) = :date AND status = 'completed'"
-        );
-        $stmtSales->execute(['date' => $date]);
-        $sales = $stmtSales->fetch(PDO::FETCH_ASSOC) ?: [
-            'total_orders' => 0,
-            'gross_sales' => 0,
-            'total_discount' => 0,
-            'total_tax' => 0,
-            'net_sales' => 0,
-            'cash_sales' => 0,
-            'non_cash_sales' => 0
-        ];
-
-        // 3. Modal Barang (HPP / COGS)
-        $stmtCogs = $this->db->prepare(
-            "SELECT COALESCE(SUM(oi.purchase_price * oi.quantity), 0) as total_cogs
-             FROM order_items oi
-             JOIN orders o ON oi.order_id = o.id
-             WHERE DATE(o.created_at) = :date AND o.status = 'completed'"
-        );
-        $stmtCogs->execute(['date' => $date]);
-        $totalCogs = (float)($stmtCogs->fetchColumn() ?: 0);
-
-        // 4. Pengeluaran / Kas Keluar Toko pada tanggal ini
+        // 2. Pengeluaran / Kas Keluar Toko pada tanggal ini
+        $cashSourceSelect = !empty($flags['exp_cash_source']) ? "COALESCE(NULLIF(e.cash_source, ''), 'utama')" : "'utama'";
         $stmtExpenses = $this->db->prepare(
-            "SELECT e.*, u.full_name as user_name
+            "SELECT e.*, {$cashSourceSelect} as cash_source, u.full_name as user_name
              FROM expenses e
              LEFT JOIN users u ON e.user_id = u.id
              WHERE DATE(e.created_at) = :date OR e.date = :date_only
@@ -386,12 +357,11 @@ class ReportService
         );
         $stmtExpenses->execute(['date' => $date, 'date_only' => $date]);
         $expenses = $stmtExpenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        $totalExpenses = array_sum(array_column($expenses, 'amount'));
 
-        // 5. Daftar Seluruh Transaksi / Nota Hari Ini
+        // 3. Daftar Seluruh Transaksi / Nota Hari Ini
         $stmtOrders = $this->db->prepare(
-            "SELECT o.id, o.order_number, o.created_at, o.payment_method, o.total_amount, 
-                    o.discount_amount, o.tax_amount, o.amount_paid, o.status,
+            "SELECT o.id, o.order_number, o.created_at, o.payment_method, o.subtotal,
+                    o.total_amount, o.discount_amount, o.tax_amount, o.amount_paid, o.status,
                     u.full_name as cashier_name
              FROM orders o
              LEFT JOIN users u ON o.user_id = u.id
@@ -399,86 +369,83 @@ class ReportService
              ORDER BY o.created_at DESC"
         );
         $stmtOrders->execute(['date' => $date]);
-        $orders = $stmtOrders->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $rawOrders = $stmtOrders->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        // Ambil item produk untuk masing-masing transaksi
-        if (!empty($orders)) {
-            $orderIds = array_column($orders, 'id');
+        // Ambil item produk + kelompok kas masing-masing transaksi
+        $rawItems = [];
+        if (!empty($rawOrders)) {
+            $orderIds = array_column($rawOrders, 'id');
             $inClause = implode(',', array_fill(0, count($orderIds), '?'));
             $stmtItems = $this->db->prepare(
-                "SELECT order_id, product_name, quantity, unit_price, subtotal
-                 FROM order_items
-                 WHERE order_id IN ($inClause)"
+                "SELECT oi.order_id, oi.product_id, oi.product_name, oi.quantity,
+                        oi.unit_price, oi.purchase_price, oi.subtotal,
+                        c.name as category_name,
+                        {$groupExpr} as settlement_group
+                 FROM order_items oi
+                 LEFT JOIN products p ON oi.product_id = p.id
+                 LEFT JOIN categories c ON p.category_id = c.id
+                 WHERE oi.order_id IN ($inClause)"
             );
             $stmtItems->execute($orderIds);
-            $items = $stmtItems->fetchAll(PDO::FETCH_ASSOC) ?: [];
-
-            $groupedItems = [];
-            foreach ($items as $item) {
-                $groupedItems[$item['order_id']][] = $item;
-            }
-
-            foreach ($orders as &$order) {
-                $order['items'] = $groupedItems[$order['id']] ?? [];
-            }
+            $rawItems = $stmtItems->fetchAll(PDO::FETCH_ASSOC) ?: [];
         }
 
-        // 6. Rekonsiliasi Kas Laci Harian
+        // 4. Hitung pemisahan item-level menjadi Utama, HVS, dan Peci
+        $split = SettlementHelper::splitLedgerData($rawOrders, $rawItems, $expenses);
+        $utamaSummary = $split['summaries']['utama'];
+        $hvsSummary = $split['summaries']['hvs'];
+        $peciSummary = $split['summaries']['peci'];
+
+        // 5. Rekonsiliasi Kas Laci Harian (khusus uang Utama, karena HVS & Peci langsung dipisah kotak)
         $totalOpeningCash = array_sum(array_column($shifts, 'opening_cash'));
-        $cashSales = (float)$sales['cash_sales'];
-        $expectedCash = $totalOpeningCash + $cashSales - $totalExpenses;
-        
+        $cashSales = (float) $utamaSummary['cash_sales'];
+        $utamaExpenses = (float) $utamaSummary['total_expenses'];
+        $expectedCash = $totalOpeningCash + $cashSales - $utamaExpenses;
+
         $hasClosedShift = false;
         $totalClosingCash = 0;
         foreach ($shifts as $s) {
             if ($s['status'] === 'closed' && $s['closing_cash'] !== null) {
                 $hasClosedShift = true;
-                $totalClosingCash += (float)$s['closing_cash'];
+                $totalClosingCash += (float) $s['closing_cash'];
             }
         }
-        
+
         $actualCash = $hasClosedShift ? $totalClosingCash : null;
         $cashDifference = $actualCash !== null ? ($actualCash - $expectedCash) : null;
 
-        // 7. Laba Kotor & Laba Bersih
-        $netSales = (float)$sales['net_sales'];
-        $grossProfit = $netSales - $totalCogs;
-        $netProfit = $netSales - $totalCogs - $totalExpenses;
-
         return [
             'date' => $date,
-            'summary' => [
-                'total_orders' => (int)$sales['total_orders'],
-                'gross_sales' => (float)$sales['gross_sales'],
-                'total_discount' => (float)$sales['total_discount'],
-                'total_tax' => (float)$sales['total_tax'],
-                'net_sales' => $netSales,
-                'cash_sales' => $cashSales,
-                'non_cash_sales' => (float)$sales['non_cash_sales'],
-                'total_cogs' => $totalCogs,
-                'gross_profit' => $grossProfit,
-                'total_expenses' => $totalExpenses,
-                'net_profit' => $netProfit
-            ],
+            'summary' => $utamaSummary,
             'cash_drawer' => [
                 'shifts_count' => count($shifts),
                 'total_opening_cash' => $totalOpeningCash,
                 'cash_sales' => $cashSales,
-                'total_expenses' => $totalExpenses,
+                'total_expenses' => $utamaExpenses,
                 'expected_cash' => $expectedCash,
                 'actual_cash' => $actualCash,
                 'cash_difference' => $cashDifference,
-                'is_reconciled' => $hasClosedShift && $cashDifference == 0
+                'is_reconciled' => $hasClosedShift && $cashDifference == 0,
             ],
             'shifts' => $shifts,
             'expenses' => $expenses,
-            'orders' => $orders
+            'orders' => $split['orders']['utama'],
+            'sub_ledgers' => [
+                'hvs' => [
+                    'summary' => $hvsSummary,
+                    'orders' => $split['orders']['hvs'],
+                ],
+                'peci' => [
+                    'summary' => $peciSummary,
+                    'orders' => $split['orders']['peci'],
+                ],
+            ],
         ];
     }
 
     /**
      * Rekap Bulanan per tanggal (khusus Role Admin)
-     * Sinkron 100% dengan perhitungan Rekap Harian (getDailySettlement).
+     * Sinkron 100% dengan pemisahan Utama / HVS / Peci pada Rekap Harian.
      */
     public function getMonthlySettlement(int $year, int $month): array
     {
@@ -492,49 +459,108 @@ class ReportService
         $startTs = $startDateStr . ' 00:00:00';
         $endTs = $endDateStr . ' 23:59:59';
 
-        // 1. Total Barang Laku (Net Sales = total_amount - tax_amount) per tanggal
-        $stmtSales = $this->db->prepare(
-            "SELECT DATE(created_at) as dt,
-                    COALESCE(SUM(total_amount - COALESCE(tax_amount, 0)), 0) as total_sales
+        $flags = SettlementHelper::detectSchemaFlags($this->db);
+        $groupExpr = SettlementHelper::itemGroupSqlExpr($flags);
+
+        // 1. Ambil order selesai & item bulan ini untuk pemecahan akurat per hari dan per kelompok kas
+        $stmtOrders = $this->db->prepare(
+            "SELECT id, DATE(created_at) as dt, subtotal, tax_amount, discount_amount, total_amount, payment_method, status
              FROM orders
              WHERE created_at BETWEEN :start_ts AND :end_ts
-               AND status = 'completed'
-             GROUP BY DATE(created_at)"
+               AND status = 'completed'"
         );
-        $stmtSales->execute(['start_ts' => $startTs, 'end_ts' => $endTs]);
-        $salesByDate = [];
-        foreach ($stmtSales->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
-            if (!empty($row['dt'])) {
-                $salesByDate[$row['dt']] = (float) $row['total_sales'];
+        $stmtOrders->execute(['start_ts' => $startTs, 'end_ts' => $endTs]);
+        $monthOrders = $stmtOrders->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $monthItemsByOrder = [];
+        if (!empty($monthOrders)) {
+            $stmtItems = $this->db->prepare(
+                "SELECT oi.order_id, oi.quantity, oi.purchase_price, oi.subtotal,
+                        {$groupExpr} as settlement_group
+                 FROM order_items oi
+                 JOIN orders o ON oi.order_id = o.id
+                 LEFT JOIN products p ON oi.product_id = p.id
+                 LEFT JOIN categories c ON p.category_id = c.id
+                 WHERE o.created_at BETWEEN :start_ts AND :end_ts
+                   AND o.status = 'completed'"
+            );
+            $stmtItems->execute(['start_ts' => $startTs, 'end_ts' => $endTs]);
+            foreach ($stmtItems->fetchAll(PDO::FETCH_ASSOC) ?: [] as $it) {
+                $monthItemsByOrder[(string) $it['order_id']][] = $it;
             }
         }
 
-        // 2. Total Modal Barang Laku (HPP / COGS) per tanggal
-        $stmtCogs = $this->db->prepare(
-            "SELECT DATE(o.created_at) as dt,
-                    COALESCE(SUM(oi.purchase_price * oi.quantity), 0) as total_cogs
-             FROM order_items oi
-             JOIN orders o ON oi.order_id = o.id
-             WHERE o.created_at BETWEEN :start_ts AND :end_ts
-               AND o.status = 'completed'
-             GROUP BY DATE(o.created_at)"
-        );
-        $stmtCogs->execute(['start_ts' => $startTs, 'end_ts' => $endTs]);
-        $cogsByDate = [];
-        foreach ($stmtCogs->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
-            if (!empty($row['dt'])) {
-                $cogsByDate[$row['dt']] = (float) $row['total_cogs'];
+        $salesByGroupDate = ['utama' => [], 'hvs' => [], 'peci' => []];
+        $cogsByGroupDate = ['utama' => [], 'hvs' => [], 'peci' => []];
+
+        foreach ($monthOrders as $ord) {
+            $dt = $ord['dt'] ?? '';
+            if ($dt === '') {
+                continue;
+            }
+            $oid = (string) $ord['id'];
+            $ordItems = $monthItemsByOrder[$oid] ?? [];
+            $ordNet = (float) $ord['total_amount'] - (float) ($ord['tax_amount'] ?? 0);
+
+            $rawSubByGroup = ['utama' => 0.0, 'hvs' => 0.0, 'peci' => 0.0];
+            $cogsByGroup = ['utama' => 0.0, 'hvs' => 0.0, 'peci' => 0.0];
+            $itemsSubSum = 0.0;
+
+            if (empty($ordItems)) {
+                $rawSubByGroup['utama'] = $ordNet;
+                $itemsSubSum = $ordNet;
+            } else {
+                foreach ($ordItems as $it) {
+                    $g = SettlementHelper::normalizeGroup($it['settlement_group'] ?? 'utama');
+                    $sub = (float) ($it['subtotal'] ?? 0);
+                    $rawSubByGroup[$g] += $sub;
+                    $cogsByGroup[$g] += ((float) ($it['purchase_price'] ?? 0) * (int) ($it['quantity'] ?? 0));
+                    $itemsSubSum += $sub;
+                }
+            }
+
+            $activeGroups = [];
+            foreach (SettlementHelper::GROUPS as $g) {
+                if ($rawSubByGroup[$g] > 0 || $cogsByGroup[$g] > 0 || ($g === 'utama' && empty($ordItems))) {
+                    $activeGroups[] = $g;
+                }
+            }
+            if (empty($activeGroups)) {
+                $activeGroups = ['utama'];
+            }
+
+            if ($itemsSubSum <= 0) {
+                $salesByGroupDate['utama'][$dt] = ($salesByGroupDate['utama'][$dt] ?? 0) + $ordNet;
+                foreach ($activeGroups as $g) {
+                    $cogsByGroupDate[$g][$dt] = ($cogsByGroupDate[$g][$dt] ?? 0) + $cogsByGroup[$g];
+                }
+            } else {
+                $remNet = $ordNet;
+                $lastIdx = count($activeGroups) - 1;
+                foreach ($activeGroups as $idx => $g) {
+                    $share = ($idx === $lastIdx)
+                        ? round($remNet, 2)
+                        : round($ordNet * ($rawSubByGroup[$g] / $itemsSubSum), 2);
+                    $remNet -= $share;
+
+                    $salesByGroupDate[$g][$dt] = ($salesByGroupDate[$g][$dt] ?? 0) + $share;
+                    $cogsByGroupDate[$g][$dt] = ($cogsByGroupDate[$g][$dt] ?? 0) + $cogsByGroup[$g];
+                }
             }
         }
 
-        // 3. Pengeluaran per tanggal (mengikuti aturan Rekap Harian: DATE(created_at) = d OR date = d)
-        $expensesByDate = [];
+        // 2. Pengeluaran per tanggal dan sumber kas (Utama / HVS / Peci)
+        $expensesByGroupDate = ['utama' => [], 'hvs' => [], 'peci' => []];
         for ($d = 1; $d <= $daysInMonth; $d++) {
-            $expensesByDate[sprintf('%04d-%02d-%02d', $year, $month, $d)] = 0.0;
+            $dtStr = sprintf('%04d-%02d-%02d', $year, $month, $d);
+            foreach (SettlementHelper::GROUPS as $g) {
+                $expensesByGroupDate[$g][$dtStr] = 0.0;
+            }
         }
 
+        $cashCol = !empty($flags['exp_cash_source']) ? "COALESCE(NULLIF(cash_source, ''), 'utama')" : "'utama'";
         $stmtExpenses = $this->db->prepare(
-            "SELECT DATE(created_at) as created_dt, date as explicit_dt, amount
+            "SELECT DATE(created_at) as created_dt, date as explicit_dt, amount, {$cashCol} as cash_source
              FROM expenses
              WHERE (created_at BETWEEN :start_ts AND :end_ts)
                 OR (date BETWEEN :start_date AND :end_date)"
@@ -543,10 +569,11 @@ class ReportService
             'start_ts' => $startTs,
             'end_ts' => $endTs,
             'start_date' => $startDateStr,
-            'end_date' => $endDateStr
+            'end_date' => $endDateStr,
         ]);
 
         foreach ($stmtExpenses->fetchAll(PDO::FETCH_ASSOC) ?: [] as $exp) {
+            $source = SettlementHelper::normalizeGroup($exp['cash_source'] ?? 'utama');
             $datesForExpense = [];
             if (!empty($exp['created_dt'])) {
                 $datesForExpense[$exp['created_dt']] = true;
@@ -555,54 +582,76 @@ class ReportService
                 $datesForExpense[$exp['explicit_dt']] = true;
             }
             foreach (array_keys($datesForExpense) as $dt) {
-                if (array_key_exists($dt, $expensesByDate)) {
-                    $expensesByDate[$dt] += (float) $exp['amount'];
+                if (array_key_exists($dt, $expensesByGroupDate[$source])) {
+                    $expensesByGroupDate[$source][$dt] += (float) $exp['amount'];
                 }
             }
         }
 
-        // 4. Susun seluruh tanggal dari Tanggal 1 s.d. tanggal terakhir bulan tersebut
-        $days = [];
-        $sumCogs = 0.0;
-        $sumSales = 0.0;
-        $sumExpenses = 0.0;
+        // 3. Susun tabel per kelompok kas (Utama sebagai primary, plus sub_ledgers hvs & peci)
+        $buildMonthlyLedger = function (string $groupKey) use (
+            $daysInMonth,
+            $year,
+            $month,
+            $cogsByGroupDate,
+            $salesByGroupDate,
+            $expensesByGroupDate
+        ): array {
+            $days = [];
+            $sumCogs = 0.0;
+            $sumSales = 0.0;
+            $sumExpenses = 0.0;
 
-        for ($day = 1; $day <= $daysInMonth; $day++) {
-            $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $day);
-            $cogs = round((float) ($cogsByDate[$dateStr] ?? 0), 2);
-            $sales = round((float) ($salesByDate[$dateStr] ?? 0), 2);
-            $expenses = round((float) ($expensesByDate[$dateStr] ?? 0), 2);
-            $netProfit = round($sales - $cogs - $expenses, 2);
+            for ($day = 1; $day <= $daysInMonth; $day++) {
+                $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $day);
+                $cogs = round((float) ($cogsByGroupDate[$groupKey][$dateStr] ?? 0), 2);
+                $sales = round((float) ($salesByGroupDate[$groupKey][$dateStr] ?? 0), 2);
+                $expenses = round((float) ($expensesByGroupDate[$groupKey][$dateStr] ?? 0), 2);
+                $netProfit = round($sales - $cogs - $expenses, 2);
 
-            $sumCogs += $cogs;
-            $sumSales += $sales;
-            $sumExpenses += $expenses;
+                $sumCogs += $cogs;
+                $sumSales += $sales;
+                $sumExpenses += $expenses;
 
-            $days[] = [
-                'day' => $day,
-                'date' => $dateStr,
-                'total_cogs' => $cogs,
-                'total_sales' => $sales,
-                'total_expenses' => $expenses,
-                'net_profit' => $netProfit,
+                $days[] = [
+                    'day' => $day,
+                    'date' => $dateStr,
+                    'total_cogs' => $cogs,
+                    'total_sales' => $sales,
+                    'total_expenses' => $expenses,
+                    'net_profit' => $netProfit,
+                ];
+            }
+
+            $sumCogs = round($sumCogs, 2);
+            $sumSales = round($sumSales, 2);
+            $sumExpenses = round($sumExpenses, 2);
+            $sumNetProfit = round($sumSales - $sumCogs - $sumExpenses, 2);
+
+            return [
+                'days' => $days,
+                'totals' => [
+                    'total_cogs' => $sumCogs,
+                    'total_sales' => $sumSales,
+                    'total_expenses' => $sumExpenses,
+                    'net_profit' => $sumNetProfit,
+                ],
             ];
-        }
+        };
 
-        $sumCogs = round($sumCogs, 2);
-        $sumSales = round($sumSales, 2);
-        $sumExpenses = round($sumExpenses, 2);
-        $sumNetProfit = round($sumSales - $sumCogs - $sumExpenses, 2);
+        $utamaMonthly = $buildMonthlyLedger('utama');
+        $hvsMonthly = $buildMonthlyLedger('hvs');
+        $peciMonthly = $buildMonthlyLedger('peci');
 
         return [
             'year' => $year,
             'month' => $month,
             'days_in_month' => $daysInMonth,
-            'days' => $days,
-            'totals' => [
-                'total_cogs' => $sumCogs,
-                'total_sales' => $sumSales,
-                'total_expenses' => $sumExpenses,
-                'net_profit' => $sumNetProfit,
+            'days' => $utamaMonthly['days'],
+            'totals' => $utamaMonthly['totals'],
+            'sub_ledgers' => [
+                'hvs' => $hvsMonthly,
+                'peci' => $peciMonthly,
             ],
         ];
     }

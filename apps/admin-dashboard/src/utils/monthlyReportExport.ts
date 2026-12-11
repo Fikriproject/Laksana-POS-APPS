@@ -25,6 +25,16 @@ export interface MonthlySettlementDay {
     net_profit: number;
 }
 
+export interface MonthlySubLedger {
+    days: MonthlySettlementDay[];
+    totals: {
+        total_cogs: number;
+        total_sales: number;
+        total_expenses: number;
+        net_profit: number;
+    };
+}
+
 export interface MonthlySettlementData {
     year: number;
     month: number;
@@ -36,15 +46,25 @@ export interface MonthlySettlementData {
         total_expenses: number;
         net_profit: number;
     };
+    sub_ledgers?: {
+        hvs?: MonthlySubLedger;
+        peci?: MonthlySubLedger;
+    };
 }
 
 export function getMonthlyMonthName(month: number): string {
     return INDONESIAN_MONTHS[month - 1] || String(month);
 }
 
-export function getMonthlyReportFilename(month: number, year: number, ext: 'xlsx' | 'pdf'): string {
+export function getMonthlyReportFilename(
+    month: number,
+    year: number,
+    ext: 'xlsx' | 'pdf',
+    ledgerLabel?: string
+): string {
     const monthName = getMonthlyMonthName(month);
-    return `Rekap-Bulanan-${monthName}-${year}.${ext}`;
+    const suffix = ledgerLabel ? `-${ledgerLabel}` : '';
+    return `Rekap-Bulanan${suffix}-${monthName}-${year}.${ext}`;
 }
 
 /**
@@ -57,18 +77,16 @@ export function formatMonthlyRupiah(value: number): string {
     return rounded < 0 ? `-Rp${absFormatted}` : `Rp${absFormatted}`;
 }
 
-/**
- * Membangun Workbook Excel (.xlsx) untuk Rekap Bulanan
- */
-export function buildMonthlyWorkbook(data: MonthlySettlementData): { workbook: XLSX.WorkBook; filename: string } {
-    const monthName = getMonthlyMonthName(data.month);
-    const filename = getMonthlyReportFilename(data.month, data.year, 'xlsx');
-
+const buildMonthlySheet = (
+    titleLabel: string,
+    days: MonthlySettlementDay[],
+    totals: MonthlySettlementData['totals']
+): XLSX.WorkSheet => {
     const rows: (string | number)[][] = [
-        [`REKAP BULANAN - ${monthName.toUpperCase()} ${data.year}`],
+        [titleLabel],
         [],
         ['Tanggal', 'Total Modal Barang Laku', 'Total Barang Laku', 'Pengeluaran', 'Laba Bersih'],
-        ...data.days.map((d) => [
+        ...days.map((d) => [
             `Tanggal ${d.day}`,
             Number(d.total_cogs) || 0,
             Number(d.total_sales) || 0,
@@ -77,10 +95,10 @@ export function buildMonthlyWorkbook(data: MonthlySettlementData): { workbook: X
         ]),
         [
             'Total Keseluruhan',
-            Number(data.totals.total_cogs) || 0,
-            Number(data.totals.total_sales) || 0,
-            Number(data.totals.total_expenses) || 0,
-            Number(data.totals.net_profit) || 0,
+            Number(totals.total_cogs) || 0,
+            Number(totals.total_sales) || 0,
+            Number(totals.total_expenses) || 0,
+            Number(totals.net_profit) || 0,
         ],
     ];
 
@@ -94,9 +112,8 @@ export function buildMonthlyWorkbook(data: MonthlySettlementData): { workbook: X
     ];
     worksheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }];
 
-    // Format angka kolom B..E sebagai mata uang Rupiah (tetap numerik agar bisa diolah di Excel)
-    const firstDataRow = 3; // 0-based index (baris ke-4)
-    const lastDataRow = firstDataRow + data.days.length; // termasuk baris Total Keseluruhan
+    const firstDataRow = 3;
+    const lastDataRow = firstDataRow + days.length;
     for (let r = firstDataRow; r <= lastDataRow; r++) {
         for (let c = 1; c <= 4; c++) {
             const addr = XLSX.utils.encode_cell({ r, c });
@@ -107,8 +124,42 @@ export function buildMonthlyWorkbook(data: MonthlySettlementData): { workbook: X
         }
     }
 
+    return worksheet;
+};
+
+/**
+ * Membangun Workbook Excel (.xlsx) untuk Rekap Bulanan
+ */
+export function buildMonthlyWorkbook(
+    data: MonthlySettlementData,
+    ledgerLabel?: string
+): { workbook: XLSX.WorkBook; filename: string } {
+    const monthName = getMonthlyMonthName(data.month);
+    const filename = getMonthlyReportFilename(data.month, data.year, 'xlsx', ledgerLabel);
+    const headingSuffix = ledgerLabel ? ` (${ledgerLabel.toUpperCase()})` : '';
+    const sheetTitle = `REKAP BULANAN${headingSuffix} - ${monthName.toUpperCase()} ${data.year}`;
+
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, `${monthName} ${data.year}`.slice(0, 31));
+    const mainSheet = buildMonthlySheet(sheetTitle, data.days, data.totals);
+    XLSX.utils.book_append_sheet(workbook, mainSheet, `${monthName} ${data.year}`.slice(0, 31));
+
+    if (data.sub_ledgers?.hvs) {
+        const wsHvs = buildMonthlySheet(
+            `REKAP BULANAN HVS - ${monthName.toUpperCase()} ${data.year}`,
+            data.sub_ledgers.hvs.days,
+            data.sub_ledgers.hvs.totals
+        );
+        XLSX.utils.book_append_sheet(workbook, wsHvs, `HVS ${monthName}`.slice(0, 31));
+    }
+
+    if (data.sub_ledgers?.peci) {
+        const wsPeci = buildMonthlySheet(
+            `REKAP BULANAN PECI - ${monthName.toUpperCase()} ${data.year}`,
+            data.sub_ledgers.peci.days,
+            data.sub_ledgers.peci.totals
+        );
+        XLSX.utils.book_append_sheet(workbook, wsPeci, `Peci ${monthName}`.slice(0, 31));
+    }
 
     return { workbook, filename };
 }
@@ -116,8 +167,8 @@ export function buildMonthlyWorkbook(data: MonthlySettlementData): { workbook: X
 /**
  * Ekspor Rekap Bulanan ke file Excel (.xlsx)
  */
-export function exportMonthlyExcel(data: MonthlySettlementData): string {
-    const { workbook, filename } = buildMonthlyWorkbook(data);
+export function exportMonthlyExcel(data: MonthlySettlementData, ledgerLabel?: string): string {
+    const { workbook, filename } = buildMonthlyWorkbook(data, ledgerLabel);
     const arrayBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([arrayBuffer], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -156,7 +207,7 @@ function estimateHelveticaWidth(text: string, fontSize: number, bold = false): n
 /**
  * Menghasilkan Blob PDF vector A4 untuk Rekap Bulanan
  */
-export function generateMonthlyPdfBlob(data: MonthlySettlementData): Blob {
+export function generateMonthlyPdfBlob(data: MonthlySettlementData, ledgerLabel?: string): Blob {
     const PAGE_W = 595.28;
     const PAGE_H = 841.89;
     const MARGIN_X = 34;
@@ -171,7 +222,8 @@ export function generateMonthlyPdfBlob(data: MonthlySettlementData): Blob {
     }
 
     const monthName = getMonthlyMonthName(data.month);
-    const title = `REKAP BULANAN - ${monthName.toUpperCase()} ${data.year}`;
+    const titleSuffix = ledgerLabel ? ` (${ledgerLabel.toUpperCase()})` : '';
+    const title = `REKAP BULANAN${titleSuffix} - ${monthName.toUpperCase()} ${data.year}`;
     const printedAt = new Date().toLocaleString('id-ID').replace(/\u00A0/g, ' ');
     const subtitle = `Ringkasan Penjualan & Laba Bersih Per Tanggal (${data.days.length} Hari) | Dicetak: ${printedAt}`;
 
@@ -330,9 +382,9 @@ export function generateMonthlyPdfBlob(data: MonthlySettlementData): Blob {
 /**
  * Ekspor & langsung unduh Rekap Bulanan sebagai file PDF
  */
-export function exportMonthlyPdf(data: MonthlySettlementData): string {
-    const filename = getMonthlyReportFilename(data.month, data.year, 'pdf');
-    const blob = generateMonthlyPdfBlob(data);
+export function exportMonthlyPdf(data: MonthlySettlementData, ledgerLabel?: string): string {
+    const filename = getMonthlyReportFilename(data.month, data.year, 'pdf', ledgerLabel);
+    const blob = generateMonthlyPdfBlob(data, ledgerLabel);
     downloadBlob(blob, filename);
     return filename;
 }

@@ -92,7 +92,11 @@ class ExpenseService
         $columns = $this->getTableColumns();
         $hasTitle = in_array('title', $columns);
         $hasDate = in_array('date', $columns);
+        $hasCashSource = in_array('cash_source', $columns);
         $needsUuid = $this->needsUuidId();
+
+        $rawCashSource = strtolower(trim((string) ($data['cash_source'] ?? 'utama')));
+        $cashSource = in_array($rawCashSource, ['utama', 'hvs', 'peci'], true) ? $rawCashSource : 'utama';
 
         $fields = ['user_id', 'category', 'amount', 'description', 'created_at'];
         $params = [
@@ -117,6 +121,11 @@ class ExpenseService
         if ($hasDate) {
             $fields[] = 'date';
             $params['date'] = $formattedDate;
+        }
+
+        if ($hasCashSource) {
+            $fields[] = 'cash_source';
+            $params['cash_source'] = $cashSource;
         }
 
         $fieldNames = implode(', ', $fields);

@@ -147,12 +147,18 @@ interface PettyCashModalProps {
 export const PettyCashModal: React.FC<PettyCashModalProps> = ({ isOpen, onClose, onSuccess }) => {
     const [amount, setAmount] = useState<number>(0);
     const [category, setCategory] = useState<string>('Operasional');
+    const [cashSource, setCashSource] = useState<'utama' | 'hvs' | 'peci'>('utama');
     const [description, setDescription] = useState<string>('');
     const [loading, setLoading] = useState<boolean>(false);
 
     if (!isOpen) return null;
 
     const categories = ['Operasional', 'Belanja', 'Konsumsi', 'Tamu', 'Lainnya'];
+    const cashSources: Array<{ key: 'utama' | 'hvs' | 'peci'; label: string }> = [
+        { key: 'utama', label: 'Kas Utama' },
+        { key: 'hvs', label: 'Kas HVS' },
+        { key: 'peci', label: 'Kas Peci' },
+    ];
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -166,6 +172,7 @@ export const PettyCashModal: React.FC<PettyCashModalProps> = ({ isOpen, onClose,
             await api.post('/expenses', {
                 amount,
                 category,
+                cash_source: cashSource,
                 description: description.trim() || `Pengeluaran ${category}`
             });
             toast.success(`Kas keluar ${formatRupiah(amount)} berhasil dicatat!`);
@@ -208,6 +215,28 @@ export const PettyCashModal: React.FC<PettyCashModalProps> = ({ isOpen, onClose,
                                 placeholder="0"
                                 autoFocus
                             />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                            Diambil Dari Kotak / Sumber Kas
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                            {cashSources.map((src) => (
+                                <button
+                                    key={src.key}
+                                    type="button"
+                                    onClick={() => setCashSource(src.key)}
+                                    className={`px-3 py-1 text-xs rounded-lg border font-medium transition-all ${
+                                        cashSource === src.key
+                                            ? 'bg-primary text-white border-primary shadow-sm'
+                                            : 'bg-gray-100 dark:bg-surface-dark text-gray-600 dark:text-gray-300 border-slate-200 dark:border-[#282839]'
+                                    }`}
+                                >
+                                    {src.label}
+                                </button>
+                            ))}
                         </div>
                     </div>
 

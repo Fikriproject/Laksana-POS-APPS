@@ -54,60 +54,72 @@ class ShiftService
             // Abaikan jika update gagal
         }
 
-        // Ambil metrik penjualan live selama shift ini berjalan (mencakup semua transaksi pada hari shift dibuka)
-        $stmtSales = $this->db->prepare(
-            "SELECT 
-                COUNT(*) as total_orders,
-                COALESCE(SUM(total_amount), 0) as total_sales,
-                COALESCE(SUM(discount_amount), 0) as total_discount,
-                COALESCE(SUM(tax_amount), 0) as total_tax,
-                COALESCE(SUM(total_amount - tax_amount), 0) as net_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) as cash_sales,
-                COALESCE(SUM(CASE WHEN payment_method != 'cash' THEN total_amount ELSE 0 END), 0) as non_cash_sales
-             FROM orders 
-             WHERE (shift_id = :shift_id OR DATE(created_at) = :shift_date) 
+        // Ambil metrik penjualan live selama shift ini berjalan & pisahkan Utama vs HVS/Peci
+        $flags = SettlementHelper::detectSchemaFlags($this->db);
+        $groupExpr = SettlementHelper::itemGroupSqlExpr($flags);
+
+        $stmtOrders = $this->db->prepare(
+            "SELECT id, total_amount, subtotal, tax_amount, discount_amount, payment_method, status
+             FROM orders
+             WHERE (shift_id = :shift_id OR DATE(created_at) = :shift_date)
                AND status = 'completed'"
         );
-        $stmtSales->execute([
+        $stmtOrders->execute([
             'shift_id' => $shiftId,
-            'shift_date' => $shiftDate
+            'shift_date' => $shiftDate,
         ]);
-        $sales = $stmtSales->fetch(PDO::FETCH_ASSOC) ?: [
-            'total_orders' => 0,
-            'total_sales' => 0,
-            'total_discount' => 0,
-            'total_tax' => 0,
-            'net_sales' => 0,
-            'cash_sales' => 0,
-            'non_cash_sales' => 0
-        ];
+        $shiftOrders = $stmtOrders->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        // Ambil pengeluaran / kas keluar pada hari shift berlangsung
+        $shiftItems = [];
+        if (!empty($shiftOrders)) {
+            $orderIds = array_column($shiftOrders, 'id');
+            $inClause = implode(',', array_fill(0, count($orderIds), '?'));
+            $stmtItems = $this->db->prepare(
+                "SELECT oi.order_id, oi.product_name, oi.quantity, oi.unit_price, oi.purchase_price, oi.subtotal,
+                        {$groupExpr} as settlement_group
+                 FROM order_items oi
+                 LEFT JOIN products p ON oi.product_id = p.id
+                 LEFT JOIN categories c ON p.category_id = c.id
+                 WHERE oi.order_id IN ($inClause)"
+            );
+            $stmtItems->execute($orderIds);
+            $shiftItems = $stmtItems->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+
+        $cashSourceSelect = !empty($flags['exp_cash_source']) ? "COALESCE(NULLIF(cash_source, ''), 'utama')" : "'utama'";
         $stmtExpenses = $this->db->prepare(
-            "SELECT COALESCE(SUM(amount), 0) as total_expenses
-             FROM expenses 
+            "SELECT amount, {$cashSourceSelect} as cash_source
+             FROM expenses
              WHERE created_at >= :started_at OR DATE(created_at) = :shift_date_1 OR date = :shift_date_2"
         );
         $stmtExpenses->execute([
             'started_at' => $startedAt,
             'shift_date_1' => $shiftDate,
-            'shift_date_2' => $shiftDate
+            'shift_date_2' => $shiftDate,
         ]);
-        $totalExpenses = (float)($stmtExpenses->fetchColumn() ?: 0);
+        $shiftExpenses = $stmtExpenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        $openingCash = (float)($shift['opening_cash'] ?? 0);
-        $cashSales = (float)($sales['cash_sales'] ?? 0);
+        $split = SettlementHelper::splitLedgerData($shiftOrders, $shiftItems, $shiftExpenses);
+        $utama = $split['summaries']['utama'];
+
+        $openingCash = (float) ($shift['opening_cash'] ?? 0);
+        $cashSales = (float) $utama['cash_sales'];
+        $totalExpenses = (float) $utama['total_expenses'];
         $expectedCash = $openingCash + $cashSales - $totalExpenses;
 
         $shift['duration'] = $this->shiftModel->getShiftDuration($shiftId);
         $shift['opening_cash'] = $openingCash;
-        $shift['total_orders'] = (int)$sales['total_orders'];
-        $shift['total_sales'] = (float)$sales['total_sales'];
-        $shift['net_sales'] = (float)$sales['net_sales'];
+        $shift['total_orders'] = (int) $utama['total_orders'];
+        $shift['total_sales'] = (float) $utama['gross_sales'];
+        $shift['net_sales'] = (float) $utama['net_sales'];
         $shift['cash_sales'] = $cashSales;
-        $shift['non_cash_sales'] = (float)$sales['non_cash_sales'];
+        $shift['non_cash_sales'] = (float) $utama['non_cash_sales'];
         $shift['total_expenses'] = $totalExpenses;
         $shift['expected_cash'] = $expectedCash;
+        $shift['sub_ledgers'] = [
+            'hvs' => $split['summaries']['hvs'],
+            'peci' => $split['summaries']['peci'],
+        ];
 
         return $shift;
     }
@@ -177,43 +189,42 @@ class ShiftService
             ]);
         } catch (\Exception $e) {}
 
-        // 1. Data Transaksi Penjualan Shift (mencakup semua transaksi pada hari shift)
+        // 1. Data Transaksi Penjualan Shift (mencakup semua transaksi pada hari shift), dipisahkan Utama vs HVS/Peci
+        $flags = SettlementHelper::detectSchemaFlags($this->db);
+        $groupExpr = SettlementHelper::itemGroupSqlExpr($flags);
+
         $stmtOrders = $this->db->prepare(
-            "SELECT 
-                COUNT(*) as total_orders,
-                COALESCE(SUM(total_amount), 0) as total_sales,
-                COALESCE(SUM(discount_amount), 0) as total_discount,
-                COALESCE(SUM(tax_amount), 0) as total_tax,
-                COALESCE(SUM(total_amount - tax_amount), 0) as net_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) as cash_sales,
-                COALESCE(SUM(CASE WHEN payment_method != 'cash' THEN total_amount ELSE 0 END), 0) as non_cash_sales
-             FROM orders 
-             WHERE (shift_id = :shift_id OR DATE(created_at) = :shift_date) 
+            "SELECT id, total_amount, subtotal, tax_amount, discount_amount, payment_method, status
+             FROM orders
+             WHERE (shift_id = :shift_id OR DATE(created_at) = :shift_date)
                AND status = 'completed'"
         );
         $stmtOrders->execute([
             'shift_id' => $shiftId,
-            'shift_date' => $shiftDate
+            'shift_date' => $shiftDate,
         ]);
-        $sales = $stmtOrders->fetch(PDO::FETCH_ASSOC) ?: [];
+        $shiftOrders = $stmtOrders->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        // 2. Data Modal Barang (HPP / COGS)
-        $stmtCogs = $this->db->prepare(
-            "SELECT COALESCE(SUM(oi.purchase_price * oi.quantity), 0) as total_cogs
-             FROM order_items oi
-             JOIN orders o ON oi.order_id = o.id
-             WHERE (o.shift_id = :shift_id OR DATE(o.created_at) = :shift_date)
-               AND o.status = 'completed'"
-        );
-        $stmtCogs->execute([
-            'shift_id' => $shiftId,
-            'shift_date' => $shiftDate
-        ]);
-        $totalCogs = (float)($stmtCogs->fetchColumn() ?: 0);
+        $shiftItems = [];
+        if (!empty($shiftOrders)) {
+            $orderIds = array_column($shiftOrders, 'id');
+            $inClause = implode(',', array_fill(0, count($orderIds), '?'));
+            $stmtItems = $this->db->prepare(
+                "SELECT oi.order_id, oi.product_name, oi.quantity, oi.unit_price, oi.purchase_price, oi.subtotal,
+                        {$groupExpr} as settlement_group
+                 FROM order_items oi
+                 LEFT JOIN products p ON oi.product_id = p.id
+                 LEFT JOIN categories c ON p.category_id = c.id
+                 WHERE oi.order_id IN ($inClause)"
+            );
+            $stmtItems->execute($orderIds);
+            $shiftItems = $stmtItems->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
 
-        // 3. Pengeluaran / Kas Keluar Selama Shift
+        // 2. Pengeluaran / Kas Keluar Selama Shift
+        $cashSourceSelect = !empty($flags['exp_cash_source']) ? "COALESCE(NULLIF(e.cash_source, ''), 'utama')" : "'utama'";
         $stmtExpenses = $this->db->prepare(
-            "SELECT e.*, u.full_name as user_name
+            "SELECT e.*, {$cashSourceSelect} as cash_source, u.full_name as user_name
              FROM expenses e
              LEFT JOIN users u ON e.user_id = u.id
              WHERE (e.created_at >= :started_at OR DATE(e.created_at) = :shift_date_1 OR e.date = :shift_date_2)
@@ -225,25 +236,29 @@ class ShiftService
             'ended_at' => $endedAt,
             'shift_date_1' => $shiftDate,
             'shift_date_2' => $shiftDate,
-            'shift_date_3' => $shiftDate
+            'shift_date_3' => $shiftDate,
         ]);
         $expenseList = $stmtExpenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        $totalExpenses = array_sum(array_column($expenseList, 'amount'));
 
-        // 4. Kalkulasi Kas Laci
-        $openingCash = (float)($shift['opening_cash'] ?? 0);
-        $cashSales = (float)($sales['cash_sales'] ?? 0);
-        $nonCashSales = (float)($sales['non_cash_sales'] ?? 0);
-        $totalSales = (float)($sales['total_sales'] ?? 0);
-        $netSales = (float)($sales['net_sales'] ?? 0);
-        
+        $split = SettlementHelper::splitLedgerData($shiftOrders, $shiftItems, $expenseList);
+        $utama = $split['summaries']['utama'];
+
+        // 3. Kalkulasi Kas Laci (khusus Utama)
+        $openingCash = (float) ($shift['opening_cash'] ?? 0);
+        $cashSales = (float) $utama['cash_sales'];
+        $nonCashSales = (float) $utama['non_cash_sales'];
+        $totalSales = (float) $utama['gross_sales'];
+        $netSales = (float) $utama['net_sales'];
+        $totalCogs = (float) $utama['total_cogs'];
+        $totalExpenses = (float) $utama['total_expenses'];
+
         $expectedCash = $openingCash + $cashSales - $totalExpenses;
-        $actualCash = $shift['closing_cash'] !== null ? (float)$shift['closing_cash'] : $expectedCash;
+        $actualCash = $shift['closing_cash'] !== null ? (float) $shift['closing_cash'] : $expectedCash;
         $cashDifference = $actualCash - $expectedCash;
 
-        // 5. Kalkulasi Keuntungan
-        $grossProfit = $netSales - $totalCogs;
-        $netProfit = $netSales - $totalCogs - $totalExpenses;
+        // 4. Kalkulasi Keuntungan Utama
+        $grossProfit = (float) $utama['gross_profit'];
+        $netProfit = (float) $utama['net_profit'];
 
         return [
             'shift' => $shift,
@@ -255,20 +270,24 @@ class ShiftService
                 'expected_cash' => $expectedCash,
                 'actual_cash' => $actualCash,
                 'cash_difference' => $cashDifference,
-                'status' => $cashDifference == 0 ? 'balanced' : ($cashDifference < 0 ? 'shortage' : 'overage')
+                'status' => $cashDifference == 0 ? 'balanced' : ($cashDifference < 0 ? 'shortage' : 'overage'),
             ],
             'sales_summary' => [
-                'total_orders' => (int)($sales['total_orders'] ?? 0),
+                'total_orders' => (int) $utama['total_orders'],
                 'gross_sales' => $totalSales,
-                'total_discount' => (float)($sales['total_discount'] ?? 0),
-                'total_tax' => (float)($sales['total_tax'] ?? 0),
+                'total_discount' => (float) $utama['total_discount'],
+                'total_tax' => (float) $utama['total_tax'],
                 'net_sales' => $netSales,
                 'total_cogs' => $totalCogs,
                 'gross_profit' => $grossProfit,
                 'total_expenses' => $totalExpenses,
-                'net_profit' => $netProfit
+                'net_profit' => $netProfit,
             ],
-            'expenses' => $expenseList
+            'expenses' => $expenseList,
+            'sub_ledgers' => [
+                'hvs' => $split['summaries']['hvs'],
+                'peci' => $split['summaries']['peci'],
+            ],
         ];
     }
 }
