@@ -2,6 +2,10 @@
 
 Seluruh perubahan rilis aplikasi dicatat otomatis menggunakan Semantic Versioning (`vMAJOR.MINOR.PATCH`).
 
+## [1.16.0] - 2026-12-15
+### Ringkasan Rilis
+- feat(pos): persist active cart across navigation and auto-sync updated product prices (`252720b`)
+
 ## [1.15.0] - 2026-12-11
 ### Ringkasan Rilis
 - Sistem Version Control & Release Tag otomatis (`VERSION`, tag Git SemVer, `version.json`, dan `releases.json` dinamis) terintegrasi dengan pipeline CI/CD GitHub Actions.
