@@ -21,6 +21,12 @@ import {
     printTestReceiptUsb,
     printZReportUsb
 } from '../utils/webUsbPrinter';
+import {
+    loadPosDraft,
+    savePosDraft,
+    clearPosDraft,
+    syncCartWithProducts,
+} from '../utils/posCartStorage';
 
 export interface ProductUnitData {
     id?: string;
@@ -128,18 +134,55 @@ const POSTerminal = () => {
     const [products, setProducts] = useState<Product[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
-    const [cart, setCart] = useState<CartItem[]>([]);
+    const initialDraftRef = useRef<ReturnType<typeof loadPosDraft<CartItem>> | undefined>(undefined);
+    if (initialDraftRef.current === undefined) {
+        initialDraftRef.current = loadPosDraft<CartItem>(user?.id);
+    }
+    const [cart, setCart] = useState<CartItem[]>(() => initialDraftRef.current?.cart || []);
     const [searchTerm, setSearchTerm] = useState('');
     const [processingOrder, setProcessingOrder] = useState(false);
     const [lastOrder, setLastOrder] = useState<any>(null); // State for printing
 
     // New State for Tax and Discount
-    const [taxRate, setTaxRate] = useState<number>(0);
-    const [discountType, setDiscountType] = useState<'percent' | 'fixed'>('percent');
-    const [discountValue, setDiscountValue] = useState<number>(0);
+    const [taxRate, setTaxRate] = useState<number>(() => initialDraftRef.current?.taxRate ?? 0);
+    const [discountType, setDiscountType] = useState<'percent' | 'fixed'>(() => initialDraftRef.current?.discountType || 'percent');
+    const [discountValue, setDiscountValue] = useState<number>(() => initialDraftRef.current?.discountValue ?? 0);
     const [cashReceived, setCashReceived] = useState<number>(0);
     const [isSummaryCollapsed, setIsSummaryCollapsed] = useState<boolean>(false);
-    const [activePriceTier, setActivePriceTier] = useState<PriceTier>('retail');
+    const [activePriceTier, setActivePriceTier] = useState<PriceTier>(() => initialDraftRef.current?.activePriceTier || 'retail');
+    const activePriceTierRef = useRef<PriceTier>(activePriceTier);
+    const hydratedDraftUserRef = useRef<string | number | null | undefined>(user?.id);
+    const hasSyncedCatalogOnMountRef = useRef<boolean>(false);
+
+    useEffect(() => {
+        activePriceTierRef.current = activePriceTier;
+    }, [activePriceTier]);
+
+    // Jika user login/load terisi belakangan setelah render pertama, muat draf keranjang miliknya jika keranjang saat ini masih kosong
+    useEffect(() => {
+        if (hydratedDraftUserRef.current !== user?.id) {
+            hydratedDraftUserRef.current = user?.id;
+            const userDraft = loadPosDraft<CartItem>(user?.id);
+            if (userDraft && cart.length === 0) {
+                setCart(userDraft.cart);
+                setActivePriceTier(userDraft.activePriceTier);
+                setDiscountType(userDraft.discountType);
+                setDiscountValue(userDraft.discountValue);
+                setTaxRate(userDraft.taxRate);
+            }
+        }
+    }, [user?.id, cart.length]);
+
+    // Simpan otomatis draf keranjang agar tidak hilang saat pindah ke Halaman Produk atau halaman lain
+    useEffect(() => {
+        savePosDraft(user?.id, {
+            cart,
+            activePriceTier,
+            discountType,
+            discountValue,
+            taxRate,
+        });
+    }, [cart, activePriceTier, discountType, discountValue, taxRate, user?.id]);
 
     // State Shift Kasir & Rekonsiliasi Kas Laci
     const [currentShift, setCurrentShift] = useState<any>(null);
@@ -268,6 +311,27 @@ const POSTerminal = () => {
                 // Handle pagination structure
                 const productsData = productsRes.data.data.products ? productsRes.data.data.products : productsRes.data.data;
                 setProducts(productsData);
+
+                // Sinkronkan item keranjang tersimpan dengan data/harga produk terbaru (misal baru diubah di Halaman Produk)
+                if (Array.isArray(productsData) && productsData.length > 0 && !hasSyncedCatalogOnMountRef.current) {
+                    hasSyncedCatalogOnMountRef.current = true;
+                    setCart(prevCart => {
+                        if (prevCart.length === 0) return prevCart;
+                        const { nextCart, priceUpdatedCount, changed } = syncCartWithProducts(
+                            prevCart,
+                            productsData,
+                            activePriceTierRef.current,
+                            calculateItemPrice
+                        );
+                        if (priceUpdatedCount > 0) {
+                            toast.success(
+                                `Harga ${priceUpdatedCount} barang di keranjang diperbarui otomatis sesuai data produk terbaru.`,
+                                { id: 'pos-cart-price-sync', duration: 3500 }
+                            );
+                        }
+                        return changed ? nextCart : prevCart;
+                    });
+                }
 
                 // Add 'All' category and map icons if possible
                 const fetchedCategories = categoriesRes.data.data.map((c: any) => ({
@@ -560,6 +624,7 @@ const POSTerminal = () => {
             setCart([]);
             setDiscountValue(0);
             setCashReceived(0);
+            clearPosDraft(user?.id);
             setPaymentModalOpen(false);
             setPaymentModalStep('choose');
 
@@ -876,8 +941,19 @@ const POSTerminal = () => {
             const response = await api.put(`/products/${editingProduct.id}`, payload);
             const updatedProduct = response.data.data;
 
-            // Update in products state
-            setProducts(prev => prev.map(p => p.id === editingProduct.id ? { ...p, ...updatedProduct } : p));
+            // Update in products state and keep any matching cart items synced with latest price/metadata
+            const mergedProduct = { ...editingProduct, ...updatedProduct };
+            setProducts(prev => prev.map(p => p.id === editingProduct.id ? mergedProduct : p));
+            setCart(prevCart => {
+                if (prevCart.length === 0) return prevCart;
+                const { nextCart, changed } = syncCartWithProducts(
+                    prevCart,
+                    [mergedProduct],
+                    activePriceTierRef.current,
+                    calculateItemPrice
+                );
+                return changed ? nextCart : prevCart;
+            });
             toast.success(`Data produk "${payload.name || editingProduct.name}" berhasil diperbarui!`);
             setIsQuickEditOpen(false);
             setEditingProduct(null);
@@ -963,8 +1039,8 @@ const POSTerminal = () => {
         if (cart.length === 0) return;
         localStorage.setItem('pos_saved_cart', JSON.stringify(cart));
         setCart([]);
-        localStorage.setItem('pos_saved_cart', JSON.stringify(cart));
-        setCart([]);
+        setDiscountValue(0);
+        clearPosDraft(user?.id);
         toast.success('Order saved locally!');
     };
 
@@ -1796,7 +1872,11 @@ const POSTerminal = () => {
                                     </div>
                                     {cart.length > 0 && (
                                         <button
-                                            onClick={() => setCart([])}
+                                            onClick={() => {
+                                                setCart([]);
+                                                setDiscountValue(0);
+                                                clearPosDraft(user?.id);
+                                            }}
                                             className="text-gray-400 hover:text-rose-500 transition-colors p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/30"
                                             title="Kosongkan Keranjang"
                                         >

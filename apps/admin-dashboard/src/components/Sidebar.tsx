@@ -5,6 +5,7 @@ import api from '../services/api';
 import toast from 'react-hot-toast';
 import { useEffect, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { getPosDraftItemCount, POS_CART_DRAFT_EVENT } from '../utils/posCartStorage';
 
 interface SidebarLinkProps {
     icon: string;
@@ -63,6 +64,18 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
     const location = useLocation();
     const { isInstallable, isInstalled, installApp } = usePWAInstall();
     const [pendingProductsCount, setPendingProductsCount] = useState(0);
+    const [posDraftCount, setPosDraftCount] = useState(() => getPosDraftItemCount(user?.id));
+
+    useEffect(() => {
+        const refreshDraftCount = () => setPosDraftCount(getPosDraftItemCount(user?.id));
+        refreshDraftCount();
+        window.addEventListener(POS_CART_DRAFT_EVENT, refreshDraftCount);
+        window.addEventListener('storage', refreshDraftCount);
+        return () => {
+            window.removeEventListener(POS_CART_DRAFT_EVENT, refreshDraftCount);
+            window.removeEventListener('storage', refreshDraftCount);
+        };
+    }, [user?.id, location.pathname]);
 
     const canReviewPendingProducts = user?.role === 'admin' || (hasPermission('products.edit') && hasPermission('products.view_cost'));
 
@@ -187,12 +200,16 @@ const Sidebar = ({ className = '', isOpen = false, onClose }: SidebarProps) => {
                             badge={
                                 link.to === '/products'
                                     ? pendingProductsCount
+                                    : link.to === '/pos' && posDraftCount > 0 && location.pathname !== '/pos'
+                                    ? posDraftCount
                                     : link.to === '/updates' && hasUpdate
                                     ? 'Baru'
                                     : undefined
                             }
                             badgeTitle={
-                                link.to === '/updates' && hasUpdate
+                                link.to === '/pos' && posDraftCount > 0 && location.pathname !== '/pos'
+                                    ? `Keranjang kasir masih menyimpan ${posDraftCount} item belum checkout`
+                                    : link.to === '/updates' && hasUpdate
                                     ? 'Pembaruan sistem tersedia untuk perangkat ini'
                                     : undefined
                             }

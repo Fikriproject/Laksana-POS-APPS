@@ -58,8 +58,10 @@ jobs:
             src/context/__tests__/UpdateContext.test.tsx \
             src/pages/__tests__/DailySettlementPage.test.tsx \
             src/pages/__tests__/POSTerminal.qris.test.tsx \
+            src/pages/__tests__/POSTerminal.persistence.test.tsx \
             src/components/__tests__/PurchaseInvoiceScanner.test.tsx \
             src/utils/__tests__/monthlyReportExport.test.ts \
+            src/utils/__tests__/posCartStorage.test.ts \
             src/utils/__tests__/productSearch.test.ts \
             src/utils/__tests__/webUsbPrinter.test.ts
 

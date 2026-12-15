@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import api from '../services/api';
+import { clearAllPosDrafts } from '../utils/posCartStorage';
 
 export interface User {
     id: string;
@@ -52,6 +53,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const logout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
+        clearAllPosDrafts();
         setToken(null);
         setUser(null);
         api.post('/auth/logout').catch(() => { }); // Attempt API logout but ignore errors
